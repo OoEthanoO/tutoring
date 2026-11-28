@@ -277,6 +277,8 @@ export const issueJoinToken = async (
   });
   await ensureSession(access);
   await recordAttendance(access);
+  // Before anyone connects, so the room has its lingering time whoever arrives first.
+  if (number === null) await openMainRoom(access.lesson.id).catch(() => undefined);
   if (access.staff && number === null) {
     // Never let a recording problem keep a tutor out of their class.
     await ensureRecording(access).catch((error) => console.error("Class recording did not start:", error));
@@ -285,6 +287,23 @@ export const issueJoinToken = async (
 };
 
 // --- Recording -----------------------------------------------------------------------
+
+/** How long the main room stays open once the last person has left. */
+const mainRoomLingerSeconds = 5 * 60;
+
+/**
+ * Makes sure the class's main room exists, with a room that outlasts a short gap. Left to
+ * itself the media server creates a room when its first person connects and closes it
+ * about 20 seconds after the last one leaves, and a recording ends with its room: a class
+ * whose people all dropped out for half a minute came back to a second recording. Creating
+ * a room that already exists changes nothing, so this is called for everyone who enters.
+ */
+const openMainRoom = (classId: string) =>
+  roomService().createRoom({
+    name: mainRoomName(classId),
+    emptyTimeout: 10 * 60,
+    departureTimeout: mainRoomLingerSeconds,
+  });
 
 const egressClient = () => new EgressClient(livekitApiUrl(), livekitApiKey(), livekitApiSecret());
 
@@ -359,7 +378,7 @@ const ensureRecording = async (access: MeetAccess): Promise<void> => {
     // The media server only creates a room when its first person connects, which is after
     // this runs (a pass is issued before the browser uses it), and it refuses to record a
     // room that does not exist. Creating one that exists already changes nothing.
-    await roomService().createRoom({ name: mainRoomName(lesson.id), emptyTimeout: 10 * 60 });
+    await openMainRoom(lesson.id);
     const info = await egressClient().startRoomCompositeEgress(
       mainRoomName(lesson.id),
       {
