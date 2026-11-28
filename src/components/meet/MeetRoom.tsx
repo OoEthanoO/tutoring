@@ -373,7 +373,10 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const boardOpen = board.state.isOpen;
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-neutral-950 text-neutral-100">
+    <div
+      className="fixed inset-0 flex select-none flex-col bg-neutral-950 text-neutral-100"
+      style={{ overscrollBehavior: "none", WebkitTouchCallout: "none" }}
+    >
       <RoomAudio media={media} silent={companion} />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
         <div className="min-w-0">
@@ -475,6 +478,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 liveVersion: board.liveVersion,
                 tool,
                 onDraw: staff ? (event) => board.draw(event, { color: colour, width }) : undefined,
+                onToggleTool: staff ? () => setTool((current) => (current === "pen" ? "eraser" : "pen")) : undefined,
               }}
             />
           </div>
@@ -601,7 +605,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
         ) : null}
 
         {chatOpen ? (
-          <aside className="flex w-80 shrink-0 flex-col border-l border-neutral-800 bg-[var(--background)] text-[var(--foreground)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10">
+          <aside className="flex w-80 shrink-0 select-text flex-col border-l border-neutral-800 bg-[var(--background)] text-[var(--foreground)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10">
             <CourseChat courseId={info.courseId} variant="panel" />
           </aside>
         ) : null}

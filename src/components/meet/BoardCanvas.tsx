@@ -12,12 +12,15 @@ import { boardAspect, type Stroke } from "@/lib/whiteboard";
  *
  * With `onDraw` it is also the pen: a stylus or mouse draws, and once a
  * stylus has been seen, fingers are ignored so a resting palm leaves no mark.
+ * A quick tap with two fingers switches between the pen and the eraser (a web
+ * page is not told about the Apple Pencil's own double-tap).
  */
 
 export type DrawEvent =
   | { type: "start"; id: string; x: number; y: number; pressure: number }
   | { type: "move"; id: string; points: number[] }
   | { type: "end"; id: string }
+  | { type: "cancel"; id: string }
   | { type: "erase"; x: number; y: number };
 
 type Props = {
@@ -27,8 +30,14 @@ type Props = {
   liveVersion: number;
   tool?: "pen" | "eraser";
   onDraw?: (event: DrawEvent) => void;
+  /** A two-finger tap on the board. */
+  onToggleTool?: () => void;
   className?: string;
 };
+
+/** Two fingers down and up again within this long, without sliding, is a tap. */
+const twoFingerTapMs = 400;
+const twoFingerSlidePx = 14;
 
 const drawStroke = (context: CanvasRenderingContext2D, stroke: Stroke, width: number, height: number) => {
   const { points } = stroke;
@@ -79,11 +88,13 @@ const fit = (canvas: HTMLCanvasElement) => {
 const newStrokeId = () =>
   `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
-export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", onDraw, className }: Props) {
+export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", onDraw, onToggleTool, className }: Props) {
   const baseRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<{ pointerId: number; id: string } | null>(null);
   const penSeen = useRef(false);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const twoFingers = useRef<{ at: number; ok: boolean } | null>(null);
 
   const paintBase = useCallback(() => {
     const canvas = baseRef.current;
@@ -124,6 +135,23 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
     return () => observer.disconnect();
   }, [paintBase, paintLive]);
 
+  // On an iPad, Safari can take a stylus stroke for itself before the page hears of it: a
+  // downward drag becomes a scroll, and a drag that starts near text becomes a selection.
+  // The stroke is then cancelled or never starts. `touch-action: none` alone does not stop
+  // it there; the touch events have to be refused as well, which only a non-passive listener
+  // can do.
+  const writable = Boolean(onDraw);
+  useEffect(() => {
+    const canvas = liveRef.current;
+    if (!canvas || !writable) return;
+    const refuse = (event: Event) => event.preventDefault();
+    const events = ["touchstart", "touchmove", "touchend", "gesturestart", "selectstart", "contextmenu"];
+    for (const name of events) canvas.addEventListener(name, refuse, { passive: false });
+    return () => {
+      for (const name of events) canvas.removeEventListener(name, refuse);
+    };
+  }, [writable]);
+
   const position = (event: { clientX: number; clientY: number }) => {
     const box = liveRef.current!.getBoundingClientRect();
     return {
@@ -133,7 +161,23 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!onDraw || drawing.current) return;
+    if (!onDraw) return;
+    if (event.pointerType === "touch") {
+      fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (fingers.current.size === 2) {
+        twoFingers.current = { at: performance.now(), ok: true };
+        // The first finger may have begun a stroke before the second arrived: it was never meant.
+        const begun = drawing.current;
+        if (begun) {
+          drawing.current = null;
+          if (begun.id) onDraw({ type: "cancel", id: begun.id });
+        }
+      } else if (fingers.current.size > 2 && twoFingers.current) {
+        twoFingers.current.ok = false;
+      }
+      if (fingers.current.size >= 2) return;
+    }
+    if (drawing.current) return;
     if (event.pointerType === "pen") penSeen.current = true;
     if (event.pointerType === "touch" && penSeen.current) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -149,6 +193,10 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const finger = fingers.current.get(event.pointerId);
+    if (finger && twoFingers.current) {
+      if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > twoFingerSlidePx) twoFingers.current.ok = false;
+    }
     const current = drawing.current;
     if (!onDraw || !current || current.pointerId !== event.pointerId) return;
     event.preventDefault();
@@ -169,6 +217,11 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   };
 
   const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (fingers.current.delete(event.pointerId) && fingers.current.size === 0 && twoFingers.current) {
+      const tap = twoFingers.current;
+      twoFingers.current = null;
+      if (tap.ok && event.type !== "pointercancel" && performance.now() - tap.at <= twoFingerTapMs) onToggleTool?.();
+    }
     const current = drawing.current;
     if (!current || current.pointerId !== event.pointerId) return;
     drawing.current = null;
@@ -176,7 +229,17 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   };
 
   return (
-    <div className={className} style={{ aspectRatio: String(boardAspect), position: "relative" }}>
+    <div
+      className={className}
+      style={{
+        aspectRatio: String(boardAspect),
+        position: "relative",
+        userSelect: "none",
+        WebkitUserSelect: "none",
+        WebkitTouchCallout: "none",
+        ...(onDraw ? { touchAction: "none" } : {}),
+      }}
+    >
       <canvas ref={baseRef} className="absolute inset-0 h-full w-full rounded-lg" />
       <canvas
         ref={liveRef}

@@ -163,6 +163,7 @@ export type StageBoard = {
   liveVersion: number;
   tool?: "pen" | "eraser";
   onDraw?: (event: DrawEvent) => void;
+  onToggleTool?: () => void;
 };
 
 /**
@@ -188,6 +189,7 @@ export function Stage({ media, board }: { media: RoomMedia; board: StageBoard })
             liveVersion={board.liveVersion}
             tool={board.tool}
             onDraw={board.onDraw}
+            onToggleTool={board.onToggleTool}
             className="max-h-full w-full max-w-[calc((100vh-11rem)*1.6)] bg-white shadow-lg rounded-lg"
           />
         </div>

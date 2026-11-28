@@ -31,6 +31,8 @@ export const boardTopic = "wb";
 type BoardMessage =
   | { t: "pts"; s: { id: string; page: number; color: string; width: number }; p: number[] }
   | { t: "ops"; ops: BoardOp[] }
+  // A stroke that was begun and abandoned (the first finger of a two-finger tap).
+  | { t: "x"; id: string }
   | { t: "st"; state: BoardState };
 
 type Options = {
@@ -144,6 +146,8 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
         for (const op of ops) if (op.kind === "stroke") live.current.delete(op.stroke.id);
         bump();
         bumpLive();
+      } else if (message.t === "x" && typeof message.id === "string") {
+        if (live.current.delete(message.id)) bumpLive();
       } else if (message.t === "st") {
         const next = readBoardState(message.state);
         if (next) setState(next);
@@ -235,6 +239,13 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
       }
       const stroke = live.current.get(event.id);
       if (!stroke) return;
+      if (event.type === "cancel") {
+        live.current.delete(event.id);
+        if (pending.current?.sent) send({ t: "x", id: event.id });
+        pending.current = null;
+        bumpLive();
+        return;
+      }
       if (event.type === "move") {
         if (stroke.points.length + event.points.length > maxStrokeNumbers) return;
         stroke.points.push(...event.points);

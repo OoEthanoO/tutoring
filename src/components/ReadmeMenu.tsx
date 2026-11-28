@@ -128,6 +128,7 @@ export const readmeParts: Part[] = [
           <ul className={listStyle}>
             <li>Only tutors can turn on a camera, share a screen (with its sound) or write on the whiteboard. Students can turn on their microphones unless Zen mode is on.</li>
             <li>The whiteboard is read-only for students. To write by hand, open the same class on a tablet and tick “second device”: it joins silent, so your computer can share its screen while the tablet has the board.</li>
+            <li>On the whiteboard, a quick tap with two fingers switches between the pen and the eraser.</li>
             <li>There is no separate meeting chat. The chat beside the class is the course’s chat, the same one under the Chat tab.</li>
             <li>Breakout rooms, Zen mode and the list of who is present are buttons at the bottom of the class room.</li>
             <li>Every website class is recorded by the server. YanLearn Recorder is not used for these classes, and breakout rooms are not recorded.</li>
