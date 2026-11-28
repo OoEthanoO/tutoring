@@ -36,8 +36,8 @@ type Props = {
 };
 
 /** Two fingers down and up again within this long, without sliding, is a tap. */
-const twoFingerTapMs = 400;
-const twoFingerSlidePx = 14;
+const twoFingerTapMs = 550;
+const twoFingerSlidePx = 28;
 
 const drawStroke = (context: CanvasRenderingContext2D, stroke: Stroke, width: number, height: number) => {
   const { points } = stroke;
@@ -91,7 +91,7 @@ const newStrokeId = () =>
 export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", onDraw, onToggleTool, className }: Props) {
   const baseRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef<{ pointerId: number; id: string } | null>(null);
+  const drawing = useRef<{ pointerId: number; id: string; byFinger: boolean } | null>(null);
   const penSeen = useRef(false);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const twoFingers = useRef<{ at: number; ok: boolean } | null>(null);
@@ -167,8 +167,10 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
       if (fingers.current.size === 2) {
         twoFingers.current = { at: performance.now(), ok: true };
         // The first finger may have begun a stroke before the second arrived: it was never meant.
+        // Only a finger's stroke, though: two parts of a resting palm also count as two fingers,
+        // and they must never cancel what the pen is writing.
         const begun = drawing.current;
-        if (begun) {
+        if (begun?.byFinger) {
           drawing.current = null;
           if (begun.id) onDraw({ type: "cancel", id: begun.id });
         }
@@ -187,7 +189,7 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
     // Barrel button or the stylus's eraser end erases whatever tool is selected.
     const erasing = tool === "eraser" || event.buttons === 32;
     const id = erasing ? "" : newStrokeId();
-    drawing.current = { pointerId: event.pointerId, id };
+    drawing.current = { pointerId: event.pointerId, id, byFinger: event.pointerType === "touch" };
     if (erasing) onDraw({ type: "erase", x, y });
     else onDraw({ type: "start", id, x, y, pressure: event.pointerType === "pen" ? event.pressure || 0.5 : 0.5 });
   };
