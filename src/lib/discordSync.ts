@@ -1,3 +1,4 @@
+import { usesWebMeetings } from "@/lib/meetingMethod";
 import { mirrorLeadershipAccess, orderLeadershipRoles, shadowDiscordPermissions } from "@/lib/leadershipDiscord";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { founderEmails, isExecutive, resolveUserRole, type UserRole } from "@/lib/roles";
@@ -65,6 +66,7 @@ type CourseRow = {
   created_by_name?: string | null;
   created_by_email?: string | null;
   created_at?: string | null;
+  meeting_method?: string | null;
   course_classes?: CourseClassRow[] | null;
 };
 
@@ -355,6 +357,16 @@ export const formatMemberLabel = (input: {
  * students go: an executive or anyone above, the server owner, an approved
  * extra account and a booked trial guest are all kept exactly as before.
  */
+/**
+ * Whether a course has a channel and a role in the Discord server. A course
+ * that meets on the website has its chat on the website too, so it gets
+ * neither; like an ended course, it is left out of the managed set, which
+ * also removes a channel and role it had before it was moved to the website.
+ * Its tutors still count as teaching a course.
+ */
+export const courseHasDiscordChannel = (course: { meeting_method?: unknown }): boolean =>
+  !usesWebMeetings(course);
+
 export const shouldKickRetiredStudent = ({
   discordRetired,
   websiteRole,
@@ -1572,7 +1584,7 @@ export const runDiscordSync = async ({
       (from, to) =>
         adminClient
           .from("courses")
-          .select("id, title, is_completed, created_by, co_tutor_id, created_by_name, created_by_email, created_at, course_classes(starts_at, duration_hours)")
+          .select("id, title, is_completed, created_by, co_tutor_id, created_by_name, created_by_email, created_at, meeting_method, course_classes(starts_at, duration_hours)")
           .is("deleted_at", null)
           .order("id")
           .range(from, to),
@@ -2321,7 +2333,7 @@ export const runDiscordSync = async ({
     const endedAtMs = endedAtMsByCourseId.get(course.id) ?? Number.POSITIVE_INFINITY;
     const isPastDeletionDelay = nowMs >= endedAtMs + deletionDelayMs;
 
-    if (isPastDeletionDelay) {
+    if (isPastDeletionDelay || !courseHasDiscordChannel(course)) {
       continue;
     }
 
@@ -2374,7 +2386,7 @@ export const runDiscordSync = async ({
     websiteCourses
       .filter((course) => {
         const endedAtMs = endedAtMsByCourseId.get(course.id) ?? Number.POSITIVE_INFINITY;
-        return nowMs < endedAtMs + deletionDelayMs;
+        return courseHasDiscordChannel(course) && nowMs < endedAtMs + deletionDelayMs;
       })
       .map((course) => course.id)
   );

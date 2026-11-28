@@ -403,3 +403,12 @@ describe("grantsStudentCourseRole", () => {
     expect(grantsStudentCourseRole({ discordRetired: true, websiteRole: "founder" })).toBe(true);
   });
 });
+
+describe("courseHasDiscordChannel", () => {
+  it("gives Discord courses a channel and website courses none", async () => {
+    const { courseHasDiscordChannel } = await import("@/lib/discordSync");
+    expect(courseHasDiscordChannel({ meeting_method: "discord" })).toBe(true);
+    expect(courseHasDiscordChannel({})).toBe(true);
+    expect(courseHasDiscordChannel({ meeting_method: "web" })).toBe(false);
+  });
+});
