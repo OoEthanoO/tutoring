@@ -31,8 +31,30 @@ export const boardTopic = "wb";
 /** How often a stroke in progress is sent to the room. */
 const liveSendMs = 30;
 
+/**
+ * How far behind the writer a stroke in progress is shown. Messages do not arrive evenly: on
+ * Wi-Fi, an Apple device leaves its network about twice a second to look for nearby devices
+ * (measured 2026-11-28: a 60 to 100 ms stall every half second, on the way to the router,
+ * before the class room is involved at all). Shown as they arrive, a line being written
+ * freezes and jumps at that rhythm. Shown this long after they were sent, by the sender's own
+ * clock, the stalls are absorbed and the line grows as evenly as it was drawn.
+ */
+const playoutDelayMs = 130;
+
+/**
+ * A stroke in progress is ended and carried on as a new one at this many numbers (800
+ * points). The whole unfinished stroke is repainted every frame, so one endless stroke would
+ * get slower and slower; and a stroke has a size limit, at which it used to simply stop.
+ */
+const splitStrokeAt = 2400;
+
+type Queued =
+  | { due: number; kind: "pts"; s: { id: string; page: number; color: string; width: number }; p: number[] }
+  | { due: number; kind: "ops"; ops: BoardOp[] };
+
 type BoardMessage =
-  | { t: "pts"; s: { id: string; page: number; color: string; width: number }; p: number[] }
+  // `ts` is the sender's own clock when the points were sent, for even playback (see playout).
+  | { t: "pts"; s: { id: string; page: number; color: string; width: number }; p: number[]; ts?: number }
   | { t: "ops"; ops: BoardOp[] }
   // A stroke that was begun and abandoned (the first finger of a two-finger tap).
   | { t: "x"; id: string }
@@ -70,6 +92,13 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
   const [state, setState] = useState<BoardState>(defaultBoardState);
   const [saveError, setSaveError] = useState("");
   const stateRef = useRef(state);
+  const playout = useRef<{ clocks: Map<string, { offset: number; heardAt: number }>; queue: Queued[]; frame: number }>({
+    clocks: new Map(),
+    queue: [],
+    frame: 0,
+  });
+  const chain = useRef(new Map<string, string>());
+  const chainCount = useRef(0);
 
   useEffect(() => {
     headers.current = loadHeaders;
@@ -128,7 +157,7 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
 
   useEffect(() => {
     if (!room) return;
-    const onData = (payload: Uint8Array, _participant: unknown, _kind: unknown, topic?: string) => {
+    const onData = (payload: Uint8Array, participant: { identity?: string } | undefined, _kind: unknown, topic?: string) => {
       if (topic !== boardTopic) return;
       let message: BoardMessage;
       try {
@@ -136,29 +165,80 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
       } catch {
         return;
       }
-      if (message.t === "pts" && Array.isArray(message.p)) {
-        const existing = live.current.get(message.s.id);
-        const points = (existing?.points ?? []).concat(message.p);
-        if (points.length <= maxStrokeNumbers) {
-          live.current.set(message.s.id, { ...message.s, points });
-          bumpLive();
-        }
-      } else if (message.t === "ops" && Array.isArray(message.ops)) {
-        const ops = message.ops.map(readBoardOp).filter((op): op is BoardOp => op !== null);
+      const line = playout.current;
+      const applyPoints = (item: Extract<Queued, { kind: "pts" }>) => {
+        const existing = live.current.get(item.s.id);
+        const points = (existing?.points ?? []).concat(item.p);
+        if (points.length <= maxStrokeNumbers) live.current.set(item.s.id, { ...item.s, points });
+      };
+      const applyOps = (ops: BoardOp[]) => {
         replayBoard(ops, strokes.current);
         for (const op of ops) if (op.kind === "stroke") live.current.delete(op.stroke.id);
         bump();
-        bumpLive();
+      };
+      // Shows everything whose time has come, once a frame, for as long as anything waits.
+      const drain = () => {
+        line.frame = 0;
+        const now = performance.now();
+        let shown = false;
+        while (line.queue.length && line.queue[0].due <= now) {
+          const item = line.queue.shift()!;
+          if (item.kind === "pts") applyPoints(item);
+          else applyOps(item.ops);
+          shown = true;
+        }
+        if (shown) bumpLive();
+        if (line.queue.length && !line.frame) line.frame = requestAnimationFrame(drain);
+      };
+      const wait = (item: Queued) => {
+        line.queue.push(item);
+        if (!line.frame) line.frame = requestAnimationFrame(drain);
+      };
+      if (message.t === "pts" && Array.isArray(message.p)) {
+        const now = performance.now();
+        let due = now;
+        if (typeof message.ts === "number" && Number.isFinite(message.ts)) {
+          // The smallest gap seen between a sender's clock and ours is the two clocks'
+          // difference plus the quickest the network gets; later than that is delay. Kept
+          // for each device (a tutor may write from two), and measured afresh after a pause,
+          // since a sleeping tablet's clock stops.
+          const sender = participant?.identity ?? "";
+          const known = line.clocks.get(sender);
+          const offset = known && now - known.heardAt < 2000 ? Math.min(known.offset, now - message.ts) : now - message.ts;
+          line.clocks.set(sender, { offset, heardAt: now });
+          // Never more than the delay itself from now, whatever the clocks say.
+          due = Math.min(message.ts + offset + playoutDelayMs, now + playoutDelayMs);
+        }
+        // Never before what is already waiting: points stay in the order they were drawn.
+        const last = line.queue[line.queue.length - 1];
+        wait({ due: last ? Math.max(due, last.due) : due, kind: "pts", s: message.s, p: message.p });
+      } else if (message.t === "ops" && Array.isArray(message.ops)) {
+        const ops = message.ops.map(readBoardOp).filter((op): op is BoardOp => op !== null);
+        // A finished stroke whose last points are still waiting to be shown waits for them, or
+        // the line would leap to its end.
+        const last = line.queue[line.queue.length - 1];
+        if (last) wait({ due: last.due, kind: "ops", ops });
+        else {
+          applyOps(ops);
+          bumpLive();
+        }
       } else if (message.t === "x" && typeof message.id === "string") {
-        if (live.current.delete(message.id)) bumpLive();
+        const id = message.id;
+        line.queue = line.queue.filter((item) => item.kind !== "pts" || item.s.id !== id);
+        if (live.current.delete(id)) bumpLive();
       } else if (message.t === "st") {
         const next = readBoardState(message.state);
         if (next) setState(next);
       }
     };
     room.on(RoomEvent.DataReceived, onData);
+    const line = playout.current;
     return () => {
       room.off(RoomEvent.DataReceived, onData);
+      if (line.frame) cancelAnimationFrame(line.frame);
+      line.frame = 0;
+      line.queue = [];
+      line.clocks.clear();
     };
   }, [room, bump, bumpLive]);
 
@@ -240,17 +320,41 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
         bumpLive();
         return;
       }
-      const stroke = live.current.get(event.id);
+      // A long stroke is carried on under new ids (see splitStrokeAt); the pen only knows the first.
+      const id = chain.current.get(event.id) ?? event.id;
+      const stroke = live.current.get(id);
+      if (event.type !== "move") chain.current.delete(event.id);
       if (!stroke) return;
       if (event.type === "cancel") {
-        live.current.delete(event.id);
-        if (pending.current?.sent) send({ t: "x", id: event.id });
+        live.current.delete(id);
+        if (pending.current?.sent) send({ t: "x", id });
         pending.current = null;
         bumpLive();
         return;
       }
       if (event.type === "move") {
-        if (stroke.points.length + event.points.length > maxStrokeNumbers) return;
+        if (stroke.points.length + event.points.length > splitStrokeAt) {
+          // Finish this stretch and carry straight on from its last point.
+          live.current.delete(id);
+          const done = readBoardOp({ kind: "stroke", stroke });
+          if (done && done.kind === "stroke") {
+            undoStack.current.push(done.stroke);
+            commit([done]);
+          }
+          chainCount.current += 1;
+          const nextId = `${event.id.slice(0, 30)}_${chainCount.current}`;
+          live.current.set(nextId, {
+            id: nextId,
+            page: stroke.page,
+            color: stroke.color,
+            width: stroke.width,
+            points: [...stroke.points.slice(-3), ...event.points],
+          });
+          chain.current.set(event.id, nextId);
+          pending.current = { id: nextId, sent: 0, sentAt: 0 };
+          bumpLive();
+          return;
+        }
         // No re-render here: the board repaints this stroke itself, from this same object. A
         // re-render of the whole class room on every pen movement kept a tablet too busy to
         // hear the pen, so its positions arrived, and were sent on, in bursts.
@@ -262,13 +366,18 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
         const state = pending.current;
         const now = performance.now();
         if (state && stroke.points.length > state.sent && now - state.sentAt >= liveSendMs) {
-          send({ t: "pts", s: { id: stroke.id, page, color: stroke.color, width: stroke.width }, p: stroke.points.slice(state.sent) });
+          send({
+            t: "pts",
+            s: { id: stroke.id, page: stroke.page, color: stroke.color, width: stroke.width },
+            p: stroke.points.slice(state.sent),
+            ts: now,
+          });
           state.sent = stroke.points.length;
           state.sentAt = now;
         }
         return;
       }
-      live.current.delete(event.id);
+      live.current.delete(id);
       pending.current = null;
       const op = readBoardOp({ kind: "stroke", stroke });
       if (op && op.kind === "stroke") {

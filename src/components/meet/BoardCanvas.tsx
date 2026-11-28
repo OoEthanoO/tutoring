@@ -36,6 +36,8 @@ type Props = {
 };
 
 /** Two fingers down and up again within this long, without sliding, is a tap. */
+/** A pen position this close to the last one kept (a fraction of the board's width: about half a pixel on a 1,600-pixel board) is dropped. */
+const minStepOfWidth = 0.0003;
 const twoFingerTapMs = 550;
 const twoFingerSlidePx = 28;
 
@@ -97,6 +99,7 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   const drawing = useRef<{ pointerId: number; id: string; byFinger: boolean } | null>(null);
   const penSeen = useRef(false);
   const repaint = useRef(0);
+  const lastKept = useRef<{ x: number; y: number } | null>(null);
   const painted = useRef<{ width: number; height: number; strokes: string[] }>({ width: 0, height: 0, strokes: [] });
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const twoFingers = useRef<{ at: number; ok: boolean } | null>(null);
@@ -212,7 +215,10 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
     const id = erasing ? "" : newStrokeId();
     drawing.current = { pointerId: event.pointerId, id, byFinger: event.pointerType === "touch" };
     if (erasing) onDraw({ type: "erase", x, y });
-    else onDraw({ type: "start", id, x, y, pressure: event.pointerType === "pen" ? event.pressure || 0.5 : 0.5 });
+    else {
+      lastKept.current = { x, y };
+      onDraw({ type: "start", id, x, y, pressure: event.pointerType === "pen" ? event.pressure || 0.5 : 0.5 });
+    }
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -234,8 +240,14 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
     const points: number[] = [];
     for (const sample of events) {
       const { x, y } = position(sample);
+      // A stylus reports up to 240 positions a second, most of them a fraction of a pixel
+      // from the last. Those add nothing to the line and a great deal to its size.
+      const from = lastKept.current;
+      if (from && Math.hypot(x - from.x, (y - from.y) / boardAspect) < minStepOfWidth) continue;
+      lastKept.current = { x, y };
       points.push(x, y, event.pointerType === "pen" ? sample.pressure || 0.5 : 0.5);
     }
+    if (points.length === 0) return;
     onDraw({ type: "move", id: current.id, points });
     // The stroke being written is in `live` already, as an object that has just grown: repaint
     // it here, once per frame, without waiting for (or causing) a render.
