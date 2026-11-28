@@ -240,8 +240,19 @@ export default function MeetRoom({ classId }: { classId: string }) {
     setNotice("");
     try {
       await action();
-    } catch {
-      setNotice(failure);
+    } catch (problem) {
+      // The browser's own reason, so "it did not start" can be told apart: refused by the
+      // person or a saved site setting, refused by the computer's privacy settings, or a fault.
+      const name = problem instanceof Error ? problem.name : "";
+      if (name === "NotAllowedError") {
+        setNotice(
+          `${failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.`
+        );
+      } else if (name === "AbortError") {
+        setNotice("");
+      } else {
+        setNotice(name ? `${failure} (${name})` : failure);
+      }
     }
   };
 
