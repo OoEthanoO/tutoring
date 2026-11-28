@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { useChangeGuard, useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -202,6 +203,14 @@ export default function ManageEnrollmentsMenu() {
         <h2 className="text-lg font-semibold text-[var(--foreground)]">
           Manage enrollment requests
         </h2>
+        <p className="text-sm text-[var(--muted)]">
+          This page approves and rejects requests. To change a course itself (its title,
+          description, limit or fee), use{" "}
+          <Link href="/?menu=manage_courses" className="font-semibold text-[var(--foreground)] underline underline-offset-2">
+            Manage courses
+          </Link>
+          .
+        </p>
       </header>
 
       {status.type !== "idle" ? (
@@ -241,8 +250,16 @@ export default function ManageEnrollmentsMenu() {
               className="space-y-4 rounded-xl border border-[var(--border)] px-4 py-4"
             >
               <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold text-[var(--foreground)]">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-[var(--foreground)]">
                   {request.course?.title ?? "Course"}
+                  {request.course?.id ? (
+                    <a
+                      href={`/?menu=manage_courses&course=${encodeURIComponent(request.course.id)}&edit=1`}
+                      className="text-xs font-semibold text-[var(--muted)] underline underline-offset-2 hover:text-[var(--foreground)]"
+                    >
+                      Edit course
+                    </a>
+                  ) : null}
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <p className="text-xs font-semibold text-[var(--foreground)]">

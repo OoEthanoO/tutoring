@@ -415,7 +415,9 @@ export default function DashboardMenus() {
 
     const teaching: MenuItem[] = [];
     if (role && canManageCourses(role)) {
-      teaching.push({ key: "manage_courses", label: "My courses" });
+      // The trio's list holds every course and is where a course is edited, so
+      // for them it is not "My courses". Tutors see only their own.
+      teaching.push({ key: "manage_courses", label: isFounder(role) ? "Manage courses" : "My courses" });
       // Single unified requests page (founders will have approve/reject controls)
       teaching.push({ key: "manage_course_requests", label: "Course requests" });
     }

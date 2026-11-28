@@ -1222,7 +1222,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
         </p>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-[var(--foreground)]">
-            {isTrashMode ? "Trash" : "Manage my courses"}
+            {isTrashMode ? "Trash" : isFounder(role) ? "Manage courses" : "Manage my courses"}
           </h2>
           {isTrashMode && isFounder(role) && courses.length > 0 && (
             <button

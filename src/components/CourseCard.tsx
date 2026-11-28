@@ -135,12 +135,15 @@ export default function CourseCard({
   nowMs,
   summary,
   onOpen,
+  editHref,
 }: {
   course: CourseCardCourse;
   tutorName: string;
   nowMs: number;
   summary?: string;
   onOpen: () => void;
+  /** For someone who may edit the course: where its edit form is. Adds an Edit link to the card. */
+  editHref?: string;
 }) {
   const subject = courseSubject(course.title);
   const schedule = courseSchedule(course.course_classes, nowMs, classEndMs);
@@ -188,12 +191,13 @@ export default function CourseCard({
   const tint = { "--subject": subject.color } as CSSProperties;
 
   return (
+    <div className="relative flex min-w-0">
     <button
       type="button"
       onClick={onOpen}
       style={tint}
       aria-label={`${course.title}. ${subject.label}. ${when}. Tutor: ${tutorName}. ${seatLabel(seats)}. Open course details`}
-      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] text-left transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--subject)] ${
+      className={`group flex w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] text-left transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--subject)] ${
         schedule.kind === "live" ? "border-red-500" : "border-[var(--border)] hover:border-[var(--subject)]"
       } ${over ? "opacity-80" : ""}`}
     >
@@ -220,7 +224,7 @@ export default function CourseCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="line-clamp-2 text-base font-semibold leading-snug text-[var(--foreground)]">
+        <p className={`line-clamp-2 text-base font-semibold leading-snug text-[var(--foreground)] ${editHref ? "pr-16" : ""}`}>
           {course.title}
         </p>
         {course.description ? (
@@ -263,5 +267,19 @@ export default function CourseCard({
         )}
       </div>
     </button>
+    {editHref ? (
+      // Beside the card's button, not inside it: a link cannot sit in a button.
+      <a
+        href={editHref}
+        aria-label={`Edit ${course.title}`}
+        className="absolute right-3 top-[88px] inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] shadow-sm transition hover:border-[var(--foreground)]"
+      >
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true" {...stroke}>
+          <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
+        </svg>
+        Edit
+      </a>
+    ) : null}
+    </div>
   );
 }

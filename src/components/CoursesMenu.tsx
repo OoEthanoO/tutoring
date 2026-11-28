@@ -535,6 +535,9 @@ export default function CoursesMenu() {
     }
     return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
   }, [courses]);
+  // Where the trio edits a course: its edit form in Manage courses.
+  const editHrefFor = (course: Course) =>
+    isFounderUser ? `/?menu=manage_courses&course=${encodeURIComponent(course.id)}&edit=1` : undefined;
   const clearFilters = () => {
     setQuery("");
     setSubjectFilter(null);
@@ -666,6 +669,7 @@ export default function CoursesMenu() {
               tutorName={getTutorDisplayName(course)}
               nowMs={nowMs}
               onOpen={() => openEnrollmentModal(course)}
+              editHref={editHrefFor(course)}
             />
           ))}
         </CourseSection>
@@ -680,6 +684,7 @@ export default function CoursesMenu() {
               tutorName={getTutorDisplayName(course)}
               nowMs={nowMs}
               onOpen={() => openEnrollmentModal(course)}
+              editHref={editHrefFor(course)}
             />
           ))}
         </CourseSection>
@@ -698,6 +703,7 @@ export default function CoursesMenu() {
                   nowMs={nowMs}
                   summary={`${startLabel} – ${endLabel} · ${classCount} ${classCount === 1 ? "class" : "classes"}`}
                   onOpen={() => openEnrollmentModal(course)}
+                  editHref={editHrefFor(course)}
                 />
               );
             })}
@@ -761,10 +767,10 @@ export default function CoursesMenu() {
                     <button
                       type="button"
                       onClick={() => {
-                        const id = selectedCourse.id;
+                        const href = editHrefFor(selectedCourse);
                         setSelectedCourse(null);
                         // A plain navigation: this component is also rendered outside the app router (tests).
-                        window.location.assign(`/?menu=manage_courses&course=${encodeURIComponent(id)}&edit=1`);
+                        if (href) window.location.assign(href);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] bg-[var(--surface)] px-3.5 py-1.5 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
                     >
