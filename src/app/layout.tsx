@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import MigrationBanner from "@/components/MigrationBanner";
 import DiscordConnectBanner from "@/components/DiscordConnectBanner";
+import InAppBrowserBanner from "@/components/InAppBrowserBanner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,6 +43,7 @@ export default function RootLayout({
       >
         <NotificationProvider>
           <Suspense fallback={null}>
+            <InAppBrowserBanner />
             <MigrationBanner />
             <DiscordConnectBanner />
           </Suspense>

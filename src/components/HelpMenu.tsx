@@ -117,6 +117,12 @@ export default function HelpMenu() {
                         <li>Select <span className="font-semibold">Connect Discord</span>.</li>
                         <li>Follow the prompts to authorize and join.</li>
                     </ol>
+                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                        If you opened YanLearn from inside WeChat (or another chat app), connecting does not work there. Tap <span className="font-semibold">···</span> at the top right, choose <span className="font-semibold">Open in Browser</span>, then sign in and connect in Safari or Chrome.
+                    </p>
+                    <p lang="zh-Hans" className="text-sm text-[var(--foreground)] leading-relaxed">
+                        如果您是在微信（或其他聊天软件）里打开 YanLearn 的，在那里无法连接 Discord。请点击右上角的 ···，选择“在浏览器打开”，然后在 Safari 或 Chrome 中登录并连接。
+                    </p>
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-[var(--border)]">

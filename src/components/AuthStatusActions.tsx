@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { inAppBrowserAdvice } from "@/lib/inAppBrowser";
+import { copyPageLink, useInAppBrowser } from "@/lib/useInAppBrowser";
 import {
   getAuthContext,
   getCurrentUser,
@@ -32,6 +34,11 @@ export default function AuthStatusActions() {
   const [isDisconnectingDiscord, setIsDisconnectingDiscord] = useState(false);
   const [isDisconnectConfirmOpen, setIsDisconnectConfirmOpen] = useState(false);
   const [isConnectConfirmOpen, setIsConnectConfirmOpen] = useState(false);
+  // In a chat app's built-in browser (WeChat) the Discord round trip cannot
+  // finish, so Connect Discord explains how to move to a real browser instead.
+  const inAppBrowser = useInAppBrowser();
+  const [isInAppNoticeOpen, setIsInAppNoticeOpen] = useState(false);
+  const [linkCopy, setLinkCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [isCheckingEnrollment, setIsCheckingEnrollment] = useState(false);
   const [isJoinGuidanceActive, setIsJoinGuidanceActive] = useState(false);
   const [isEditNameOpen, setIsEditNameOpen] = useState(false);
@@ -327,6 +334,11 @@ export default function AuthStatusActions() {
       setDiscordStatus({ type: "idle", message: "" });
       setIsJoinGuidanceActive(false);
       setIsMenuOpen(false);
+      if (inAppBrowser) {
+        setLinkCopy("idle");
+        setIsInAppNoticeOpen(true);
+        return;
+      }
 
       setIsCheckingEnrollment(true);
       try {
@@ -571,6 +583,50 @@ export default function AuthStatusActions() {
                     }`}
                 >
                   {isDisconnectingDiscord ? "Disconnecting..." : "Disconnect"}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+        {isInAppNoticeOpen && inAppBrowser ? (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
+            <div
+              role="alertdialog"
+              aria-labelledby="in-app-notice-title"
+              className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-left shadow-xl"
+            >
+              <div className="space-y-2">
+                <h3 id="in-app-notice-title" className="text-lg font-semibold text-[var(--foreground)]">
+                  请在浏览器中打开 · Open in your browser
+                </h3>
+                <p lang="zh-Hans" className="text-sm text-[var(--foreground)]">
+                  <strong>{inAppBrowserAdvice(inAppBrowser).problemZh}</strong>{" "}
+                  {inAppBrowserAdvice(inAppBrowser).stepsZh}
+                </p>
+                <p className="text-sm text-[var(--muted)]">
+                  <strong>{inAppBrowserAdvice(inAppBrowser).problem}</strong>{" "}
+                  {inAppBrowserAdvice(inAppBrowser).steps}
+                </p>
+                {linkCopy === "failed" ? (
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    无法自动复制，请手动输入网址：learn.ethanyanxu.com · Could not copy. Type this address into your browser: learn.ethanyanxu.com
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsInAppNoticeOpen(false)}
+                  className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                >
+                  关闭 Close
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => setLinkCopy((await copyPageLink()) ? "copied" : "failed")}
+                  className="rounded-full border border-[var(--foreground)] bg-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--background)] transition hover:opacity-90"
+                >
+                  {linkCopy === "copied" ? "已复制 Copied" : "复制链接 Copy link"}
                 </button>
               </div>
             </div>
