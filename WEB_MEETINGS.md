@@ -18,9 +18,11 @@ moving a real course.
   `insertCourseWithClasses` and `POST /api/courses`). Until the `LIVEKIT_*`
   settings exist, new courses are still Discord courses.
 - The trio can move a running course either way in Manage courses ("Classes
-  meet on"). Moving a course to the website removes its Discord channel and
-  role on the next sync, with the channel's history; moving it back makes
-  new ones.
+  meet on"). A course moved to the website keeps its Discord channel and
+  role for a week (`courses.meeting_method_changed_at`,
+  `inDiscordChannelGrace`): the next sync posts a notice in the channel
+  saying where the class now meets and when the channel goes, and the sync
+  after the week removes it with its history. Moving it back makes new ones.
 - Discord is retired for students when no upcoming class uses it
   (`src/lib/discordRetirement.ts`, `discordIsRetired`): website meetings are
   configured, at least one website course exists, and the count of upcoming

@@ -407,8 +407,13 @@ describe("grantsStudentCourseRole", () => {
 describe("courseHasDiscordChannel", () => {
   it("gives Discord courses a channel and website courses none", async () => {
     const { courseHasDiscordChannel } = await import("@/lib/discordSync");
-    expect(courseHasDiscordChannel({ meeting_method: "discord" })).toBe(true);
-    expect(courseHasDiscordChannel({})).toBe(true);
-    expect(courseHasDiscordChannel({ meeting_method: "web" })).toBe(false);
+    const now = Date.UTC(2026, 10, 29, 15);
+    expect(courseHasDiscordChannel({ meeting_method: "discord" }, now)).toBe(true);
+    expect(courseHasDiscordChannel({}, now)).toBe(true);
+    expect(courseHasDiscordChannel({ meeting_method: "web" }, now)).toBe(false);
+    // Moved yesterday: the channel stays for the rest of the week. Moved eight days ago: gone.
+    const day = 24 * 60 * 60 * 1000;
+    expect(courseHasDiscordChannel({ meeting_method: "web", meeting_method_changed_at: new Date(now - day).toISOString() }, now)).toBe(true);
+    expect(courseHasDiscordChannel({ meeting_method: "web", meeting_method_changed_at: new Date(now - 8 * day).toISOString() }, now)).toBe(false);
   });
 });

@@ -1,10 +1,10 @@
-import { usesWebMeetings } from "@/lib/meetingMethod";
+import { discordChannelRemovalMs, inDiscordChannelGrace, usesWebMeetings } from "@/lib/meetingMethod";
 import { mirrorLeadershipAccess, orderLeadershipRoles, shadowDiscordPermissions } from "@/lib/leadershipDiscord";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { founderEmails, isExecutive, resolveUserRole, type UserRole } from "@/lib/roles";
 import { discordRetiredAt, readDiscordRetirement } from "@/lib/discordRetirement";
 import { executiveStanding, teachesCourseIds } from "@/lib/executiveStanding";
-import { buildCourseConcludedDiscordMessage } from "@/lib/discordCourseMessages";
+import { buildCourseMovedToWebsiteDiscordMessage, buildCourseConcludedDiscordMessage } from "@/lib/discordCourseMessages";
 import { planMentionEveryone, withoutEveryoneMentions } from "@/lib/discordMentions";
 import { preserveLiveVoiceChannel } from "@/lib/discordLiveChannels";
 import { fetchFundraisingRaisedAmount } from "@/lib/fundraising";
@@ -67,6 +67,7 @@ type CourseRow = {
   created_by_email?: string | null;
   created_at?: string | null;
   meeting_method?: string | null;
+  meeting_method_changed_at?: string | null;
   course_classes?: CourseClassRow[] | null;
 };
 
@@ -361,11 +362,15 @@ export const formatMemberLabel = (input: {
  * Whether a course has a channel and a role in the Discord server. A course
  * that meets on the website has its chat on the website too, so it gets
  * neither; like an ended course, it is left out of the managed set, which
- * also removes a channel and role it had before it was moved to the website.
+ * also removes a channel and role it had before it was moved to the website,
+ * a week after the move: for that week the channel stays, with a notice
+ * telling the students where the class now meets (inDiscordChannelGrace).
  * Its tutors still count as teaching a course.
  */
-export const courseHasDiscordChannel = (course: { meeting_method?: unknown }): boolean =>
-  !usesWebMeetings(course);
+export const courseHasDiscordChannel = (
+  course: { meeting_method?: unknown; meeting_method_changed_at?: unknown },
+  nowMs: number
+): boolean => !usesWebMeetings(course) || inDiscordChannelGrace(course, nowMs);
 
 export const shouldKickRetiredStudent = ({
   discordRetired,
@@ -1584,7 +1589,7 @@ export const runDiscordSync = async ({
       (from, to) =>
         adminClient
           .from("courses")
-          .select("id, title, is_completed, created_by, co_tutor_id, created_by_name, created_by_email, created_at, meeting_method, course_classes(starts_at, duration_hours)")
+          .select("id, title, is_completed, created_by, co_tutor_id, created_by_name, created_by_email, created_at, meeting_method, meeting_method_changed_at, course_classes(starts_at, duration_hours)")
           .is("deleted_at", null)
           .order("id")
           .range(from, to),
@@ -2333,7 +2338,7 @@ export const runDiscordSync = async ({
     const endedAtMs = endedAtMsByCourseId.get(course.id) ?? Number.POSITIVE_INFINITY;
     const isPastDeletionDelay = nowMs >= endedAtMs + deletionDelayMs;
 
-    if (isPastDeletionDelay || !courseHasDiscordChannel(course)) {
+    if (isPastDeletionDelay || !courseHasDiscordChannel(course, nowMs)) {
       continue;
     }
 
@@ -2386,7 +2391,7 @@ export const runDiscordSync = async ({
     websiteCourses
       .filter((course) => {
         const endedAtMs = endedAtMsByCourseId.get(course.id) ?? Number.POSITIVE_INFINITY;
-        return courseHasDiscordChannel(course) && nowMs < endedAtMs + deletionDelayMs;
+        return courseHasDiscordChannel(course, nowMs) && nowMs < endedAtMs + deletionDelayMs;
       })
       .map((course) => course.id)
   );
@@ -2788,6 +2793,28 @@ export const runDiscordSync = async ({
     }
     if (!isPastDeletionDelay && nextFlags.includes("a")) {
       nextFlags = nextFlags.replace(/a/g, "");
+    }
+
+    // A course moved to the website: tell its students once, in the channel they still read,
+    // where the class meets now and when this channel goes.
+    const movedRemovalMs = usesWebMeetings(course) ? discordChannelRemovalMs(course) : null;
+    if (movedRemovalMs === null && nextFlags.includes("m")) {
+      nextFlags = nextFlags.replace(/m/g, "");
+    }
+    if (movedRemovalMs !== null && !currentFlags.includes("m") && existingChannel) {
+      try {
+        await apiClient.createChannelMessage(
+          existingChannel.id,
+          buildCourseMovedToWebsiteDiscordMessage({
+            roleId: courseRoleId,
+            deletionAtMs: movedRemovalMs,
+            siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/$/, "") || "https://learn.ethanyanxu.com",
+          })
+        );
+        nextFlags += "m";
+      } catch (error) {
+        result.errors.push(`Failed to send the moved-to-website notice for course "${course.title}": ${toErrorMessage(error, "Unknown error")}`);
+      }
     }
 
     if (isPastEnd && !currentFlags.includes("w") && existingChannel) {

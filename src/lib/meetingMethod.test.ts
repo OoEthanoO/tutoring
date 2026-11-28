@@ -68,3 +68,23 @@ describe("discordIsRetired", () => {
     expect(discordIsRetired({ ...retired, webCourseCount: null })).toBe(false);
   });
 });
+
+describe("the Discord channel's grace period after a move", () => {
+  const moved = "2026-11-29T15:00:00.000Z";
+  const movedMs = new Date(moved).getTime();
+  it("keeps a moved course's channel for a week", async () => {
+    const { inDiscordChannelGrace, discordChannelGraceMs, discordChannelRemovalMs } = await import("@/lib/meetingMethod");
+    const course = { meeting_method: "web", meeting_method_changed_at: moved };
+    expect(inDiscordChannelGrace(course, movedMs + 1000)).toBe(true);
+    expect(inDiscordChannelGrace(course, movedMs + discordChannelGraceMs - 1)).toBe(true);
+    expect(inDiscordChannelGrace(course, movedMs + discordChannelGraceMs)).toBe(false);
+    expect(discordChannelRemovalMs(course)).toBe(movedMs + discordChannelGraceMs);
+  });
+  it("gives none to a course created on the website, or one still on Discord", async () => {
+    const { inDiscordChannelGrace } = await import("@/lib/meetingMethod");
+    expect(inDiscordChannelGrace({ meeting_method: "web", meeting_method_changed_at: null }, movedMs)).toBe(false);
+    expect(inDiscordChannelGrace({ meeting_method: "web" }, movedMs)).toBe(false);
+    expect(inDiscordChannelGrace({ meeting_method: "discord", meeting_method_changed_at: moved }, movedMs + 1)).toBe(false);
+    expect(inDiscordChannelGrace({ meeting_method: "web", meeting_method_changed_at: "nonsense" }, movedMs)).toBe(false);
+  });
+});

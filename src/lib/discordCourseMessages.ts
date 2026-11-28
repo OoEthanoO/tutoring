@@ -134,6 +134,32 @@ export const discordTimestamp = (
  * message is written once but read later, and the reader needs to know when
  * the week runs out in their own timezone, not when the message was sent.
  */
+/** Posted once in a course's Discord channel when the course moves to the website. */
+export const buildCourseMovedToWebsiteDiscordMessage = ({
+  roleId,
+  deletionAtMs,
+  siteUrl,
+}: {
+  roleId: string;
+  /** When the channel and role are actually deleted. */
+  deletionAtMs: number;
+  siteUrl: string;
+}): string => {
+  const exact = discordTimestamp(deletionAtMs, "F");
+  const relative = discordTimestamp(deletionAtMs, "R");
+  const deadline = exact && relative ? `${exact} (${relative})` : "in 7 days";
+
+  return [
+    `**This course now meets on the YanLearn website.** <@&${roleId}>`,
+    "",
+    `From now on, join your classes at ${siteUrl}: sign in, open **My classes** and press **Class room**. Classes no longer take place in a Discord voice channel.`,
+    "The course chat has moved there too, under the **Chat** tab. Please ask your questions there.",
+    "",
+    `**This channel will be removed:** ${deadline}`,
+    "Save anything you need from it before then.",
+  ].join("\n");
+};
+
 export const buildCourseConcludedDiscordMessage = ({
   roleId,
   deletionAtMs,

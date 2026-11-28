@@ -39,3 +39,28 @@ export const discordIsRetired = ({
   typeof webCourseCount === "number" &&
   webCourseCount > 0 &&
   upcomingDiscordClassCount === 0;
+
+/**
+ * A course moved to the website keeps its Discord channel and role this long,
+ * so its tutor can tell the students where the class now meets before the
+ * channel goes. The channel gets a notice with the date when the move happens.
+ */
+export const discordChannelGraceMs = 7 * 24 * 60 * 60 * 1000;
+
+/** When a moved course's Discord channel is removed, or null if it was never moved. */
+export const discordChannelRemovalMs = (course: { meeting_method_changed_at?: unknown } | null | undefined): number | null => {
+  const changedAt = course?.meeting_method_changed_at;
+  if (typeof changedAt !== "string" || !changedAt) return null;
+  const changedMs = new Date(changedAt).getTime();
+  return Number.isFinite(changedMs) ? changedMs + discordChannelGraceMs : null;
+};
+
+/** A website course that was moved from Discord less than the grace period ago. */
+export const inDiscordChannelGrace = (
+  course: { meeting_method?: unknown; meeting_method_changed_at?: unknown } | null | undefined,
+  nowMs: number
+): boolean => {
+  if (!usesWebMeetings(course)) return false;
+  const removalMs = discordChannelRemovalMs(course);
+  return removalMs !== null && nowMs < removalMs;
+};

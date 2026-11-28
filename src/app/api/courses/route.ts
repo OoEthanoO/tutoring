@@ -576,6 +576,7 @@ export async function PATCH(request: NextRequest) {
     completed_class_count?: number | null;
     recordings_enabled?: boolean;
     meeting_method?: "discord" | "web";
+    meeting_method_changed_at?: string;
     deleted_at?: string | null;
   } = {};
   if (title !== undefined) {
@@ -591,6 +592,8 @@ export async function PATCH(request: NextRequest) {
   }
   if (meetingMethod !== undefined) {
     updatePayload.meeting_method = meetingMethod;
+    // The start of the week a course moved to the website keeps its Discord channel.
+    updatePayload.meeting_method_changed_at = new Date().toISOString();
   }
   if (description !== undefined) {
     updatePayload.description = description ? description : null;
