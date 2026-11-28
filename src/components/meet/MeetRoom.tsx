@@ -245,8 +245,12 @@ export default function MeetRoom({ classId }: { classId: string }) {
       // person or a saved site setting, refused by the computer's privacy settings, or a fault.
       const name = problem instanceof Error ? problem.name : "";
       if (name === "NotAllowedError") {
+        // Safari holds a "Never for this website" answer until it is restarted, while its
+        // settings show nothing saved (seen on 2026-11-28), so its users get that advice.
         setNotice(
-          `${failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.`
+          isSafari()
+            ? `${failure} Safari refused it for this site. If you chose “Never for this website”, quit Safari completely (Cmd+Q), reopen it and join again; Safari’s settings will not show the refusal.`
+            : `${failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.`
         );
       } else if (name === "AbortError") {
         setNotice("");
