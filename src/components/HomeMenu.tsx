@@ -8,44 +8,60 @@ type HomeMenuProps = {
   onOpenCourses: () => void;
 };
 
+type ImpactFigures = {
+  generatedAt: string;
+  hoursTaught: number;
+  enrollments: number;
+  tutors: number | null;
+  raised: number | null;
+};
+
 export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: HomeMenuProps) {
-  const [teamCount, setTeamCount] = useState<number | null>(null);
-  const [raised, setRaised] = useState<number | null>(null);
+  const [impact, setImpact] = useState<ImpactFigures | null>(null);
 
+  // The same public figures the Impact page shows, from the same place, so the two pages
+  // cannot disagree and nobody has to remember to update the home page.
   useEffect(() => {
-    const loadTeamCount = async () => {
-      const response = await fetch("/api/team/count");
-      if (!response.ok) {
-        setTeamCount(null);
-        return;
+    const loadImpact = async () => {
+      try {
+        const response = await fetch("/api/impact");
+        if (!response.ok) return;
+        const data = (await response.json()) as Partial<ImpactFigures>;
+        if (typeof data.hoursTaught === "number" && typeof data.enrollments === "number") {
+          setImpact({
+            generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : new Date().toISOString(),
+            hoursTaught: data.hoursTaught,
+            enrollments: data.enrollments,
+            tutors: typeof data.tutors === "number" ? data.tutors : null,
+            raised: typeof data.raised === "number" ? data.raised : null,
+          });
+        }
+      } catch {
+        // The page still reads well without the figures.
       }
-      const data = (await response.json()) as { count?: number | null };
-      setTeamCount(typeof data.count === "number" ? data.count : null);
     };
 
-    loadTeamCount();
+    void loadImpact();
   }, []);
 
-  useEffect(() => {
-    const loadRaised = async () => {
-      const response = await fetch("/api/fundraising/total");
-      if (!response.ok) {
-        return;
-      }
-      const data = (await response.json()) as { raised?: number | null };
-      setRaised(typeof data.raised === "number" ? data.raised : null);
-    };
+  // Rounded exactly as the Impact page rounds them.
+  const hours = impact ? Math.round(impact.hoursTaught).toLocaleString() : null;
+  const enrolments = impact ? impact.enrollments.toLocaleString() : null;
+  const asOf = impact
+    ? new Date(impact.generatedAt).toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "America/Toronto" })
+    : null;
 
-    loadRaised();
-  }, []);
+  const raised = impact?.raised ?? null;
+  const teamCount = impact?.tutors ?? null;
 
-  const stats: { value: string; label: string }[] = [
-    ...(raised !== null ? [{ value: "$" + raised.toLocaleString(), label: "raised for SickKids" }] : []),
-    ...(teamCount !== null ? [{ value: teamCount.toLocaleString(), label: "tutors and team members" }] : []),
-    // As of September 2026; update these two with the About text below.
-    { value: "597+", label: "hours taught" },
-    { value: "459+", label: "enrollments" },
-  ];
+  const stats: { value: string; label: string }[] = impact
+    ? [
+        ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: "raised for SickKids" }] : []),
+        ...(impact.tutors !== null ? [{ value: impact.tutors.toLocaleString(), label: "tutors and team members" }] : []),
+        { value: hours ?? "", label: "hours taught" },
+        { value: enrolments ?? "", label: "enrolments" },
+      ]
+    : [];
 
   const steps: { title: string; text: string; icon: ReactNode }[] = [
     {
@@ -136,7 +152,9 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
             in grades 6-12.
           </p>
           <p className="text-sm text-[var(--muted)]">
-            All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term. As of September 2026, more than 597 hours have been taught, and more than 459 enrollments in our program.
+            All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term. {impact
+              ? `As of ${asOf}, more than ${hours} hours have been taught, and there have been more than ${enrolments} enrolments in our program.`
+              : null}
           </p>
         </div>
         <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
