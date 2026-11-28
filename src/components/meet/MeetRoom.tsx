@@ -113,7 +113,18 @@ export default function MeetRoom({ classId }: { classId: string }) {
         previous.removeAllListeners();
         await previous.disconnect();
       }
-      const next = new Room({ adaptiveStream: true, dynacast: true });
+      const next = new Room({
+        // Ask for as many pixels as the picture really covers, on high-density screens too.
+        adaptiveStream: { pixelDensity: "screen" },
+        dynacast: true,
+        publishDefaults: {
+          // A shared screen is text: one sharp 1080p stream at a modest frame rate, and when
+          // the connection struggles, drop frames before sharpness.
+          screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 },
+          screenShareSimulcastLayers: [],
+          degradationPreference: "maintain-resolution",
+        },
+      });
       next.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
         if (topic !== nudgeTopic) return;
         try {
@@ -249,7 +260,12 @@ export default function MeetRoom({ classId }: { classId: string }) {
     local &&
     attempt(
       // `audio` asks the browser to include the shared tab's or screen's sound.
-      () => local.setScreenShareEnabled(!local.isScreenShareEnabled, { audio: true }),
+      () =>
+        local.setScreenShareEnabled(!local.isScreenShareEnabled, {
+          audio: true,
+          resolution: { width: 1920, height: 1080, frameRate: 15 },
+          contentHint: "detail",
+        }),
       "Screen sharing did not start."
     );
 

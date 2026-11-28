@@ -177,7 +177,7 @@ export function Stage({ media, board }: { media: RoomMedia; board: StageBoard })
     <div className="relative flex h-full min-h-0 w-full items-center justify-center gap-3 overflow-hidden">
       {screen ? (
         <div className={`flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
-          <Video track={screen.track} className="max-h-full max-w-full rounded-lg bg-black object-contain" />
+          <Video track={screen.track} className="h-full w-full rounded-lg bg-black object-contain" />
         </div>
       ) : null}
       {board.open ? (
