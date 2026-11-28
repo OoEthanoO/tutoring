@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
+import { readMeetingMethod, type MeetingMethod } from "@/lib/meetingMethod";
 import { canManageCourses, isExecutive, isFounder, isHighRankingChiefExecutive, resolveUserRole, type UserRole } from "@/lib/roles";
 import { setHasUnsavedData } from "@/lib/unsavedData";
 import { serviceHourMultiplierForGrade } from "@/lib/serviceHours";
@@ -52,6 +53,8 @@ type Course = {
   grade_level?: number | null;
   /** Recorded with YanLearn Recorder. Off exempts the tutor from the app. */
   recordings_enabled?: boolean;
+  /** Where the classes meet: "web" (the website) or "discord" (legacy). */
+  meeting_method?: string | null;
   created_by?: string | null;
   created_by_name?: string | null;
   created_by_email?: string | null;
@@ -147,6 +150,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
   const [editCoursePaidFee, setEditCoursePaidFee] = useState<string>("");
   const [editCourseGradeLevel, setEditCourseGradeLevel] = useState<string>("");
   const [editCourseRecordingsEnabled, setEditCourseRecordingsEnabled] = useState(false);
+  const [editCourseMeetingMethod, setEditCourseMeetingMethod] = useState<MeetingMethod>("discord");
   const [editCompletedStartDate, setEditCompletedStartDate] = useState("");
   const [editCompletedEndDate, setEditCompletedEndDate] = useState("");
   const [editCompletedClassCount, setEditCompletedClassCount] = useState("");
@@ -871,6 +875,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCoursePaidFee(course.paid_fee ? String(course.paid_fee) : "");
     setEditCourseGradeLevel(course.grade_level ? String(course.grade_level) : "");
     setEditCourseRecordingsEnabled(course.recordings_enabled === true);
+    setEditCourseMeetingMethod(readMeetingMethod(course.meeting_method));
     setEditCompletedStartDate(course.completed_start_date ?? "");
     setEditCompletedEndDate(course.completed_end_date ?? "");
     setEditCompletedClassCount(course.completed_class_count ? String(course.completed_class_count) : "");
@@ -917,6 +922,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCoursePaidFee("");
     setEditCourseGradeLevel("");
     setEditCourseRecordingsEnabled(false);
+    setEditCourseMeetingMethod("discord");
     setEditCompletedStartDate("");
     setEditCompletedEndDate("");
     setEditCompletedClassCount("");
@@ -941,6 +947,9 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     const editedCourse = courses.find((item) => item.id === courseId);
     const recordingsChanged =
       editCourseRecordingsEnabled !== (editedCourse?.recordings_enabled === true);
+    // Likewise where the classes meet: sent only when the trio changed it.
+    const meetingMethodChanged =
+      editCourseMeetingMethod !== readMeetingMethod(editedCourse?.meeting_method);
     // The same care for the paid setting: it is sent only when it was changed,
     // because the server checks the tutor's standing whenever it arrives.
     const paidChanged =
@@ -970,6 +979,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
         paidFee: sendPaid ? (editCourseIsPaid ? Number(editCoursePaidFee) : null) : undefined,
         gradeLevel: isFounder(role) ? (editCourseGradeLevel ? Number(editCourseGradeLevel) : null) : undefined,
         recordingsEnabled: isFounder(role) && recordingsChanged ? editCourseRecordingsEnabled : undefined,
+        meetingMethod: isFounder(role) && meetingMethodChanged ? editCourseMeetingMethod : undefined,
         completedStartDate: isFounder(role) ? (editCompletedStartDate || null) : undefined,
         completedEndDate: isFounder(role) ? (editCompletedEndDate || null) : undefined,
         completedClassCount: isFounder(role) ? (editCompletedClassCount ? Number(editCompletedClassCount) : null) : undefined,
@@ -1603,6 +1613,30 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                             </p>
                           </div>
                         </div>
+                      </div>
+                    ) : null}
+                    {isFounder(role) && !course.is_completed ? (
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`course-meeting-method-${course.id}`}
+                          className="px-1 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]"
+                        >
+                          Classes meet on
+                        </label>
+                        <select
+                          id={`course-meeting-method-${course.id}`}
+                          value={editCourseMeetingMethod}
+                          onChange={(event) => setEditCourseMeetingMethod(readMeetingMethod(event.target.value))}
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
+                        >
+                          <option value="web">Website</option>
+                          <option value="discord">Discord (legacy)</option>
+                        </select>
+                        <p className="px-1 text-xs text-[var(--muted)]">
+                          {editCourseMeetingMethod === "web"
+                            ? "Classes, reminders and attendance run on the website. YanLearn Recorder and Discord voice channels are not used."
+                            : "Classes run in Discord voice channels, with Discord reminders and attendance."}
+                        </p>
                       </div>
                     ) : null}
                     {isFounder(role) ? (

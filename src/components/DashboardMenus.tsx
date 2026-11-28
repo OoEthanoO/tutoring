@@ -17,6 +17,9 @@ import ManageEnrollmentsMenu from "@/components/ManageEnrollmentsMenu";
 import ManageMyCoursesMenu from "@/components/ManageMyCoursesMenu";
 import RolesManagerMenu from "@/components/RolesManagerMenu";
 import MyClassesMenu from "@/components/MyClassesMenu";
+import ChatMenu from "@/components/chat/ChatMenu";
+import { chatUnreadEvent } from "@/lib/courseChat";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import HelpMenu from "@/components/HelpMenu";
 import TutorRecruitmentGuide from "@/components/TutorRecruitmentGuide";
 import ReadmeMenu from "@/components/ReadmeMenu";
@@ -38,6 +41,7 @@ export type MenuKey =
   | "our_team"
   | "enrolled_courses"
   | "my_classes"
+  | "chat"
 
   | "manage_course_requests"
   | "manage_courses"
@@ -70,6 +74,7 @@ const ALL_MENU_KEYS: readonly MenuKey[] = [
   "our_team",
   "enrolled_courses",
   "my_classes",
+  "chat",
   "manage_course_requests",
   "manage_courses",
   "manage_enrollments",
@@ -145,6 +150,10 @@ export default function DashboardMenus() {
       if (!opts?.keepDeepLinkParams) {
         params.delete("event_id");
         params.delete("form_id");
+      }
+      // The open chat channel only means something on the Chat tab.
+      if (key !== "chat") {
+        params.delete("course");
       }
       const qs = params.toString();
       const url = qs ? `${pathname}?${qs}` : pathname;
@@ -400,6 +409,29 @@ export default function DashboardMenus() {
     };
   }, [role, active]);
 
+  // A dot on the Chat tab while any course chat has unread messages. The Chat
+  // page shows its own badges, so the dot is only kept current elsewhere.
+  const [fetchedChatUnread, setFetchedChatUnread] = useState(false);
+  const hasChatUnread = !!role && active !== "chat" && fetchedChatUnread;
+  const checkChatUnread = useCallback(async () => {
+    const response = await fetch("/api/chat", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = (await response.json()) as { channels?: { unread: number }[] };
+    setFetchedChatUnread((data.channels ?? []).some((channel) => channel.unread > 0));
+  }, []);
+  useEffect(() => {
+    if (!role) {
+      return;
+    }
+    const check = () => {
+      checkChatUnread().catch(() => null);
+    };
+    check();
+    window.addEventListener(chatUnreadEvent, check);
+    return () => window.removeEventListener(chatUnreadEvent, check);
+  }, [role, active, checkChatUnread]);
+  useLiveRefresh(checkChatUnread, { enabled: !!role && active !== "chat", intervalMs: 60000 });
+
   // Grouped navigation: a handful of direct tabs plus labeled dropdown groups.
   // Every visibility condition is preserved verbatim from the previous flat list.
   const navEntries = useMemo<NavEntry[]>(() => {
@@ -456,6 +488,7 @@ export default function DashboardMenus() {
     ];
     if (role) {
       entries.push({ type: "item", item: { key: "my_classes", label: "My classes" } });
+      entries.push({ type: "item", item: { key: "chat", label: "Chat" } });
       entries.push({ type: "item", item: { key: "enrolled_courses", label: "My enrollments" } });
     }
     entries.push({ type: "group", key: "explore", label: "Explore", items: explore });
@@ -548,6 +581,12 @@ export default function DashboardMenus() {
                   }
                 >
                   {singleItem.label}
+                  {singleItem.key === "chat" && hasChatUnread ? (
+                    <span
+                      aria-label="Unread messages"
+                      className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-600 align-middle"
+                    />
+                  ) : null}
                 </button>
               );
             }
@@ -571,6 +610,7 @@ export default function DashboardMenus() {
       {activeMenu === "our_team" ? <OurTeamMenu /> : null}
       {activeMenu === "enrolled_courses" ? <EnrolledCoursesMenu /> : null}
       {activeMenu === "my_classes" ? <MyClassesMenu /> : null}
+      {activeMenu === "chat" ? <ChatMenu /> : null}
       {activeMenu === "manage_course_requests" ? <CourseRequestsMenu /> : null}
       {activeMenu === "manage_courses" ? <ManageMyCoursesMenu /> : null}
       {activeMenu === "manage_enrollments" ? <ManageEnrollmentsMenu /> : null}

@@ -7,6 +7,8 @@ import { notifyCourseTutorsOfChanges } from "@/lib/courseChangeNotifications";
 import { normalizeGradeLevel, serviceHourMultiplierForGrade } from "@/lib/serviceHours";
 import { formatPaidFee, normalizePaidFee, paidStatusChangeBlocker } from "@/lib/paidCourses";
 import { findPaidCourseBlocker } from "@/lib/paidCoursesServer";
+import { webMeetingsConfigured } from "@/lib/meetConfig";
+import { meetingMethodForNewCourse } from "@/lib/meetingMethod";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -131,9 +133,12 @@ export async function POST(request: NextRequest) {
       created_by_name: creatorName,
       created_by_email: user.email ?? null,
       recordings_enabled: recordingsEnabled,
+      // A completed course is history and has no class to meet in, so it
+      // keeps the column default and never counts as a website course.
+      ...(isCompleted ? {} : { meeting_method: meetingMethodForNewCourse(webMeetingsConfigured()) }),
     })
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, created_at, deleted_at"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, created_at, deleted_at"
     )
     .single();
 
@@ -449,6 +454,7 @@ export async function PATCH(request: NextRequest) {
       completedEndDate?: string | null;
       completedClassCount?: number | null;
       recordingsEnabled?: boolean;
+      meetingMethod?: string;
       restore?: boolean;
     }
     | null;
@@ -501,6 +507,24 @@ export async function PATCH(request: NextRequest) {
     typeof body.completedClassCount === "number" ? Math.floor(body.completedClassCount) : undefined;
   const recordingsEnabled =
     typeof body.recordingsEnabled === "boolean" ? body.recordingsEnabled : undefined;
+  // Where the course's classes meet: the website or Discord (legacy).
+  const meetingMethod =
+    body.meetingMethod === "web" || body.meetingMethod === "discord" ? body.meetingMethod : undefined;
+  if (body.meetingMethod !== undefined && meetingMethod === undefined) {
+    return NextResponse.json({ error: "Classes meet on the website or on Discord." }, { status: 400 });
+  }
+  if (meetingMethod !== undefined && !isFounder(role)) {
+    return NextResponse.json(
+      { error: "Only the founder, CEO, or COO can change where a course's classes meet." },
+      { status: 403 }
+    );
+  }
+  if (meetingMethod === "web" && !webMeetingsConfigured()) {
+    return NextResponse.json(
+      { error: "Classes can't meet on the website yet: its class rooms are not set up on this server. The course stays on Discord." },
+      { status: 400 }
+    );
+  }
 
   if (title !== undefined && !title) {
     return NextResponse.json({ error: "Title is required." }, { status: 400 });
@@ -516,6 +540,7 @@ export async function PATCH(request: NextRequest) {
     !touchesPaid &&
     gradeLevel === undefined &&
     recordingsEnabled === undefined &&
+    meetingMethod === undefined &&
     body.restore !== true
   ) {
     return NextResponse.json(
@@ -550,6 +575,7 @@ export async function PATCH(request: NextRequest) {
     completed_end_date?: string | null;
     completed_class_count?: number | null;
     recordings_enabled?: boolean;
+    meeting_method?: "discord" | "web";
     deleted_at?: string | null;
   } = {};
   if (title !== undefined) {
@@ -562,6 +588,9 @@ export async function PATCH(request: NextRequest) {
     // Turning it off exempts the tutor from YanLearn Recorder for this course:
     // no reminder to open it, and the app never claims its classes.
     updatePayload.recordings_enabled = recordingsEnabled;
+  }
+  if (meetingMethod !== undefined) {
+    updatePayload.meeting_method = meetingMethod;
   }
   if (description !== undefined) {
     updatePayload.description = description ? description : null;
@@ -728,7 +757,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data, error: updateError } = await updateQuery
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, created_at, deleted_at"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, created_at, deleted_at"
     )
     .single();
 

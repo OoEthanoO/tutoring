@@ -1,6 +1,7 @@
 import { mirrorLeadershipAccess, orderLeadershipRoles, shadowDiscordPermissions } from "@/lib/leadershipDiscord";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { founderEmails, resolveUserRole } from "@/lib/roles";
+import { founderEmails, isExecutive, resolveUserRole, type UserRole } from "@/lib/roles";
+import { discordRetiredAt, readDiscordRetirement } from "@/lib/discordRetirement";
 import { executiveStanding, teachesCourseIds } from "@/lib/executiveStanding";
 import { buildCourseConcludedDiscordMessage } from "@/lib/discordCourseMessages";
 import { planMentionEveryone, withoutEveryoneMentions } from "@/lib/discordMentions";
@@ -347,6 +348,43 @@ export const formatMemberLabel = (input: {
   const display = [name, handle].filter(Boolean).join(" ") || input.memberId;
   return `${display} (<@${input.memberId}>)`;
 };
+
+/**
+ * Whether a linked member is removed because Discord is retired for students
+ * (no upcoming class uses Discord any more; see discordRetirement.ts). Only
+ * students go: an executive or anyone above, the server owner, an approved
+ * extra account and a booked trial guest are all kept exactly as before.
+ */
+export const shouldKickRetiredStudent = ({
+  discordRetired,
+  websiteRole,
+  isGuildOwner,
+  isApprovedAccount,
+  isTrialGuest,
+}: {
+  discordRetired: boolean;
+  websiteRole: UserRole | null;
+  isGuildOwner: boolean;
+  isApprovedAccount: boolean;
+  isTrialGuest: boolean;
+}): boolean =>
+  discordRetired === true &&
+  !isGuildOwner &&
+  !isApprovedAccount &&
+  !isTrialGuest &&
+  !isExecutive(websiteRole);
+
+/**
+ * Whether an enrolled student is given the course's Discord role. Once Discord
+ * is retired for students only executives enrolled in a course still are.
+ */
+export const grantsStudentCourseRole = ({
+  discordRetired,
+  websiteRole,
+}: {
+  discordRetired: boolean;
+  websiteRole: UserRole | null;
+}): boolean => discordRetired !== true || isExecutive(websiteRole);
 
 const getCourseStartedAtMs = (course: CourseRow) => {
   const classRows = Array.isArray(course.course_classes)
@@ -1565,6 +1603,26 @@ export const runDiscordSync = async ({
 
   const websiteUsers = users as WebsiteUserRow[];
   const websiteCourses = courses as CourseRow[];
+
+  // Discord retired for students: both a retirement that is true right now
+  // and the timestamp the cron wrote on an earlier tick. If either read fails
+  // or disagrees, this run behaves exactly as it always has.
+  let discordRetired = false;
+  try {
+    discordRetired =
+      (await readDiscordRetirement(adminClient)) && Boolean(await discordRetiredAt(adminClient));
+  } catch {
+    discordRetired = false;
+  }
+  const websiteRoleOf = (user: WebsiteUserRow): UserRole => {
+    const levels = Array.isArray(user.custom_roles)
+      ? user.custom_roles.map((r) => r.role_level).filter(Boolean)
+      : [user.custom_roles?.role_level].filter((level): level is string => Boolean(level));
+    return resolveUserRole(user.email, user.role, levels);
+  };
+  const websiteRoleByUserId = new Map<string, UserRole>(
+    websiteUsers.map((user) => [String(user.id), websiteRoleOf(user)])
+  );
   const websiteEnrollments = enrollments as CourseEnrollmentRow[];
   // Everyone who owns or co-teaches a course. An executive outside this set
   // holds Pending rather than Executive unless the trio exempted them.
@@ -1884,6 +1942,31 @@ export const runDiscordSync = async ({
         );
       }
       continue;
+    }
+
+    if (
+      shouldKickRetiredStudent({
+        discordRetired,
+        websiteRole: websiteRoleOf(websiteUser),
+        isGuildOwner: Boolean(guildOwnerId) && memberUserId === guildOwnerId,
+        isApprovedAccount: approvedDiscordUserIds.has(memberUserId),
+        isTrialGuest: trialGuestNames.has(memberUserId),
+      })
+    ) {
+      try {
+        await apiClient.kickGuildMember(discordGuildId, memberUserId);
+        result.kickedMemberCount += 1;
+        kickedMemberIds.add(memberUserId);
+        continue;
+      } catch (error) {
+        // Still a member: handled as a linked member below, minus course roles.
+        result.errors.push(
+          `Failed to remove student ${member.user?.username ?? memberUserId} after Discord's retirement: ${toErrorMessage(
+            error,
+            "Unknown kick error."
+          )}`
+        );
+      }
     }
 
     websiteUserByDiscordMemberId.set(memberUserId, websiteUser);
@@ -2498,6 +2581,14 @@ export const runDiscordSync = async ({
     }
 
     for (const studentId of enrollmentsByCourseId.get(course.id) ?? []) {
+      if (
+        !grantsStudentCourseRole({
+          discordRetired,
+          websiteRole: websiteRoleByUserId.get(String(studentId)) ?? null,
+        })
+      ) {
+        continue;
+      }
       addExpectedWebsiteUser(studentId);
     }
 

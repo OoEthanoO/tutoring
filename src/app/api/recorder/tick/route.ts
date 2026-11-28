@@ -6,6 +6,7 @@ import { classCallChannelIds } from "@/lib/breakoutRooms";
 import { loadBreakoutChannelIdsByClassId } from "@/lib/breakoutRoomsServer";
 import { getRecorderUser } from "@/lib/recorderAuth";
 import { classUsesDiscordVoiceSystem } from "@/lib/discordLiveChannels";
+import { usesWebMeetings } from "@/lib/meetingMethod";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { compareVersions } from "@/lib/recorderPresence";
 import { getLatestRecorderRelease, recorderVersion } from "@/lib/recorderRelease";
@@ -184,7 +185,7 @@ export async function POST(request: NextRequest) {
   const windowEndMs = nowMs + recorderPreArmBeforeStartMs;
   const { data: courseRows, error: coursesError } = await adminClient
     .from("courses")
-    .select("id, title, created_by, created_by_email, recordings_enabled, course_classes(id, title, starts_at, duration_hours)")
+    .select("id, title, created_by, created_by_email, recordings_enabled, meeting_method, course_classes(id, title, starts_at, duration_hours)")
     .or(`created_by.eq.${user.id},co_tutor_id.eq.${user.id}`)
     .is("deleted_at", null)
     .gte("course_classes.starts_at", new Date(windowStartMs).toISOString())
@@ -260,6 +261,11 @@ export async function POST(request: NextRequest) {
     // all: claiming one would arm the app and hold it locked over a class it
     // is not supposed to capture.
     if (course.recordings_enabled === false) {
+      continue;
+    }
+    // A course that meets on the website is recorded by the media server.
+    // The recorder never claims its classes, whatever else is true of them.
+    if (usesWebMeetings(course)) {
       continue;
     }
     for (const cls of course.course_classes ?? []) {

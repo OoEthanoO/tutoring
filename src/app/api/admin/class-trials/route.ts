@@ -6,6 +6,7 @@ import { fetchAllRows } from "@/lib/supabasePaging";
 import { discordIdPattern, uuidPattern, trialWindow, type TrialLesson } from "@/lib/classTrials";
 import { loadClassTrials } from "@/lib/classTrialsServer";
 import { classUsesDiscordVoiceSystem } from "@/lib/discordLiveChannels";
+import { usesWebMeetings } from "@/lib/meetingMethod";
 
 async function management(request: NextRequest) {
   const { actor } = await getRequestAuthContext(request);
@@ -20,13 +21,16 @@ export async function GET(request: NextRequest) {
     const [trials, rows] = await Promise.all([
       loadClassTrials(db),
       fetchAllRows((from, to) => db.from("course_classes")
-        .select("id, course_id, title, starts_at, duration_hours, course:courses!inner(id, title, deleted_at, is_completed)")
+        .select("id, course_id, title, starts_at, duration_hours, course:courses!inner(id, title, deleted_at, is_completed, meeting_method)")
         .is("course.deleted_at", null).eq("course.is_completed", false)
         .gte("starts_at", new Date(Date.now() - 24 * 3600_000).toISOString())
         .order("starts_at").order("id").range(from, to)),
     ]);
     const classes = rows.map(row => ({ ...row, course: Array.isArray(row.course) ? row.course[0] : row.course })) as TrialLesson[];
-    return NextResponse.json({ trials, classes: classes.filter(c => (trialWindow(c)?.expiresAtMs ?? 0) > Date.now()) });
+    return NextResponse.json({ trials, classes: classes
+      // Classes on the website are not offered: a trial needs a Discord class.
+      .filter(c => !usesWebMeetings(c.course as { meeting_method?: unknown } | null))
+      .filter(c => (trialWindow(c)?.expiresAtMs ?? 0) > Date.now()) });
   } catch {
     return NextResponse.json({ error: "Could not load trial classes. Check that trial-class setup is complete, then try again." }, { status: 503 });
   }
@@ -44,12 +48,17 @@ export async function POST(request: NextRequest) {
   }
   const db = getAdminClient();
   const [{ data: lesson, error }, { data: approved, error: approvedError }] = await Promise.all([
-    db.from("course_classes").select("id, course_id, starts_at, course:courses!inner(created_by, created_by_email)").eq("id", classId).maybeSingle(),
+    db.from("course_classes").select("id, course_id, starts_at, course:courses!inner(created_by, created_by_email, meeting_method)").eq("id", classId).maybeSingle(),
     db.from("approved_discord_accounts").select("owner_user_id").eq("discord_user_id", discordUserId).maybeSingle(),
   ]);
   if (error || approvedError) return NextResponse.json({ error: "Could not verify the class or Discord account." }, { status: 503 });
   if (!lesson) return NextResponse.json({ error: "Class not found." }, { status: 404 });
   const course = Array.isArray(lesson.course) ? lesson.course[0] : lesson.course;
+  // A trial guest is let into a Discord voice channel by Discord ID. A class on
+  // the website needs a website account, which a trial guest does not have yet.
+  if (usesWebMeetings(course)) {
+    return NextResponse.json({ error: "This class meets on the website, where a trial guest cannot join yet: trials need a Discord class. Ask the family to create a YanLearn account and enrol instead." }, { status: 400 });
+  }
   const [{ data: first, error: firstError }, { data: tutor, error: tutorError }] = await Promise.all([
     db.from("course_classes").select("starts_at").eq("course_id", lesson.course_id).order("starts_at").limit(1).maybeSingle(),
     course?.created_by ? db.from("app_users").select("email, role, custom_roles(role_level)").eq("id", course.created_by).maybeSingle()

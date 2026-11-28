@@ -1,0 +1,192 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
+import { boardAspect, type Stroke } from "@/lib/whiteboard";
+
+/**
+ * The whiteboard's picture. Two stacked canvases: the finished strokes, which
+ * are only redrawn when one is added or removed, and the strokes still being
+ * drawn (the writer's own and anyone else's in progress), which change with
+ * every pen movement. Without the split a long class of handwriting would be
+ * redrawn dozens of times a second.
+ *
+ * With `onDraw` it is also the pen: a stylus or mouse draws, and once a
+ * stylus has been seen, fingers are ignored so a resting palm leaves no mark.
+ */
+
+export type DrawEvent =
+  | { type: "start"; id: string; x: number; y: number; pressure: number }
+  | { type: "move"; id: string; points: number[] }
+  | { type: "end"; id: string }
+  | { type: "erase"; x: number; y: number };
+
+type Props = {
+  strokes: Stroke[];
+  /** Strokes in progress, by id. Read on every animation frame while `liveVersion` changes. */
+  live: Map<string, Stroke>;
+  liveVersion: number;
+  tool?: "pen" | "eraser";
+  onDraw?: (event: DrawEvent) => void;
+  className?: string;
+};
+
+const drawStroke = (context: CanvasRenderingContext2D, stroke: Stroke, width: number, height: number) => {
+  const { points } = stroke;
+  if (points.length < 3) return;
+  const scale = width / 1600;
+  context.strokeStyle = stroke.color;
+  context.fillStyle = stroke.color;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  const x = (index: number) => points[index] * width;
+  const y = (index: number) => points[index + 1] * height;
+  const thickness = (index: number) => Math.max(0.6, stroke.width * scale * (0.5 + (points[index + 2] || 0.5)));
+  if (points.length === 3) {
+    context.beginPath();
+    context.arc(x(0), y(0), thickness(0) / 2, 0, Math.PI * 2);
+    context.fill();
+    return;
+  }
+  // Each segment is its own path so pressure can change the width along the stroke;
+  // curving through the midpoints keeps fast handwriting from looking like a polygon.
+  let fromX = x(0);
+  let fromY = y(0);
+  for (let i = 3; i < points.length; i += 3) {
+    const last = i + 3 >= points.length;
+    const toX = last ? x(i) : (x(i) + x(i + 3)) / 2;
+    const toY = last ? y(i) : (y(i) + y(i + 3)) / 2;
+    context.lineWidth = thickness(i);
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    context.quadraticCurveTo(x(i), y(i), toX, toY);
+    context.stroke();
+    fromX = toX;
+    fromY = toY;
+  }
+};
+
+const fit = (canvas: HTMLCanvasElement) => {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.round(canvas.clientWidth * ratio);
+  const height = Math.round(canvas.clientHeight * ratio);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return { width, height };
+};
+
+const newStrokeId = () =>
+  `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
+export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", onDraw, className }: Props) {
+  const baseRef = useRef<HTMLCanvasElement>(null);
+  const liveRef = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef<{ pointerId: number; id: string } | null>(null);
+  const penSeen = useRef(false);
+
+  const paintBase = useCallback(() => {
+    const canvas = baseRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const { width, height } = fit(canvas);
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+    for (const stroke of strokes) drawStroke(context, stroke, width, height);
+  }, [strokes]);
+
+  const paintLive = useCallback(() => {
+    const canvas = liveRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const { width, height } = fit(canvas);
+    context.clearRect(0, 0, width, height);
+    for (const stroke of live.values()) drawStroke(context, stroke, width, height);
+  }, [live]);
+
+  useEffect(() => {
+    paintBase();
+  }, [paintBase]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(paintLive);
+    return () => cancelAnimationFrame(frame);
+  }, [paintLive, liveVersion]);
+
+  useEffect(() => {
+    const canvas = baseRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => {
+      paintBase();
+      paintLive();
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [paintBase, paintLive]);
+
+  const position = (event: { clientX: number; clientY: number }) => {
+    const box = liveRef.current!.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)),
+    };
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!onDraw || drawing.current) return;
+    if (event.pointerType === "pen") penSeen.current = true;
+    if (event.pointerType === "touch" && penSeen.current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const { x, y } = position(event);
+    // Barrel button or the stylus's eraser end erases whatever tool is selected.
+    const erasing = tool === "eraser" || event.buttons === 32;
+    const id = erasing ? "" : newStrokeId();
+    drawing.current = { pointerId: event.pointerId, id };
+    if (erasing) onDraw({ type: "erase", x, y });
+    else onDraw({ type: "start", id, x, y, pressure: event.pointerType === "pen" ? event.pressure || 0.5 : 0.5 });
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const current = drawing.current;
+    if (!onDraw || !current || current.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    // A tablet reports several pen positions per frame; using all of them is what makes writing smooth.
+    const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+    const events = samples.length ? samples : [event.nativeEvent];
+    if (!current.id) {
+      const { x, y } = position(events[events.length - 1]);
+      onDraw({ type: "erase", x, y });
+      return;
+    }
+    const points: number[] = [];
+    for (const sample of events) {
+      const { x, y } = position(sample);
+      points.push(x, y, event.pointerType === "pen" ? sample.pressure || 0.5 : 0.5);
+    }
+    onDraw({ type: "move", id: current.id, points });
+  };
+
+  const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const current = drawing.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drawing.current = null;
+    if (current.id) onDraw?.({ type: "end", id: current.id });
+  };
+
+  return (
+    <div className={className} style={{ aspectRatio: String(boardAspect), position: "relative" }}>
+      <canvas ref={baseRef} className="absolute inset-0 h-full w-full rounded-lg" />
+      <canvas
+        ref={liveRef}
+        className="absolute inset-0 h-full w-full rounded-lg"
+        style={{ touchAction: onDraw ? "none" : "auto", cursor: onDraw ? "crosshair" : "default" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+      />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { classOnSchoolhouse } from "@/lib/discordLiveChannels";
+import { usesWebMeetings } from "@/lib/meetingMethod";
 import { getRequestUser } from "@/lib/authServer";
 import { notifyCourseTutorsOfNewEnrollment } from "@/lib/courseChangeNotifications";
 import { sendEmail } from "@/lib/notificationsServer";
@@ -24,6 +25,10 @@ type EnrollmentRequestCourse = {
   is_paid: boolean | null;
   course_enrollments: { count: number }[] | null;
 };
+
+const enrollmentSiteUrl =
+  String(process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "") ||
+  "https://learn.ethanyanxu.com";
 
 export async function PATCH(
   request: NextRequest,
@@ -86,7 +91,7 @@ export async function PATCH(
   const { data: requestData, error: requestError } = await adminClient
     .from("course_enrollment_requests")
     .select(
-      "id, course_id, student_id, student_name, student_email, status, created_at, payment_confirmed_at, course:courses(id, title, short_name, created_by_name, created_by, created_by_email, max_students, is_paid, course_enrollments(count))"
+      "id, course_id, student_id, student_name, student_email, status, created_at, payment_confirmed_at, course:courses(id, title, short_name, created_by_name, created_by, created_by_email, meeting_method, max_students, is_paid, course_enrollments(count))"
     )
     .eq("id", requestId)
     .single();
@@ -234,8 +239,16 @@ export async function PATCH(
     });
   }
 
+  // A course that meets on the website asks nothing of Discord: the student
+  // is not told to connect an account, and is sent to the site instead.
+  const meetsOnWebsite = usesWebMeetings(
+    (Array.isArray(requestData.course) ? requestData.course[0] : requestData.course) as
+      | { meeting_method?: unknown }
+      | null
+  );
+
   let hasDiscordConnected = false;
-  if (requestData.student_id) {
+  if (requestData.student_id && !meetsOnWebsite) {
     const { data: studentUser } = await adminClient
       .from("app_users")
       .select("discord_user_id")
@@ -255,7 +268,9 @@ export async function PATCH(
     const html = isApproval
         ? `<p>Your enrollment request for <strong>${escapeEnrollmentEmailHtml(courseTitle)}</strong> has been approved.</p>
            <p>Please attend the class 5 minutes before the start time:</p>
-           ${isSchoolhouseCourse ? 
+           ${meetsOnWebsite ?
+             `<p>This course meets on the <strong>YanLearn website</strong>. When it is time for a class, sign in at <a href="${enrollmentSiteUrl}">${enrollmentSiteUrl}</a> and open the class from <strong>My classes</strong>. You will get an email reminder before each class with a link straight to it.</p>`
+             : isSchoolhouseCourse ? 
              `<p>This course is hosted on Schoolhouse! Please join the session via the Schoolhouse platform. If you don't have a Schoolhouse account yet, please create one using this link: <a href="https://schoolhouse.world/?ref=u-mx1o1c1hti">https://schoolhouse.world/?ref=u-mx1o1c1hti</a></p>` 
              : 
              `<p>This class will be held on <strong>Discord</strong>. Please make sure you have connected your Discord account in your profile and joined our Discord server.</p>

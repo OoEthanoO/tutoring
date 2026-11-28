@@ -1,0 +1,177 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import CourseChat from "@/components/chat/CourseChat";
+import { chatUnreadEvent, unreadLabel, type ChatChannel } from "@/lib/courseChat";
+import { isUuid } from "@/lib/courseAccess";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
+
+/**
+ * The Chat page: the viewer's course channels on the left, the open one on
+ * the right. `/?menu=chat&course=<id>` opens a channel directly. On a phone
+ * the list comes first, then the chat with a way back.
+ */
+
+const roleLabel: Record<ChatChannel["role"], string> = {
+  tutor: "You teach this course",
+  management: "Management",
+  student: "Enrolled",
+};
+
+const shortTime = (value: string) => {
+  const then = new Date(value);
+  const now = new Date();
+  const sameDay = then.toDateString() === now.toDateString();
+  return sameDay
+    ? then.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : then.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+export default function ChatMenu() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const courseParam = searchParams.get("course");
+  const selectedId = isUuid(courseParam) ? courseParam : null;
+
+  const [channels, setChannels] = useState<ChatChannel[] | null>(null);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/chat", { cache: "no-store" });
+    const data = (await response.json().catch(() => null)) as { channels?: ChatChannel[]; error?: string } | null;
+    if (!response.ok || !data?.channels) {
+      throw new Error(data?.error ?? "Your chats could not be loaded.");
+    }
+    setChannels(data.channels);
+    setError("");
+  }, []);
+
+  useEffect(() => {
+    const first = () => {
+      load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Your chats could not be loaded."));
+    };
+    first();
+    // Reading or posting in the open chat changes the badges and previews here.
+    const onUnread = () => {
+      load().catch(() => null);
+    };
+    window.addEventListener(chatUnreadEvent, onUnread);
+    return () => window.removeEventListener(chatUnreadEvent, onUnread);
+  }, [load]);
+
+  useLiveRefresh(load, { enabled: channels !== null });
+
+  const open = (courseId: string | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("menu", "chat");
+    if (courseId) params.set("course", courseId);
+    else params.delete("course");
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const selected = channels?.find((channel) => channel.courseId === selectedId) ?? null;
+
+  return (
+    <section className="space-y-4">
+      <header>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">Chat</h2>
+        <p className="text-sm text-[var(--muted)]">
+          One channel for each of your courses, shared by its tutors and students. The same chat appears beside the class
+          when it meets.
+        </p>
+      </header>
+
+      {error && channels === null ? (
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid h-[calc(100dvh-13rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[18rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Course channels"
+          className={`min-h-0 overflow-y-auto border-[var(--border)] md:block md:border-r ${selectedId ? "hidden" : "block"}`}
+        >
+          {channels === null && !error ? (
+            <p className="px-4 py-6 text-sm text-[var(--muted)]">Loading your courses…</p>
+          ) : null}
+          {channels !== null && channels.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-[var(--muted)]">
+              You have no course chats yet. Enroll in a course and its chat appears here.
+            </p>
+          ) : null}
+          <ul>
+            {(channels ?? []).map((channel) => {
+              const isOpen = channel.courseId === selectedId;
+              const unread = isOpen ? 0 : channel.unread;
+              return (
+                <li key={channel.courseId}>
+                  <button
+                    type="button"
+                    aria-current={isOpen ? "page" : undefined}
+                    onClick={() => open(channel.courseId)}
+                    className={`flex w-full flex-col gap-0.5 border-b border-[var(--border)] px-4 py-3 text-left transition hover:bg-[var(--surface-muted)] ${
+                      isOpen ? "bg-[var(--surface-muted)]" : ""
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={`min-w-0 flex-1 truncate text-sm text-[var(--foreground)] ${
+                          unread > 0 || isOpen ? "font-semibold" : "font-medium"
+                        }`}
+                      >
+                        {channel.title}
+                      </span>
+                      {unread > 0 ? (
+                        <span
+                          aria-label={`${unreadLabel(unread)} unread`}
+                          className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-bold leading-none text-white"
+                        >
+                          {unreadLabel(unread)}
+                        </span>
+                      ) : channel.lastMessage ? (
+                        <span className="shrink-0 text-xs text-[var(--muted)]">{shortTime(channel.lastMessage.createdAt)}</span>
+                      ) : null}
+                    </span>
+                    <span className="truncate text-xs text-[var(--muted)]">
+                      {channel.lastMessage
+                        ? `${channel.lastMessage.authorName}: ${channel.lastMessage.preview}`
+                        : "No messages yet"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className={`min-h-0 min-w-0 flex-col md:flex ${selectedId ? "flex" : "hidden"}`}>
+          {selectedId ? (
+            <>
+              <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => open(null)}
+                  className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] md:hidden"
+                >
+                  ← Courses
+                </button>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{selected?.title ?? "Course chat"}</p>
+                  {selected ? <p className="text-xs text-[var(--muted)]">{roleLabel[selected.role]}</p> : null}
+                </div>
+              </div>
+              <div className="min-h-0 flex-1">
+                <CourseChat courseId={selectedId} variant="page" />
+              </div>
+            </>
+          ) : (
+            <p className="m-auto px-6 text-center text-sm text-[var(--muted)]">Choose a course to open its chat.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -67,6 +67,9 @@ import {
 } from "@/lib/recordingAnnouncements";
 import { recorderNotOpenReminderType, recorderRequiredOpenBeforeStartMs, shouldWarnRecorderNotOpen } from "@/lib/recorderPolicy";
 import { classCallChannelIds, isInClassCall } from "@/lib/breakoutRooms";
+import { usesWebMeetings } from "@/lib/meetingMethod";
+import { postSystemChatMessage } from "@/lib/courseChatServer";
+import { discordRetiredAt, readDiscordRetirement } from "@/lib/discordRetirement";
 import { trialGuestsForClass, trialStatus, type ClassTrial } from "@/lib/classTrials";
 import { loadClassTrials } from "@/lib/classTrialsServer";
 import { prepareZenVoice, syncZenMode, ZenBusyError } from "@/lib/zenModeServer";
@@ -102,6 +105,8 @@ type CourseRow = {
   created_by_name?: string | null;
   created_by_email?: string | null;
   first_class_date?: string | null;
+  /** "web": the classes meet on the website, never in Discord voice. */
+  meeting_method?: string | null;
 };
 
 type ClassRow = {
@@ -737,6 +742,42 @@ export async function POST(request: NextRequest) {
     // Sync health reporting is best-effort only.
   }
 
+  // Discord's retirement for students: the first time no upcoming class uses
+  // Discord any more (discordRetirement.ts), the moment is written to
+  // site_settings.discord_retired_at. From then on the website stops offering
+  // "Connect Discord" to students, and the next tick's Discord sync removes
+  // them from the server (the sync wants both this timestamp and a retirement
+  // that is still true when it runs, so two ticks have to agree).
+  // The timestamp is never cleared here. If a Discord class is scheduled again
+  // later, the sync sees "not retired" and goes back to keeping students and
+  // granting course roles, while the timestamp stays as the record of the
+  // first retirement; the trio clears it by hand if students should be asked
+  // to connect Discord again.
+  const discordRetirement: { retired: boolean; retiredAt: string | null; error: string | null } = {
+    retired: false,
+    retiredAt: null,
+    error: null,
+  };
+  try {
+    discordRetirement.retired = await readDiscordRetirement(adminClient);
+    discordRetirement.retiredAt = await discordRetiredAt(adminClient);
+    if (discordRetirement.retired && !discordRetirement.retiredAt) {
+      const retiredAt = new Date().toISOString();
+      const { error: retireError } = await adminClient
+        .from("site_settings")
+        .update({ discord_retired_at: retiredAt })
+        .eq("id", true)
+        .is("discord_retired_at", null);
+      if (retireError) {
+        discordRetirement.error = retireError.message;
+      } else {
+        discordRetirement.retiredAt = retiredAt;
+      }
+    }
+  } catch (error) {
+    discordRetirement.error = error instanceof Error ? error.message : "Unknown error.";
+  }
+
   const base = floorToMinuteBoundary(new Date());
   let candidates: CandidateReminder[] = [];
 
@@ -746,7 +787,7 @@ export async function POST(request: NextRequest) {
     const { data: classes, error: classError } = await adminClient
       .from("course_classes")
       .select(
-        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email)"
+        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
       )
       .is("courses.deleted_at", null)
       .gte("starts_at", windowStart.toISOString())
@@ -801,7 +842,7 @@ export async function POST(request: NextRequest) {
   const { data: potentialLiveClasses, error: potentialLiveClassesError } = await adminClient
     .from("course_classes")
     .select(
-      "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email)"
+      "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
     )
     .is("courses.deleted_at", null)
     .gte("starts_at", liveRecoverySearchStart.toISOString())
@@ -842,7 +883,7 @@ export async function POST(request: NextRequest) {
     const { data: potentialEndedClasses, error: endedClassesError } = await adminClient
       .from("course_classes")
       .select(
-        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email)"
+        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
       )
       .is("courses.deleted_at", null)
       .gte("starts_at", new Date(followUpEndWindowStartMs - 8 * 60 * 60 * 1000).toISOString())
@@ -1481,6 +1522,11 @@ export async function POST(request: NextRequest) {
   let sentClassCount = 0;
   let sentEmailCount = 0;
   let sentDiscordReminderCount = 0;
+  let sentCourseChatReminderCount = 0;
+  // Where emails and chat notices send people for a class on the website.
+  const siteBaseUrl =
+    String(process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "") ||
+    "https://learn.ethanyanxu.com";
   const failedClasses: { classId: string; reason: string }[] = [];
   const discordReminderDeliveryEnabled =
     discordRemindersEnabled && !discordReminderSkippedReason;
@@ -1503,14 +1549,20 @@ export async function POST(request: NextRequest) {
     // Rows whose class has not yet ended. We intentionally do NOT filter on
     // deleted_at: a row may have been marked deleted prematurely while its channel
     // was being wrongly removed, and we still want to restore it mid-class.
-    const { data: storedLiveRows, error: liveRecoveryError } = classesInLiveWindow.length ? await adminClient
+    // A class of a course that meets on the website never has a live voice
+    // channel: none is created for it, and one left over from before the
+    // course was moved is not restored.
+    const voiceClassesInLiveWindow = classesInLiveWindow.filter(
+      (classRow) => !usesWebMeetings(readCourse(classRow.course))
+    );
+    const { data: storedLiveRows, error: liveRecoveryError } = voiceClassesInLiveWindow.length ? await adminClient
       .from("discord_live_class_channels")
       .select("id, class_id, course_id, discord_channel_id, tutor_discord_user_id, starts_at, ends_at, deleted_at")
-      .in("class_id", classesInLiveWindow.map((row) => row.id)) : { data: [], error: null };
+      .in("class_id", voiceClassesInLiveWindow.map((row) => row.id)) : { data: [], error: null };
     if (liveRecoveryError) {
       liveChannelRecovery.skipped.push({ classId: "lookup", reason: liveRecoveryError.message });
     }
-    const currentClassById = new Map(classesInLiveWindow.map((row) => [row.id, row]));
+    const currentClassById = new Map(voiceClassesInLiveWindow.map((row) => [row.id, row]));
     const liveRows = (storedLiveRows ?? []).map((row) => {
       const current = currentClassById.get(String(row.class_id))!;
       return {
@@ -1539,7 +1591,7 @@ export async function POST(request: NextRequest) {
     const liveRowsByClassId = new Map(
       (liveRows ?? []).map((row) => [String(row.class_id), row])
     );
-    const missingLiveRows = (recoverySnapshotReady ? classesInLiveWindow : [])
+    const missingLiveRows = (recoverySnapshotReady ? voiceClassesInLiveWindow : [])
       .filter((classRow) => !liveRowsByClassId.has(classRow.id))
       .filter((classRow) => {
         const course = readCourse(classRow.course);
@@ -1556,6 +1608,8 @@ export async function POST(request: NextRequest) {
         const firstClassDate = firstClassDateByCourseId.get(classRow.course_id) ?? null;
         const founderTaught = isFounderRole(tutorRole);
         if (
+          // Already filtered out above; kept here so this gate stands on its own.
+          usesWebMeetings(course) ||
           !classUsesDiscordVoiceSystem({
             founderTaught,
             firstClassDate,
@@ -1817,11 +1871,18 @@ export async function POST(request: NextRequest) {
         // Tutor (course creator) app_users id per in-session course.
         const createdByByCourse = new Map<string, string>();
         const courseTitleById = new Map<string, string>();
+        // Courses that meet on the website. A live channel row can outlast a
+        // course's move to the website; its class is then no longer watched
+        // in Discord voice (no attendance, no tutor or student warnings).
+        const webSessionCourseIds = new Set<string>();
         const { data: sessionCourses } = await adminClient
           .from("courses")
-          .select("id, created_by, title")
+          .select("id, created_by, title, meeting_method")
           .in("id", sessionCourseIds);
         for (const courseRow of sessionCourses ?? []) {
+          if (usesWebMeetings(courseRow)) {
+            webSessionCourseIds.add(String(courseRow.id));
+          }
           const createdBy = String(courseRow.created_by ?? "").trim();
           if (createdBy) {
             createdByByCourse.set(String(courseRow.id), createdBy);
@@ -1915,6 +1976,9 @@ export async function POST(request: NextRequest) {
           const courseId = String(session.course_id);
           const channelId = String(session.discord_channel_id ?? "").trim();
           if (!channelId || !guildChannels.some((channel) => channel.id === channelId)) {
+            continue;
+          }
+          if (webSessionCourseIds.has(courseId)) {
             continue;
           }
           const sessionStartMs = new Date(String(session.starts_at)).getTime();
@@ -2314,8 +2378,12 @@ export async function POST(request: NextRequest) {
           : resolveRoleByEmail(tutorEmail);
         const firstClassDate = firstClassDateByCourseId.get(classRow.course_id) ?? null;
         const founderTaught = isFounderRole(tutorRole);
-        // Only classes held in Discord produce attendance to follow up on.
+        // A class on the website has its attendance taken there (rows with no
+        // Discord id), so it is followed up without any Discord account.
+        const isWebClass = usesWebMeetings(course);
+        // Otherwise only classes held in Discord produce attendance to follow up on.
         if (
+          !isWebClass &&
           !classUsesDiscordVoiceSystem({
             founderTaught,
             firstClassDate,
@@ -2349,10 +2417,15 @@ export async function POST(request: NextRequest) {
         const attended = students.filter(
           (student) => student.userId && attendedUserIds.has(student.userId)
         );
+        // On the website every enrolled student can be seen, linked to Discord
+        // or not, so nobody is "unverifiable" and nobody is told to connect Discord.
         const absent = students.filter(
-          (student) => student.userId && student.discordUserId && !attendedUserIds.has(student.userId)
+          (student) =>
+            student.userId &&
+            (isWebClass || student.discordUserId) &&
+            !attendedUserIds.has(student.userId)
         );
-        const unverifiable = students.filter((student) => !student.discordUserId);
+        const unverifiable = isWebClass ? [] : students.filter((student) => !student.discordUserId);
 
         const courseTitleRaw = String(course.title ?? "").trim() || "Course";
         const classTitleRaw = String(classRow.title ?? "").trim() || "Class";
@@ -2412,7 +2485,7 @@ export async function POST(request: NextRequest) {
           absent.map((student) => student.email),
           `We missed you in class today (${courseTitleRaw})`,
           `<p>Hi there,</p>
-<p>Our attendance system didn't detect you in the Discord voice channel for your class:</p>
+<p>Our attendance system didn't detect you in ${isWebClass ? "the class room on the website" : "the Discord voice channel"} for your class:</p>
 ${classDetailsHtml}
 <p>We understand things come up. To catch up on what was covered, please reach out to your tutor, <strong>${tutorName}</strong>.</p>
 <p>If you did attend and believe this is an error, please contact your tutor so we can look into it &mdash; no further action is needed on your part.</p>
@@ -2463,11 +2536,14 @@ ${classDetailsHtml}
 ${classDetailsHtml}
 <p><strong>Attended (${attended.length}):</strong></p>
 ${renderStudents(attended)}
-<p><strong>Absent (${absent.length}):</strong> <em>enrolled with Discord linked but never joined the voice channel; they have been sent a follow-up email.</em></p>
+${isWebClass
+  ? `<p><strong>Absent (${absent.length}):</strong> <em>enrolled but never joined the class on the website; they have been sent a follow-up email.</em></p>
+${renderStudents(absent)}`
+  : `<p><strong>Absent (${absent.length}):</strong> <em>enrolled with Discord linked but never joined the voice channel; they have been sent a follow-up email.</em></p>
 ${renderStudents(absent)}
 <p><strong>Unverifiable (${unverifiable.length}):</strong> <em>no linked Discord account, so attendance cannot be tracked; they have been asked to connect Discord and join the server.</em></p>
-${renderStudents(unverifiable)}
-${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the class voice channel yourself, so the lists above may be unreliable for this class.</p>"}
+${renderStudents(unverifiable)}`}
+${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the class ${isWebClass ? "on the website" : "voice channel"} yourself, so the lists above may be unreliable for this class.</p>`}
 <p>Thanks,<br/>The YanLearn Team</p>`
           );
           if (sent) {
@@ -2529,21 +2605,28 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
     const isFounderTaughtClass = isFounderRole(tutorRole);
     const firstClassDate = firstClassDateByCourseId.get(classRow.course_id) ?? null;
     const classStart = new Date(classRow.starts_at);
-    const usesDiscordVoiceSystem = classUsesDiscordVoiceSystem({
+    // A course that meets on the website: its class has no live voice channel
+    // and no Discord course-channel reminder. People are sent to the class
+    // room on the site, by email and in the course's website chat.
+    const isWebClass = usesWebMeetings(course);
+    const webClassUrl = `${siteBaseUrl}/meet/${classRow.id}`;
+    const usesDiscordVoiceSystem = !isWebClass && classUsesDiscordVoiceSystem({
       founderTaught: isFounderTaughtClass,
       firstClassDate,
       classStart,
     });
     // Founder-taught classes before the migration date are the only ones left
     // on Schoolhouse; everything else is Discord voice or the legacy Zoom flow.
-    const isSchoolhouseClass = classOnSchoolhouse({
+    const isSchoolhouseClass = !isWebClass && classOnSchoolhouse({
       founderTaught: isFounderTaughtClass,
       classStart,
     });
     const isTutorEarlyAccessReminder = reminderType === "fifteen_minutes" && usesDiscordVoiceSystem;
 
     const shouldSendCourseDiscordReminder =
-      isCourseChannelReminder && discordReminderDeliveryEnabled;
+      isCourseChannelReminder && discordReminderDeliveryEnabled && !isWebClass;
+    // The website chat needs no Discord at all, so it does not depend on the bot.
+    const shouldSendCourseChatReminder = isCourseChannelReminder && isWebClass;
     const shouldSendAnyEmail =
       (isStandardReminder || isTutorEarlyAccessReminder) && emailRemindersEnabled;
     const shouldSendExecutiveTutorReminder =
@@ -2560,6 +2643,7 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
 
     if (
       !shouldSendCourseDiscordReminder &&
+      !shouldSendCourseChatReminder &&
       !shouldSendAnyEmail &&
       !shouldSendExecutiveTutorReminder &&
       !shouldSendFounderChannelReminder
@@ -2591,6 +2675,7 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
 
     if (
       !shouldSendCourseDiscordReminder &&
+      !shouldSendCourseChatReminder &&
       !shouldSendExecutiveTutorReminder &&
       !shouldSendFounderChannelReminder &&
       recipients.size === 0
@@ -2627,6 +2712,8 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
     let subject = "";
     let html = "";
     let discordContent = "";
+    // Plain text for the course's chat on the website (web classes only).
+    let courseChatContent = "";
     let executiveTutorContent = "";
 
     let voiceChannelLinkForTutor = "";
@@ -2734,8 +2821,30 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
       if (isStandardReminder) {
         subject = `Class reminder: starts in ${reminderLabel} (${course.title})`;
         
-        // For Discord live system, don't include meeting details in non-5-minute reminders.
-        if (usesDiscordVoiceSystem) {
+        if (isWebClass) {
+          html = `
+        <p>Your class starts in <strong>${escapeHtml(reminderLabel)}</strong>.</p>
+        <p><strong>Course:</strong> ${courseTitle}</p>
+        <p><strong>${isStandardClassTitle ? classTitle : `Class: ${classTitle}`}</strong></p>
+        <p><strong>Tutor:</strong> ${tutorName}</p>
+        <p><strong>Start time (${torontoTimeZone}):</strong> ${startLabel}</p>
+        ${durationHtmlLine}
+        <p>This class meets on the <strong>YanLearn website</strong>. Sign in and join it here:</p>
+        <p><a href="${escapeHtml(webClassUrl)}">${escapeHtml(webClassUrl)}</a></p>
+        <p>Please be in the class 5 minutes before the start time.</p>
+      `;
+          courseChatContent = [
+            `Your class starts in ${reminderLabel}.`,
+            `Course: ${courseTitleRaw}`,
+            isStandardClassTitle ? classTitleRaw : `Class: ${classTitleRaw}`,
+            `Tutor: ${tutorNameRaw}`,
+            `Start time (${torontoTimeZone}): ${formatTorontoDateTime(classRow.starts_at)}`,
+            `Duration: ${durationLabel}`,
+            `This class meets on the website. Join it here: ${webClassUrl}`,
+            "Please be in the class 5 minutes before the start time.",
+          ].join("\n");
+        } else if (usesDiscordVoiceSystem) {
+          // For Discord live system, don't include meeting details in non-5-minute reminders.
           html = `
         <p>Your class starts in <strong>${escapeHtml(reminderLabel)}</strong>.</p>
         <p><strong>Course:</strong> ${courseTitle}</p>
@@ -2805,9 +2914,16 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
       }
 
       if (reminderType === "five_minutes" && !isStandardReminder) {
-        // For Discord live system, look up the voice channel created at the 15-minute mark.
-        // If the 15-minute cron was missed, fall back to creating it now.
-        if (usesDiscordVoiceSystem) {
+        if (isWebClass) {
+          courseChatContent = [
+            `Your class starts in ${reminderLabel}. Join now: ${webClassUrl}`,
+            `Course: ${courseTitleRaw}`,
+            isStandardClassTitle ? classTitleRaw : `Class: ${classTitleRaw}`,
+            `Duration: ${durationLabel}`,
+          ].join("\n");
+        } else if (usesDiscordVoiceSystem) {
+          // For Discord live system, look up the voice channel created at the 15-minute mark.
+          // If the 15-minute cron was missed, fall back to creating it now.
           let voiceChannelLink = "";
 
           if (discordRemindersEnabled && !discordReminderSkippedReason && discordGuildId) {
@@ -2985,13 +3101,15 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
           }
         }
         if (reminderType === "five_minutes") {
-          contactInstruction = "Please join the meeting. You can start immediately at the start time and you do not have to wait for your students.";
+          contactInstruction = isWebClass
+            ? `Please join the class on the website: ${webClassUrl} You can start immediately at the start time and you do not have to wait for your students.`
+            : "Please join the meeting. You can start immediately at the start time and you do not have to wait for your students.";
         }
 
         executiveTutorContent = [
           `<@${tutorDiscordId}> Your **${escapeDiscordText(classTitleOrdinalRaw)}** for **${escapeDiscordText(courseTitleRaw)}** is starting in ${escapeDiscordText(reminderLabel)}.${contactInstruction ? ` ${contactInstruction}` : ""}`,
           `${durationDiscordLine} — please stay until at least the last 5 minutes of class.`,
-          !isFounderTaughtClass && !usesDiscordVoiceSystem ? "Please join the breakout room immediately after joining the meeting. Do not stay in the main meeting room." : "",
+          !isFounderTaughtClass && !usesDiscordVoiceSystem && !isWebClass ? "Please join the breakout room immediately after joining the meeting. Do not stay in the main meeting room." : "",
         ].filter(Boolean).join("\n");
       }
 
@@ -3059,6 +3177,24 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
           });
         }
       }
+      }
+    }
+
+    // A web course's channel reminder goes to its chat on the website instead.
+    if (shouldSendCourseChatReminder) {
+      if (!courseChatContent.trim()) {
+        failedClasses.push({
+          classId: classRow.id,
+          reason: "Could not build the website chat reminder.",
+        });
+      } else if (await postSystemChatMessage(adminClient, classRow.course_id, courseChatContent)) {
+        sentCourseChatReminderCount += 1;
+        wasAnyReminderSent = true;
+      } else {
+        failedClasses.push({
+          classId: classRow.id,
+          reason: `Failed to post the class reminder in the website chat of "${course.title}".`,
+        });
       }
     }
 
@@ -3208,7 +3344,7 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
     const { data: digestCourses, error: digestCoursesError } = await adminClient
       .from("courses")
       .select(
-        "id, title, is_completed, course_classes(id, title, starts_at, duration_hours)"
+        "id, title, is_completed, meeting_method, course_classes(id, title, starts_at, duration_hours)"
       )
       .is("deleted_at", null);
 
@@ -3377,7 +3513,22 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
             }
 
             const discordTarget = discordCourseTargetByCourseId.get(courseId);
-            if (discordReminderDeliveryEnabled && discordTarget) {
+            if (usesWebMeetings(course)) {
+              // A web course is told in its chat on the website, in plain text.
+              const posted = await postSystemChatMessage(
+                adminClient,
+                courseId,
+                [
+                  `Schedule update for ${courseTitleRaw} (times are ${torontoTimeZone}):`,
+                  ...emailLines.map((line) => `• ${line}`),
+                ].join("\n")
+              );
+              if (!posted) {
+                scheduleDigests.errors.push(
+                  `Schedule digest chat message for "${courseTitleRaw}" failed.`
+                );
+              }
+            } else if (discordReminderDeliveryEnabled && discordTarget) {
               try {
                 await sendDiscordCourseReminderMessage(
                   discordTarget.channelId,
@@ -3480,7 +3631,7 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
     const recorderTickWindowMs = 2 * 60 * 1000;
     const { data: startingClasses } = await adminClient
       .from("course_classes")
-      .select("id, title, starts_at, course:courses(id, title, created_by, deleted_at, recordings_enabled)")
+      .select("id, title, starts_at, course:courses(id, title, created_by, deleted_at, recordings_enabled, meeting_method)")
       .gte("starts_at", new Date(recorderNowMs + recorderRequiredOpenBeforeStartMs - recorderTickWindowMs).toISOString())
       .lte("starts_at", new Date(recorderNowMs + recorderRequiredOpenBeforeStartMs).toISOString());
 
@@ -3495,6 +3646,11 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
       // A course that is not recorded exempts its tutor from the recorder, so
       // there is nothing to warn them about.
       if ((course as { recordings_enabled?: boolean | null }).recordings_enabled === false) {
+        continue;
+      }
+      // A class on the website is recorded by the media server, never by
+      // YanLearn Recorder, whatever live channel row it may still have.
+      if (usesWebMeetings(course)) {
         continue;
       }
       const startsAtMs = new Date(String(classRow.starts_at)).getTime();
@@ -3627,6 +3783,8 @@ ${tutorWasPresent ? "" : "<p><strong>Note:</strong> you were not detected in the
     sentClassCount,
     sentEmailCount,
     sentDiscordReminderCount,
+    sentCourseChatReminderCount,
+    discordRetirement,
     sentDiscordFollowUpCount,
     scheduleDigests,
     autoClosedMeetingsCount: autoCloseResult.closedCount,

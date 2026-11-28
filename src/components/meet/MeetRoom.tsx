@@ -1,0 +1,672 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Room, RoomEvent } from "livekit-client";
+import CourseChat from "@/components/chat/CourseChat";
+import { RoomAudio, Stage, useRoomMedia } from "@/components/meet/roomMedia";
+import { useBoard } from "@/components/meet/useBoard";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { nudgeTopic } from "@/lib/meetRules";
+import { boardColours, boardWidths, maxBoardPages } from "@/lib/whiteboard";
+import { maxBreakoutRooms } from "@/lib/breakoutRooms";
+
+/**
+ * A class that meets on the website. Everyone hears the class, sees what the
+ * tutor shares and reads the course chat beside it. Only staff get a camera,
+ * screen share, the whiteboard pen and the breakout rooms; a student gets a
+ * microphone, unless the course is in Zen mode. The server decides all of
+ * that when it hands out the pass into the room, so nothing here is a rule,
+ * only what is offered on screen.
+ *
+ * A tutor can open the class on a second device (a tablet for the board) with
+ * "second device" ticked: it joins silent, so the two devices do not echo.
+ */
+
+type Student = { userId: string; name: string; assigned: number | null; connectedIn: string | null };
+
+type Info = {
+  window: "early" | "open" | "closed";
+  opensAt?: string;
+  classId: string;
+  courseId: string;
+  courseTitle: string;
+  classTitle: string;
+  startsAt: string;
+  staff: boolean;
+  zen?: boolean;
+  roomKey?: string;
+  rooms?: number[];
+  recording?: boolean;
+  students?: Student[];
+};
+
+type Status = "idle" | "connecting" | "connected" | "reconnecting";
+
+const decoder = new TextDecoder();
+const roomLabel = (key: string) => (key === "main" ? "Main room" : `Room ${key.slice(1)}`);
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const newDeviceId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+
+const button =
+  "rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
+const idle = `${button} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`;
+const active = `${button} bg-emerald-600 text-white hover:bg-emerald-500`;
+const danger = `${button} bg-red-600 text-white hover:bg-red-500`;
+
+export default function MeetRoom({ classId }: { classId: string }) {
+  const [info, setInfo] = useState<Info | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [joined, setJoined] = useState(false);
+  const [companion, setCompanion] = useState(false);
+  const [room, setRoom] = useState<Room | null>(null);
+  const [roomKey, setRoomKey] = useState("main");
+  const [status, setStatus] = useState<Status>("idle");
+  const [boardSignal, setBoardSignal] = useState(0);
+  const [chatOpen, setChatOpen] = useState(true);
+  const [panel, setPanel] = useState<"people" | "rooms" | null>(null);
+  const [tool, setTool] = useState<"pen" | "eraser">("pen");
+  const [colour, setColour] = useState<string>(boardColours[0]);
+  const [width, setWidth] = useState<number>(boardWidths[1]);
+  const [roomCount, setRoomCount] = useState(2);
+  const [busy, setBusy] = useState(false);
+  const [deviceId] = useState(newDeviceId);
+
+  const roomRef = useRef<Room | null>(null);
+  const wantedRoom = useRef("main");
+  const connecting = useRef(false);
+  const leaving = useRef(false);
+  const joinedRef = useRef(false);
+  const companionRef = useRef(false);
+  const connectRef = useRef<() => Promise<void>>(async () => undefined);
+  const refreshRef = useRef<() => Promise<void>>(async () => undefined);
+  const courseIdRef = useRef("");
+
+  const base = `/api/meet/${classId}`;
+
+  const connect = useCallback(async () => {
+    if (connecting.current) return;
+    connecting.current = true;
+    setStatus(roomRef.current ? "reconnecting" : "connecting");
+    try {
+      const response = await fetch(`${base}/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device: deviceId, room: wantedRoom.current }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || "Could not join the class.");
+        if (response.status === 410 || response.status === 403 || response.status === 404) {
+          joinedRef.current = false;
+          setJoined(false);
+          setStatus("idle");
+          void refreshRef.current();
+          return;
+        }
+        throw new Error("retry");
+      }
+      const previous = roomRef.current;
+      roomRef.current = null;
+      if (previous) {
+        previous.removeAllListeners();
+        await previous.disconnect();
+      }
+      const next = new Room({ adaptiveStream: true, dynacast: true });
+      next.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+        if (topic !== nudgeTopic) return;
+        try {
+          const kind = (JSON.parse(decoder.decode(payload)) as { t?: string }).t;
+          if (kind === "chat") {
+            window.dispatchEvent(new CustomEvent("yl-chat-refresh", { detail: { courseId: courseIdRef.current } }));
+          } else if (kind === "state") {
+            void refreshRef.current();
+          } else if (kind === "board") {
+            setBoardSignal((value) => value + 1);
+          }
+        } catch {
+          // Not a nudge.
+        }
+      });
+      next.on(RoomEvent.Disconnected, () => {
+        // Taken out of the room (moved to another one, or the room closed) or the connection dropped: ask where to be.
+        if (roomRef.current !== next || leaving.current) return;
+        setStatus("reconnecting");
+        window.setTimeout(() => void connectRef.current(), 800);
+      });
+      await next.connect(data.url, data.token);
+      roomRef.current = next;
+      wantedRoom.current = data.roomKey;
+      setRoom(next);
+      setRoomKey(data.roomKey);
+      setStatus("connected");
+      setError("");
+      if (!companionRef.current) await next.startAudio().catch(() => undefined);
+    } catch {
+      setError((current) => current || "Could not reach the class room. Trying again…");
+      if (joinedRef.current && !leaving.current) window.setTimeout(() => void connectRef.current(), 3000);
+    } finally {
+      connecting.current = false;
+    }
+  }, [base, deviceId]);
+
+  const refresh = useCallback(async () => {
+    const response = await fetch(`${base}/state?room=${encodeURIComponent(wantedRoom.current)}`, { cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setError(data.error || "Could not load the class.");
+      return;
+    }
+    setInfo(data as Info);
+    if (!joinedRef.current) return;
+    if (data.window === "closed") {
+      leaving.current = true;
+      joinedRef.current = false;
+      setJoined(false);
+      void roomRef.current?.disconnect();
+      return;
+    }
+    // Moved to another room (or the room this device was in has closed).
+    if (data.roomKey && data.roomKey !== wantedRoom.current && !connecting.current) {
+      wantedRoom.current = data.roomKey;
+      void connectRef.current();
+    }
+  }, [base]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+    refreshRef.current = refresh;
+    companionRef.current = companion;
+    courseIdRef.current = info?.courseId ?? "";
+  });
+
+  useEffect(() => {
+    void refreshRef.current();
+    return () => {
+      leaving.current = true;
+      void roomRef.current?.disconnect();
+    };
+  }, []);
+
+  useLiveRefresh(refresh, { intervalMs: joined ? 5000 : 15000 });
+
+  const media = useRoomMedia(room);
+  const staff = info?.staff === true;
+  const board = useBoard({
+    room,
+    loadUrl: joined && status !== "idle" ? `${base}/board?room=${roomKey}` : null,
+    saveUrl: staff ? `${base}/board` : null,
+    roomKey,
+    refreshSignal: boardSignal,
+  });
+
+  const join = () => {
+    leaving.current = false;
+    joinedRef.current = true;
+    companionRef.current = companion;
+    setJoined(true);
+    setChatOpen(!companion);
+    void connect();
+  };
+
+  const leave = () => {
+    leaving.current = true;
+    joinedRef.current = false;
+    setJoined(false);
+    setStatus("idle");
+    const current = roomRef.current;
+    roomRef.current = null;
+    setRoom(null);
+    void current?.disconnect();
+  };
+
+  const local = room?.localParticipant ?? null;
+  const canSpeak = local?.permissions?.canPublish !== false && !companion;
+
+  const attempt = async (action: () => Promise<unknown>, failure: string) => {
+    setNotice("");
+    try {
+      await action();
+    } catch {
+      setNotice(failure);
+    }
+  };
+
+  const toggleMic = () =>
+    local &&
+    attempt(
+      () => local.setMicrophoneEnabled(!local.isMicrophoneEnabled),
+      "Your microphone could not be turned on. Check that this site may use it."
+    );
+  const toggleCamera = () =>
+    local &&
+    attempt(
+      () => local.setCameraEnabled(!local.isCameraEnabled),
+      "Your camera could not be turned on. Check that this site may use it."
+    );
+  const toggleScreen = () =>
+    local &&
+    attempt(
+      // `audio` asks the browser to include the shared tab's or screen's sound.
+      () => local.setScreenShareEnabled(!local.isScreenShareEnabled, { audio: true }),
+      "Screen sharing did not start."
+    );
+
+  const post = async (path: string, body: unknown, failure: string) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || failure);
+      return data;
+    } catch (problem) {
+      setNotice(problem instanceof Error ? problem.message : failure);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const breakout = async (body: Record<string, unknown>) => {
+    const data = await post(`${base}/breakout`, { ...body, room: wantedRoom.current }, "Breakout rooms did not answer.");
+    if (data) setInfo((current) => (current ? { ...current, ...data } : current));
+  };
+
+  const toggleZen = async () => {
+    if (!info) return;
+    const data = await post(`/api/courses/${info.courseId}/zen-mode`, { enabled: !info.zen }, "Could not change Zen mode.");
+    if (data) setInfo((current) => (current ? { ...current, zen: data.enabled } : current));
+  };
+
+  const visit = (key: string) => {
+    if (key === wantedRoom.current) return;
+    wantedRoom.current = key;
+    void connect();
+  };
+
+  // --- Before and after the class -----------------------------------------------
+
+  if (!info) {
+    return (
+      <Shell>
+        <p className="text-sm text-neutral-300">{error || "Loading your class…"}</p>
+        {error ? <HomeLink /> : null}
+      </Shell>
+    );
+  }
+
+  if (!joined) {
+    return (
+      <Shell>
+        <p className="text-sm text-neutral-400">{info.courseTitle}</p>
+        <h1 className="text-2xl font-semibold text-white">{info.classTitle}</h1>
+        {info.window === "early" ? (
+          <p className="text-sm text-neutral-300">
+            Class starts at {clock(info.startsAt)}. The room opens for you at {clock(info.opensAt ?? info.startsAt)}; this
+            page will let you in then.
+          </p>
+        ) : info.window === "closed" ? (
+          <p className="text-sm text-neutral-300">This class has ended. Its recording will appear in My enrollments.</p>
+        ) : (
+          <>
+            <p className="text-sm text-neutral-300">
+              {info.staff
+                ? "You can share your screen, turn on your camera and write on the whiteboard. The class is recorded."
+                : info.zen
+                  ? "This class is in Zen mode: you will hear and see the class, and your microphone stays off. Use the chat to ask questions. The class is recorded."
+                  : "You will hear and see the class and can turn on your microphone to speak. The class is recorded."}
+            </p>
+            {info.staff ? (
+              <label className="flex items-start gap-2 text-sm text-neutral-200">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={companion}
+                  onChange={(event) => setCompanion(event.target.checked)}
+                />
+                <span>
+                  This is my second device (for example a tablet for the whiteboard). It joins with no sound and no
+                  microphone, so it does not echo.
+                </span>
+              </label>
+            ) : null}
+            <button type="button" className={active} onClick={join}>
+              Join class
+            </button>
+          </>
+        )}
+        {error ? <p className="text-sm text-red-300">{error}</p> : null}
+        <HomeLink />
+      </Shell>
+    );
+  }
+
+  // --- In the class ---------------------------------------------------------------
+
+  const rooms = info.rooms ?? [];
+  const students = info.students ?? [];
+  const boardOpen = board.state.isOpen;
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-neutral-950 text-neutral-100">
+      <RoomAudio media={media} silent={companion} />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{info.classTitle}</p>
+          <p className="truncate text-xs text-neutral-400">
+            {info.courseTitle} · {roomLabel(roomKey)}
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+          {status !== "connected" ? (
+            <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
+              {status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+            </span>
+          ) : null}
+          {info.zen ? <span className="rounded bg-indigo-500/20 px-2 py-1 text-indigo-200">Zen mode</span> : null}
+          {info.recording ? (
+            <span className="rounded bg-red-500/20 px-2 py-1 text-red-200">● Recording</span>
+          ) : info.staff && roomKey === "main" ? (
+            <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">Not recording yet</span>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col p-3">
+          {staff && boardOpen ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+              {boardColours.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-label={`Pen colour ${value}`}
+                  onClick={() => {
+                    setColour(value);
+                    setTool("pen");
+                  }}
+                  className={`h-7 w-7 rounded-full ring-2 ${colour === value && tool === "pen" ? "ring-white" : "ring-transparent"}`}
+                  style={{ backgroundColor: value }}
+                />
+              ))}
+              {boardWidths.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setWidth(value);
+                    setTool("pen");
+                  }}
+                  className={width === value && tool === "pen" ? active : idle}
+                >
+                  {value === boardWidths[0] ? "Fine" : value === boardWidths[1] ? "Medium" : "Thick"}
+                </button>
+              ))}
+              <button type="button" className={tool === "eraser" ? active : idle} onClick={() => setTool("eraser")}>
+                Eraser
+              </button>
+              <button type="button" className={idle} onClick={board.undo}>
+                Undo
+              </button>
+              <button
+                type="button"
+                className={idle}
+                onClick={() => {
+                  if (window.confirm("Clear this page for everyone?")) board.clearPage();
+                }}
+              >
+                Clear page
+              </button>
+              <span className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  className={idle}
+                  disabled={board.state.page === 0}
+                  onClick={() => board.goToPage(board.state.page - 1)}
+                >
+                  ‹
+                </button>
+                <span>
+                  Page {board.state.page + 1} of {board.state.pageCount}
+                </span>
+                <button
+                  type="button"
+                  className={idle}
+                  disabled={board.state.page + 1 >= maxBoardPages}
+                  onClick={() => board.goToPage(board.state.page + 1)}
+                >
+                  {board.state.page + 1 >= board.state.pageCount ? "New page" : "›"}
+                </button>
+              </span>
+            </div>
+          ) : null}
+          <div className="min-h-0 flex-1">
+            <Stage
+              media={media}
+              board={{
+                open: boardOpen,
+                strokes: board.pageStrokes,
+                live: board.liveStrokes,
+                liveVersion: board.liveVersion,
+                tool,
+                onDraw: staff ? (event) => board.draw(event, { color: colour, width }) : undefined,
+              }}
+            />
+          </div>
+          {notice || board.saveError || error ? (
+            <p className="mt-2 rounded bg-amber-500/15 px-3 py-2 text-sm text-amber-100">
+              {notice || board.saveError || error}
+            </p>
+          ) : null}
+        </main>
+
+        {panel ? (
+          <aside className="w-72 shrink-0 overflow-y-auto border-l border-neutral-800 p-3 text-sm">
+            {panel === "people" ? (
+              <>
+                <p className="mb-2 font-semibold">In this room ({media.people.length})</p>
+                <ul className="space-y-1">
+                  {media.people.map((person) => (
+                    <li key={person.userId} className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${person.speaking ? "bg-emerald-400" : person.micOn ? "bg-neutral-300" : "bg-neutral-700"}`}
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {person.name}
+                        {person.isLocal ? " (you)" : ""}
+                      </span>
+                      <span className="text-xs text-neutral-400">
+                        {person.staff ? (person.devices > 1 ? `Tutor · ${person.devices} devices` : "Tutor") : person.micOn ? "Mic on" : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p className="mb-2 font-semibold">Breakout rooms</p>
+                {rooms.length === 0 ? (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2">
+                      Rooms
+                      <input
+                        type="number"
+                        min={1}
+                        max={maxBreakoutRooms}
+                        value={roomCount}
+                        onChange={(event) => setRoomCount(Number(event.target.value))}
+                        className="w-16 rounded bg-neutral-800 px-2 py-1"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={active}
+                      disabled={busy}
+                      onClick={async () => {
+                        await breakout({ action: "open", count: roomCount });
+                        await breakout({ action: "split" });
+                      }}
+                    >
+                      Open rooms and split the class
+                    </button>
+                    <p className="text-xs text-neutral-400">
+                      Students who are here are dealt evenly into the rooms. You can move anyone afterwards. Breakout
+                      rooms are not recorded.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {["main", ...rooms.map((number) => `b${number}`)].map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={status !== "connected"}
+                          className={key === roomKey ? active : idle}
+                          onClick={() => visit(key)}
+                        >
+                          {key === roomKey ? `In ${roomLabel(key)}` : `Visit ${roomLabel(key)}`}
+                        </button>
+                      ))}
+                    </div>
+                    <ul className="space-y-1">
+                      {students.map((student) => (
+                        <li key={student.userId} className="flex items-center gap-2">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${student.connectedIn ? "bg-emerald-400" : "bg-neutral-700"}`}
+                            title={student.connectedIn ? "In the class" : "Not in the class"}
+                          />
+                          <span className="min-w-0 flex-1 truncate">{student.name}</span>
+                          <select
+                            aria-label={`Room for ${student.name}`}
+                            className="rounded bg-neutral-800 px-1 py-1 text-xs"
+                            disabled={busy}
+                            value={student.assigned ?? "main"}
+                            onChange={(event) =>
+                              void breakout({
+                                action: "assign",
+                                userId: student.userId,
+                                room: event.target.value === "main" ? null : Number(event.target.value),
+                              })
+                            }
+                          >
+                            <option value="main">Main</option>
+                            {rooms.map((number) => (
+                              <option key={number} value={number}>
+                                Room {number}
+                              </option>
+                            ))}
+                          </select>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={idle} disabled={busy} onClick={() => void breakout({ action: "split" })}>
+                        Shuffle
+                      </button>
+                      <button type="button" className={danger} disabled={busy} onClick={() => void breakout({ action: "close" })}>
+                        Close rooms
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </aside>
+        ) : null}
+
+        {chatOpen ? (
+          <aside className="flex w-80 shrink-0 flex-col border-l border-neutral-800 bg-[var(--background)] text-[var(--foreground)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10">
+            <CourseChat courseId={info.courseId} variant="panel" />
+          </aside>
+        ) : null}
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2">
+        {companion ? (
+          <span className="text-xs text-neutral-400">Second device: no sound</span>
+        ) : (
+          <button
+            type="button"
+            className={local?.isMicrophoneEnabled ? active : idle}
+            disabled={!canSpeak || status !== "connected"}
+            title={canSpeak ? undefined : "Zen mode: microphones are off. Use the chat."}
+            onClick={() => void toggleMic()}
+          >
+            {!canSpeak ? "Microphone off (Zen mode)" : local?.isMicrophoneEnabled ? "Mute" : "Unmute"}
+          </button>
+        )}
+        {staff ? (
+          <>
+            {!companion ? (
+              <button
+                type="button"
+                className={local?.isCameraEnabled ? active : idle}
+                disabled={status !== "connected"}
+                onClick={() => void toggleCamera()}
+              >
+                {local?.isCameraEnabled ? "Stop camera" : "Camera"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={local?.isScreenShareEnabled ? active : idle}
+              disabled={status !== "connected"}
+              onClick={() => void toggleScreen()}
+            >
+              {local?.isScreenShareEnabled ? "Stop sharing" : "Share screen"}
+            </button>
+            <button type="button" className={boardOpen ? active : idle} onClick={() => board.setOpen(!boardOpen)}>
+              {boardOpen ? "Close whiteboard" : "Whiteboard"}
+            </button>
+            <button
+              type="button"
+              className={panel === "rooms" ? active : idle}
+              onClick={() => setPanel(panel === "rooms" ? null : "rooms")}
+            >
+              Breakout rooms
+            </button>
+            <button type="button" className={info.zen ? active : idle} disabled={busy} onClick={() => void toggleZen()}>
+              {info.zen ? "Zen mode on" : "Zen mode"}
+            </button>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className={panel === "people" ? active : idle}
+          onClick={() => setPanel(panel === "people" ? null : "people")}
+        >
+          People ({media.people.length})
+        </button>
+        <button type="button" className={chatOpen ? active : idle} onClick={() => setChatOpen(!chatOpen)}>
+          Chat
+        </button>
+        <button type="button" className={danger} onClick={leave}>
+          Leave
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-neutral-950 p-6">
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-neutral-900 p-6">{children}</div>
+    </div>
+  );
+}
+
+function HomeLink() {
+  return (
+    <Link href="/?menu=my_classes" className="text-sm text-neutral-400 underline">
+      Back to YanLearn
+    </Link>
+  );
+}

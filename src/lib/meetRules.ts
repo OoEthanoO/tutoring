@@ -1,0 +1,95 @@
+/**
+ * The rules of a class that meets on the website, with no media server or
+ * database in them so they can be tested:
+ *
+ * - when the room is open (staff 15 minutes before the start, students 5,
+ *   everyone until 30 minutes after the end);
+ * - what each person may send. Only staff (the course's tutors, and
+ *   management standing in for them) may turn on a camera, share a screen or
+ *   write on the whiteboard. A student may only ever send a microphone, and
+ *   not even that while the course is in Zen mode. Students can never send
+ *   data, which is what keeps the whiteboard read-only for them: the media
+ *   server refuses it, whatever a modified page tries.
+ * - who a connection is. A student is one connection; a newer one replaces
+ *   the older. Staff may join from several devices at once (a computer
+ *   sharing its screen and a tablet on the whiteboard), so their identity
+ *   also carries a device id.
+ */
+
+export const meetingStaffOpensBeforeMs = 15 * 60 * 1000;
+export const meetingStudentsOpenBeforeMs = 5 * 60 * 1000;
+export const meetingClosesAfterMs = 30 * 60 * 1000;
+
+export type MeetingWindow = "early" | "open" | "closed";
+
+export const meetingWindow = ({
+  nowMs,
+  startsAtMs,
+  endMs,
+  staff,
+}: {
+  nowMs: number;
+  startsAtMs: number;
+  endMs: number;
+  staff: boolean;
+}): MeetingWindow => {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(startsAtMs) || !Number.isFinite(endMs)) return "closed";
+  if (nowMs >= endMs + meetingClosesAfterMs) return "closed";
+  const opensAt = startsAtMs - (staff ? meetingStaffOpensBeforeMs : meetingStudentsOpenBeforeMs);
+  return nowMs >= opensAt ? "open" : "early";
+};
+
+/** When the room opens for this person, for the "opens at" message. */
+export const meetingOpensAtMs = (startsAtMs: number, staff: boolean): number =>
+  startsAtMs - (staff ? meetingStaffOpensBeforeMs : meetingStudentsOpenBeforeMs);
+
+export type PublishSource = "camera" | "microphone" | "screen_share" | "screen_share_audio";
+
+export type MeetingPermissions = {
+  canPublish: boolean;
+  canPublishSources: PublishSource[];
+  canPublishData: boolean;
+  canSubscribe: true;
+};
+
+export const meetingPermissions = ({ staff, zen }: { staff: boolean; zen: boolean }): MeetingPermissions =>
+  staff
+    ? {
+        canPublish: true,
+        canPublishSources: ["camera", "microphone", "screen_share", "screen_share_audio"],
+        canPublishData: true,
+        canSubscribe: true,
+      }
+    : {
+        canPublish: !zen,
+        // Listed even in Zen mode, so lifting it only has to flip canPublish.
+        canPublishSources: ["microphone"],
+        canPublishData: false,
+        canSubscribe: true,
+      };
+
+const deviceIdPattern = /^[A-Za-z0-9]{4,24}$/;
+
+/** A device id a browser made up for itself, or null when it is not usable. */
+export const readDeviceId = (value: unknown): string | null =>
+  typeof value === "string" && deviceIdPattern.test(value) ? value : null;
+
+export const participantIdentity = (userId: string, deviceId: string | null): string =>
+  deviceId ? `u_${userId}.${deviceId}` : `u_${userId}`;
+
+/** The account behind a connection, or null for anything that is not a person (the recorder). */
+export const identityUserId = (identity: string | null | undefined): string | null => {
+  const match = /^u_([0-9a-f-]{36})(?:\.[A-Za-z0-9]{4,24})?$/i.exec(String(identity ?? ""));
+  return match ? match[1].toLowerCase() : null;
+};
+
+/** 'main' or 'b<number>'. */
+export const readRoomKey = (value: unknown): { key: string; number: number | null } | null => {
+  if (value === undefined || value === null || value === "main") return { key: "main", number: null };
+  const match = /^b([1-9][0-9]?)$/.exec(String(value));
+  return match ? { key: `b${match[1]}`, number: Number(match[1]) } : null;
+};
+
+/** The data topic of the server's one-line "something changed, ask again" messages. */
+export const nudgeTopic = "yl";
+export type NudgeKind = "chat" | "state" | "board";

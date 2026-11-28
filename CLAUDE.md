@@ -2,7 +2,8 @@
 
 Free online tutoring platform (learn.ethanyanxu.com). Next.js App Router +
 PostgreSQL/RLS + Discord bot integration. Hosted on native Windows
-`finprint-host` behind Caddy: **pushing to `master` deploys to production**
+`YanLaptop` (192.168.18.254; it was `finprint-host` until 2026-11-28, and
+older notes still say so) behind Caddy: **pushing to `master` deploys to production**
 through the local `yanlearn-deploy` task (September 2026). Since 2026-10-20
 the database is self-hosted there too: PostgreSQL 17 behind PostgREST,
 still reached with `supabase-js` (hosted Supabase is no longer used). Apply
@@ -186,6 +187,21 @@ DNS is on Cloudflare, with a local updater for the home address. See
   password resets included, so keep group emails in Bcc (`sendBccEmail`, at
   most 50 recipients a message) and avoid mass emails. See `EMAIL.md`;
   apply `20261124120000_email_log.sql` before deployment.
+- Classes and chat on the website (November 2026): a course meets on
+  Discord or on the website (`courses.meeting_method`; new courses get `web`
+  only once the `LIVEKIT_*` settings exist, and the trio can switch a course
+  in Manage courses). Website classes run on a self-hosted LiveKit media
+  server: `/meet/<classId>`, rules in the pure `src/lib/meetRules.ts`
+  (students may only send a microphone, nothing in Zen mode, never data, so
+  the whiteboard is read-only for them), server work in `meetServer.ts`,
+  routes in `api/meet/**`. Every website class is recorded by a LiveKit
+  egress of `/meet/recording-view`, finished by `api/meet/webhook`. Each
+  course has a chat channel on the site (`courseChat*.ts`, `api/chat/**`),
+  which is also the only meeting chat. Anything that reasons about Discord
+  voice must exclude website classes with `usesWebMeetings`. Discord is
+  retired for students when no upcoming class uses it
+  (`discordRetirement.ts`). See `WEB_MEETINGS.md`; apply
+  `20261128120000_web_meetings_and_chat.sql` before deployment.
 
 ## Conventions
 

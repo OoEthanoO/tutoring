@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { relabelClassesForCourse } from "@/lib/classTools";
+import { webMeetingsConfigured } from "@/lib/meetConfig";
+import { meetingMethodForNewCourse } from "@/lib/meetingMethod";
 
 /**
  * Writes a new course and its first classes. Shared by approving a course
@@ -38,7 +40,13 @@ export const insertCourseWithClasses = async (
 ): Promise<CourseCreationOutcome> => {
   const { data: courseData, error: courseError } = await adminClient
     .from("courses")
-    .insert({ ...course, is_completed: false })
+    // A new course meets on the website once the media server is configured;
+    // until then it stays on Discord (the legacy method).
+    .insert({
+      ...course,
+      is_completed: false,
+      meeting_method: meetingMethodForNewCourse(webMeetingsConfigured()),
+    })
     .select("id")
     .single();
   if (courseError || !courseData) {

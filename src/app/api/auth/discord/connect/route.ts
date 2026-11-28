@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { getRequestActor } from "@/lib/authServer";
+import { getAdminClient, getRequestActor } from "@/lib/authServer";
+import { discordClosedToAccount } from "@/lib/discordRetirement";
+import { resolveAccountRole } from "@/lib/roles";
 
 const discordAuthorizeUrl = "https://discord.com/oauth2/authorize";
 const discordStateCookieName = "discord_oauth_state";
@@ -27,6 +29,14 @@ export async function GET(request: NextRequest) {
   const actor = await getRequestActor(request);
   if (!actor) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // Classes no longer use Discord: a student has nothing to connect it for.
+  // DiscordConnectBanner explains the "retired" code on the home page.
+  if (await discordClosedToAccount(getAdminClient(), resolveAccountRole(actor)).catch(() => false)) {
+    const url = new URL("/", request.url);
+    url.searchParams.set("discord", "retired");
+    return NextResponse.redirect(url);
   }
 
   const discordClientId = String(process.env.DISCORD_CLIENT_ID ?? "").trim();

@@ -11,6 +11,8 @@ type AccountInfo = {
   isImpersonating: boolean;
   discordUserId: string | null;
   discordUsername: string | null;
+  /** Discord retired for students: "Discord not connected" is not shown. */
+  discordRetired: boolean;
   isJunior: boolean;
   customRole: string | null;
 };
@@ -48,6 +50,7 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
         isImpersonating: auth.isImpersonating,
         discordUserId,
         discordUsername,
+        discordRetired: auth.discordRetired === true,
         isJunior: user.is_junior,
         customRole: user.custom_role ?? null,
       });
@@ -83,10 +86,12 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
           <span style={{ gridArea: '1 / 1', opacity: isHovered ? 0 : 1, transition: 'opacity 0.2s' }} className="truncate text-[var(--muted)]">
             {account.email}
           </span>
-          <span style={{ gridArea: '1 / 1', opacity: isHovered ? 1 : 0, transition: 'opacity 0.2s', color: '#5865F2' }} className="truncate">
+          <span style={{ gridArea: '1 / 1', opacity: isHovered ? 1 : 0, transition: 'opacity 0.2s', color: account.discordRetired && !account.discordUserId ? undefined : '#5865F2' }} className="truncate">
             {account.discordUserId
               ? account.discordUsername || "Discord connected"
-              : "Discord not connected"}
+              : account.discordRetired
+                ? account.email
+                : "Discord not connected"}
           </span>
         </div>
       </div>

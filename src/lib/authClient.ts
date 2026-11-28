@@ -21,6 +21,11 @@ export type AuthContext = {
   actor: ClientUser | null;
   isImpersonating: boolean;
   impersonatedUserId: string | null;
+  /**
+   * Discord has been retired for students and `user` is one: do not offer
+   * "Connect Discord". Always false for executives and above.
+   */
+  discordRetired?: boolean;
 };
 
 const authEvent = "auth-change";
@@ -61,11 +66,13 @@ export const getAuthContext = async (): Promise<AuthContext> => {
     actor?: ClientUser | null;
     isImpersonating?: boolean;
     impersonatedUserId?: string | null;
+    discordRetired?: boolean;
   };
   return {
     user: data.user ?? null,
     actor: data.actor ?? null,
     isImpersonating: data.isImpersonating === true,
     impersonatedUserId: data.impersonatedUserId ?? null,
+    discordRetired: data.discordRetired === true,
   };
 };

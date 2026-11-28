@@ -1,4 +1,39 @@
-# YanLearn on finprint-host
+# YanLearn on YanLaptop (formerly finprint-host)
+
+**Moved on 2026-11-28.** YanLearn (website, database, reminders, auto-deploy,
+Zen gateway, backups, and the class-room media server) now runs on
+**YanLaptop**, `192.168.18.254` (`ssh ethan@192.168.18.254`, an administrator;
+fixed address set on the laptop, since the router's reservation page is
+locked). The layout under `C:\ProgramData\YanLearn` and every `ops` command
+below are the same there; read "finprint-host" in the older sections as
+"YanLaptop" unless a line here says otherwise.
+
+- **Front door:** the router forwards 80 and 443 (TCP and UDP) to YanLaptop.
+  Its Caddy (task `yanfront-caddy`, `C:\ProgramData\YanFront\Caddyfile`,
+  certificates in `C:\ProgramData\YanFront\data`) serves YanLearn and
+  reverse-proxies every other site name to finprint-host's Caddy over the LAN
+  without verifying its certificate, because finprint-host can no longer renew.
+  A new site on finprint-host needs its name added to that Caddyfile.
+- **Smart App Control is on** on YanLaptop: programs built on the machine do
+  not run. Use published binaries (winget, official releases); never turn it off.
+- **Still on finprint-host:** the other sites, the Cloudflare DDNS task (the
+  home address is the same, so `learn` still follows it), YanVPN (8443). Its
+  YanLearn tasks are disabled and its copy of the database is frozen at
+  2026-11-28 20:03 UTC. Its `C:\ProgramData\YanLearn\Caddyfile` was replaced
+  by a bridge to YanLaptop (original: `Caddyfile.before-move`).
+- **Not portable:** the DPAPI secrets. The backup passphrase has to be set
+  again on YanLaptop with `set-backup-passphrase.ps1`; the Cloudflare token
+  stayed on finprint-host.
+- **The move itself:** `install.ps1` and `install-database.ps1` on the new
+  machine with `secrets\database.json` and `production.json` copied first (so
+  the keys match), `deploy.ps1 -PrepareOnly`, then stop the old tasks, a final
+  `pg_dump`, `pg_restore` as the superuser into a fresh `yanlearn` database
+  (owners and grants come from the dump), `rollback.ps1 -ActivatePrepared`,
+  and `install.ps1 -EnableAutoDeploy -EnableReminders`.
+- **Class rooms:** see `WEB_MEETINGS.md`. The site's Caddy block sends `/rtc`
+  and `/twirp` to the LiveKit server on port 7880.
+
+The rest of this file is the original record of the finprint-host setup.
 
 Migration status (September 30, 2026): YanLearn is running on finprint-host.
 Database access, Recorder CORS, protected routes and public HTTPS at the home

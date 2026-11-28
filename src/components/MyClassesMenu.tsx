@@ -24,6 +24,7 @@ type UpcomingClass = {
   role_in_course: "student" | "tutor" | "founder";
   /** False when this course opted out of YanLearn Recorder. */
   recordings_enabled?: boolean;
+  meets_on_website?: boolean;
   tutor_name?: string | null;
   students?: Array<{ name: string | null; email: string | null }>;
 };
@@ -204,7 +205,8 @@ export default function MyClassesMenu() {
 
       {teachesARecordedClass ? <RecorderNotice /> : null}
 
-      {[...new Map(classes.filter(c => c.role_in_course !== "student").map(c => [c.course_id, c])).values()]
+      {/* A website class has its Zen mode switch in the class room itself. */}
+      {[...new Map(classes.filter(c => c.role_in_course !== "student" && !c.meets_on_website).map(c => [c.course_id, c])).values()]
         .map(c => <ZenModeControl key={c.course_id} courseId={c.course_id} courseTitle={c.course_title} />)}
 
       <div className="space-y-3">
@@ -215,6 +217,7 @@ export default function MyClassesMenu() {
           const startMs = new Date(cls.starts_at).getTime();
           const showBreakouts =
             cls.role_in_course !== "student" &&
+            !cls.meets_on_website &&
             nowMs >= startMs - breakoutRoomsOpenBeforeStartMs &&
             nowMs <= classEndMs(startMs, cls.duration_hours);
           return (
@@ -251,6 +254,14 @@ export default function MyClassesMenu() {
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {cls.meets_on_website ? (
+                  <a
+                    href={`/meet/${cls.id}`}
+                    className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    {ongoing ? "Join class" : "Class room"}
+                  </a>
+                ) : null}
                 {ongoing ? (
                   <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Live now</span>
                 ) : dayLabel(cls.starts_at, nowMs) ? (

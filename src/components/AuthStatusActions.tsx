@@ -24,6 +24,8 @@ export default function AuthStatusActions() {
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [isStoppingImpersonation, setIsStoppingImpersonation] = useState(false);
   const [isDiscordLinked, setIsDiscordLinked] = useState(false);
+  // Discord retired for students: no Connect Discord, no Join Discord Server.
+  const [isDiscordRetired, setIsDiscordRetired] = useState(false);
   // Class reminder emails: tutors may opt out, students always receive them.
   // Whether the option is offered comes from the server so the client can never
   // disagree with who is actually allowed to change it.
@@ -82,6 +84,7 @@ export default function AuthStatusActions() {
       setIsSignedIn(currentSignedIn);
       setIsImpersonating(auth.isImpersonating);
       setIsDiscordLinked(Boolean(auth.user?.discord_user_id));
+      setIsDiscordRetired(auth.discordRetired === true);
 
       const actorRole = resolveUserRole(
         auth.actor?.email ?? null,
@@ -472,7 +475,7 @@ export default function AuthStatusActions() {
               >
                 {isDisconnectingDiscord ? "Disconnecting..." : "Disconnect Discord"}
               </button>
-            ) : (
+            ) : isDiscordRetired ? null : (
               <button
                 type="button"
                 onClick={onConnectDiscord}
@@ -485,6 +488,7 @@ export default function AuthStatusActions() {
                 {isCheckingEnrollment ? "Checking..." : "Connect Discord"}
               </button>
             )}
+            {isDiscordRetired ? null : (
             <div
               className="relative"
               onMouseEnter={() => {
@@ -516,6 +520,7 @@ export default function AuthStatusActions() {
                 Join Discord Server
               </button>
             </div>
+            )}
             <button
               type="button"
               onClick={onSignOut}

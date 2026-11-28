@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 // The Discord OAuth callback redirects to /?discord=<code> when connecting
 // fails (success redirects to the server invite instead), so every code here
-// is an error explanation.
+// is an error explanation. "retired" is the exception: a notice, not a failure.
 const messagesByCode: Record<string, string> = {
   state_missing:
     "The Discord connection attempt expired. Please try connecting again.",
@@ -22,6 +22,8 @@ const messagesByCode: Record<string, string> = {
     "Something went wrong while saving your Discord connection. Please try again.",
   link_failed:
     "Something went wrong while saving your Discord connection. Please try again.",
+  retired:
+    "YanLearn classes now meet on the website, so you no longer need to connect Discord. Open your class from My classes when it is time.",
   account_reserved:
     "This Discord account is reserved as a tutor's approved extra account, so it can't be linked to a website login. Use a different Discord account, or ask an admin to remove the approval first.",
 };
@@ -45,6 +47,25 @@ export default function DiscordConnectBanner() {
     const query = nextParams.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
   };
+
+  if (code === "retired") {
+    return (
+      <div className="bg-[var(--surface-muted)] px-4 py-3 text-[var(--foreground)] sm:flex sm:items-center sm:justify-center sm:px-6 lg:px-8">
+        <div className="flex w-full max-w-7xl items-center justify-between gap-4">
+          <p className="text-sm font-medium">
+            <strong>Discord is no longer needed:</strong> {message}
+          </p>
+          <button
+            type="button"
+            className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold transition hover:bg-[var(--border)]"
+            onClick={handleDismiss}
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-red-600 px-4 py-3 text-white sm:flex sm:items-center sm:justify-center sm:px-6 lg:px-8">

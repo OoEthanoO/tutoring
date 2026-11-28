@@ -12,6 +12,8 @@ import {
   parseMemberSnapshotEntry,
   pickDiscordUsernameUpdates,
   readCourseIdFromTopic,
+  grantsStudentCourseRole,
+  shouldKickRetiredStudent,
 } from "@/lib/discordSync";
 
 describe("normalizeChannelName", () => {
@@ -341,5 +343,63 @@ describe("expectedDiscordNickname", () => {
   it("clears the nickname when the account has no name", () => {
     expect(expectedDiscordNickname(null)).toBeNull();
     expect(expectedDiscordNickname("   ")).toBeNull();
+  });
+});
+
+describe("shouldKickRetiredStudent", () => {
+  const student = {
+    discordRetired: true,
+    websiteRole: "student" as const,
+    isGuildOwner: false,
+    isApprovedAccount: false,
+    isTrialGuest: false,
+  };
+
+  it("removes a student once Discord is retired", () => {
+    expect(shouldKickRetiredStudent(student)).toBe(true);
+    expect(shouldKickRetiredStudent({ ...student, websiteRole: "Student" })).toBe(true);
+    expect(shouldKickRetiredStudent({ ...student, websiteRole: null })).toBe(true);
+  });
+
+  it("removes nobody while Discord is not retired", () => {
+    expect(shouldKickRetiredStudent({ ...student, discordRetired: false })).toBe(false);
+  });
+
+  it("keeps every executive and everyone above", () => {
+    for (const websiteRole of [
+      "executive",
+      "Executive",
+      "Chief Executive",
+      "CEO Shadow",
+      "COO Shadow",
+      "COO",
+      "CEO",
+      "founder",
+    ] as const) {
+      expect(shouldKickRetiredStudent({ ...student, websiteRole })).toBe(false);
+    }
+  });
+
+  it("keeps the server owner, approved extra accounts and booked trial guests", () => {
+    expect(shouldKickRetiredStudent({ ...student, isGuildOwner: true })).toBe(false);
+    expect(shouldKickRetiredStudent({ ...student, isApprovedAccount: true })).toBe(false);
+    expect(shouldKickRetiredStudent({ ...student, isTrialGuest: true })).toBe(false);
+  });
+});
+
+describe("grantsStudentCourseRole", () => {
+  it("gives every enrolled member the course role while Discord is in use", () => {
+    expect(grantsStudentCourseRole({ discordRetired: false, websiteRole: "student" })).toBe(true);
+    expect(grantsStudentCourseRole({ discordRetired: false, websiteRole: null })).toBe(true);
+  });
+
+  it("stops giving students the role once Discord is retired", () => {
+    expect(grantsStudentCourseRole({ discordRetired: true, websiteRole: "student" })).toBe(false);
+    expect(grantsStudentCourseRole({ discordRetired: true, websiteRole: null })).toBe(false);
+  });
+
+  it("changes nothing for an executive enrolled in a course", () => {
+    expect(grantsStudentCourseRole({ discordRetired: true, websiteRole: "executive" })).toBe(true);
+    expect(grantsStudentCourseRole({ discordRetired: true, websiteRole: "founder" })).toBe(true);
   });
 });

@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient, getRequestActor } from "@/lib/authServer";
+import { discordClosedToAccount } from "@/lib/discordRetirement";
+import { resolveAccountRole } from "@/lib/roles";
 
 const discordTokenUrl = "https://discord.com/api/v10/oauth2/token";
 const discordIdentityUrl = "https://discord.com/api/v10/users/@me";
@@ -90,6 +92,12 @@ export async function GET(request: NextRequest) {
     clearStateCookie(response);
     return response;
   };
+
+  // A student who started connecting before Discord was retired is stopped
+  // here too, before anything is linked.
+  if (await discordClosedToAccount(getAdminClient(), resolveAccountRole(actor)).catch(() => false)) {
+    return redirectWithStatus("retired");
+  }
 
   const stateFromQuery = request.nextUrl.searchParams.get("state")?.trim() ?? "";
   const stateFromCookie =

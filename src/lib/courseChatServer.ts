@@ -1,0 +1,533 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SessionUser } from "@/lib/authServer";
+import { classEndMs } from "@/lib/classTiming";
+import {
+  accessCourseColumns,
+  courseRoleOf,
+  getCourseAccess,
+  isUuid,
+  type AccessCourse,
+  type CourseAccess,
+  type CourseRole,
+} from "@/lib/courseAccess";
+import {
+  canDeleteChatMessage,
+  canEditChatMessage,
+  chatMaxLength,
+  chatPageSize,
+  chatPreview,
+  chatRateLimit,
+  countUnread,
+  pollSince,
+  validateChatBody,
+  type ChatAuthor,
+  type ChatChannel,
+  type ChatMessage,
+  type ChatMessagesResponse,
+} from "@/lib/courseChat";
+import { nudgeCourseRooms } from "@/lib/meetNudge";
+import { isFounder, resolveAccountRole, type AccountRole } from "@/lib/roles";
+import { chunks, fetchAllRows, idChunkSize } from "@/lib/supabasePaging";
+
+/**
+ * Course chat, server side. Each course has one channel
+ * (course_chat_messages); a message with no author is YanBot's. Who may read
+ * and post is getCourseAccess; what they may change is in courseChat.ts.
+ */
+
+export const maxChatMessageLength = chatMaxLength;
+
+/** A YanBot message in a course's chat (reminders, recordings, notices). Returns false when it could not be saved. */
+export const postSystemChatMessage = async (
+  db: SupabaseClient,
+  courseId: string,
+  body: string
+): Promise<boolean> => {
+  const text = String(body ?? "").trim().slice(0, maxChatMessageLength);
+  if (!text) return false;
+  const { error } = await db
+    .from("course_chat_messages")
+    .insert({ course_id: courseId, author_id: null, kind: "system", body: text });
+  if (error) {
+    console.error("Course chat system message failed:", error.message);
+    return false;
+  }
+  void nudgeCourseRooms(courseId, "chat");
+  return true;
+};
+
+export class ChatError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "ChatError";
+    this.status = status;
+  }
+}
+
+type MessageRow = {
+  id: string;
+  course_id: string;
+  author_id: string | null;
+  kind: string;
+  body: string;
+  reply_to_id: string | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+};
+
+const messageColumns = "id, course_id, author_id, kind, body, reply_to_id, created_at, edited_at, deleted_at";
+
+/** How far back a class may have ended for management to still see its course's channel. */
+const managementChannelWindowMs = 30 * 24 * 60 * 60 * 1000;
+/** Rows read across all of someone's channels to work out previews and unread counts. */
+const channelScanLimit = 1000;
+/** Changed messages one poll returns at most. */
+const pollLimit = 200;
+
+const yanBot: ChatAuthor = { id: null, name: "YanBot", badge: "YanBot" };
+const formerMember: ChatAuthor = { id: null, name: "Former member", badge: null };
+
+const fail = (error: { message: string } | null, what: string) => {
+  if (error) {
+    console.error(`${what}:`, error.message);
+    throw new ChatError("The chat could not be reached. Try again.", 502);
+  }
+};
+
+/** The access someone has to a course's chat, or a ChatError saying why not. */
+export const requireChatAccess = async (
+  db: SupabaseClient,
+  user: SessionUser | null,
+  courseId: string
+): Promise<{ user: SessionUser; access: CourseAccess }> => {
+  if (!user) throw new ChatError("Sign in to use the chat.", 401);
+  if (!isUuid(courseId)) throw new ChatError("Course not found.", 404);
+  const access = await getCourseAccess(db, user, courseId);
+  if (!access) throw new ChatError("You do not have access to this course's chat.", 403);
+  return { user, access };
+};
+
+type AuthorRow = AccountRole & { id: string; full_name: string | null };
+
+const authorColumns = "id, full_name, email, role, custom_role, custom_roles(role_level)";
+
+/** Names and course badges for a set of authors. Emails are read to resolve roles and never leave here. */
+const loadAuthors = async (
+  db: SupabaseClient,
+  authorIds: string[],
+  course: Pick<AccessCourse, "created_by" | "co_tutor_id"> | null
+): Promise<Map<string, ChatAuthor>> => {
+  const authors = new Map<string, ChatAuthor>();
+  const ids = [...new Set(authorIds)];
+  for (const batch of chunks(ids, idChunkSize)) {
+    const { data, error } = await db.from("app_users").select(authorColumns).in("id", batch);
+    fail(error, "Chat authors failed");
+    for (const row of (data ?? []) as unknown as AuthorRow[]) {
+      const isTutor = Boolean(course) && (course?.created_by === row.id || course?.co_tutor_id === row.id);
+      authors.set(row.id, {
+        id: row.id,
+        name: row.full_name?.trim() || "Member",
+        badge: isTutor ? "Tutor" : isFounder(resolveAccountRole(row)) ? "Management" : null,
+      });
+    }
+  }
+  return authors;
+};
+
+const authorOf = (row: Pick<MessageRow, "author_id" | "kind">, authors: Map<string, ChatAuthor>): ChatAuthor => {
+  if (row.kind === "system") return yanBot;
+  return (row.author_id ? authors.get(row.author_id) : null) ?? formerMember;
+};
+
+/** Rows as the page receives them, oldest first: names, badges, quoted replies, and no body once deleted. */
+const presentMessages = async (
+  db: SupabaseClient,
+  course: AccessCourse,
+  rows: MessageRow[]
+): Promise<ChatMessage[]> => {
+  const known = new Map(rows.map((row) => [row.id, row]));
+  const missing = [...new Set(rows.map((row) => row.reply_to_id).filter((id): id is string => Boolean(id) && !known.has(id as string)))];
+  for (const batch of chunks(missing, idChunkSize)) {
+    const { data, error } = await db
+      .from("course_chat_messages")
+      .select(messageColumns)
+      .eq("course_id", course.id)
+      .in("id", batch);
+    fail(error, "Chat replies failed");
+    for (const row of (data ?? []) as MessageRow[]) known.set(row.id, row);
+  }
+  const authors = await loadAuthors(
+    db,
+    [...known.values()].map((row) => row.author_id).filter((id): id is string => Boolean(id)),
+    course
+  );
+  return [...rows]
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1))
+    .map((row) => {
+      const target = row.reply_to_id ? known.get(row.reply_to_id) : null;
+      const deleted = Boolean(row.deleted_at);
+      return {
+        id: row.id,
+        kind: row.kind === "system" ? "system" : "message",
+        body: deleted ? "" : row.body,
+        author: authorOf(row, authors),
+        replyTo: target
+          ? {
+              id: target.id,
+              authorName: authorOf(target, authors).name,
+              preview: target.deleted_at ? "" : chatPreview(target.body),
+              deleted: Boolean(target.deleted_at),
+            }
+          : null,
+        createdAt: row.created_at,
+        editedAt: deleted ? null : row.edited_at,
+        deleted,
+      };
+    });
+};
+
+const readLastReadAt = async (db: SupabaseClient, courseId: string, userId: string): Promise<string | null> => {
+  const { data } = await db
+    .from("course_chat_reads")
+    .select("last_read_at")
+    .eq("course_id", courseId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return (data as { last_read_at: string } | null)?.last_read_at ?? null;
+};
+
+/**
+ * A course's messages. With nothing else, the newest page; with `before`
+ * (a message's created time), the page older than it; with `after` (the
+ * cursor of an earlier response), every message written, edited or deleted
+ * since, which is how an edit or a delete reaches the other readers.
+ */
+export const listChatMessages = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  courseId: string,
+  options: { before?: string | null; after?: string | null } = {}
+): Promise<ChatMessagesResponse> => {
+  const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  // Taken before reading, so nothing written while this runs falls between two polls.
+  const cursor = new Date().toISOString();
+  let rows: MessageRow[] = [];
+  let hasMore = false;
+
+  if (options.after) {
+    const since = pollSince(options.after);
+    const { data, error } = await db
+      .from("course_chat_messages")
+      .select(messageColumns)
+      .eq("course_id", courseId)
+      .or(`created_at.gt."${since}",edited_at.gt."${since}",deleted_at.gt."${since}"`)
+      .order("created_at", { ascending: false })
+      .limit(pollLimit);
+    fail(error, "Chat poll failed");
+    rows = (data ?? []) as MessageRow[];
+  } else {
+    let query = db.from("course_chat_messages").select(messageColumns).eq("course_id", courseId);
+    if (options.before) query = query.lt("created_at", options.before);
+    const { data, error } = await query.order("created_at", { ascending: false }).limit(chatPageSize + 1);
+    fail(error, "Chat messages failed");
+    const page = (data ?? []) as MessageRow[];
+    hasMore = page.length > chatPageSize;
+    rows = page.slice(0, chatPageSize);
+  }
+
+  const [messages, lastReadAt] = await Promise.all([
+    presentMessages(db, access.course, rows),
+    readLastReadAt(db, courseId, user.id),
+  ]);
+  return {
+    course: { id: access.course.id, title: access.course.title },
+    viewer: { id: user.id, role: access.role },
+    messages,
+    hasMore,
+    cursor,
+    lastReadAt,
+  };
+};
+
+/** Records that someone has seen a course's chat up to now. */
+export const markChatRead = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  courseId: string
+): Promise<{ lastReadAt: string }> => {
+  const { user } = await requireChatAccess(db, sessionUser, courseId);
+  return writeRead(db, courseId, user.id);
+};
+
+const writeRead = async (db: SupabaseClient, courseId: string, userId: string) => {
+  const lastReadAt = new Date().toISOString();
+  const { error } = await db
+    .from("course_chat_reads")
+    .upsert({ course_id: courseId, user_id: userId, last_read_at: lastReadAt }, { onConflict: "course_id,user_id" });
+  fail(error, "Chat read marker failed");
+  return { lastReadAt };
+};
+
+export const postChatMessage = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  courseId: string,
+  payload: unknown
+): Promise<ChatMessage> => {
+  const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  const input = (payload && typeof payload === "object" ? payload : {}) as { body?: unknown; replyToId?: unknown };
+  const checked = validateChatBody(input.body);
+  if (!checked.ok) throw new ChatError(checked.error, 400);
+
+  let replyToId: string | null = null;
+  if (input.replyToId !== undefined && input.replyToId !== null) {
+    if (!isUuid(input.replyToId)) throw new ChatError("That message cannot be replied to.", 400);
+    const { data, error } = await db
+      .from("course_chat_messages")
+      .select("id, deleted_at")
+      .eq("course_id", courseId)
+      .eq("id", input.replyToId)
+      .maybeSingle();
+    fail(error, "Chat reply target failed");
+    const target = data as { id: string; deleted_at: string | null } | null;
+    if (!target || target.deleted_at) throw new ChatError("The message you are replying to is gone.", 409);
+    replyToId = target.id;
+  }
+
+  // The limit lives in the database's own rows, so it holds across server processes.
+  const windowStart = new Date(Date.now() - chatRateLimit.windowMs).toISOString();
+  const { count, error: countError } = await db
+    .from("course_chat_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("author_id", user.id)
+    .gte("created_at", windowStart);
+  fail(countError, "Chat rate check failed");
+  if ((count ?? 0) >= chatRateLimit.messages) {
+    throw new ChatError("You are sending messages too quickly. Wait a few seconds.", 429);
+  }
+
+  const { data, error } = await db
+    .from("course_chat_messages")
+    .insert({ course_id: courseId, author_id: user.id, kind: "message", body: checked.body, reply_to_id: replyToId })
+    .select(messageColumns)
+    .single();
+  fail(error, "Chat post failed");
+  void nudgeCourseRooms(courseId, "chat");
+  // Whoever writes has seen the channel. Losing this only leaves a badge.
+  await writeRead(db, courseId, user.id).catch(() => null);
+  const [message] = await presentMessages(db, access.course, [data as MessageRow]);
+  return message;
+};
+
+const loadMessage = async (db: SupabaseClient, courseId: string, messageId: string): Promise<MessageRow> => {
+  if (!isUuid(messageId)) throw new ChatError("Message not found.", 404);
+  const { data, error } = await db
+    .from("course_chat_messages")
+    .select(messageColumns)
+    .eq("course_id", courseId)
+    .eq("id", messageId)
+    .maybeSingle();
+  fail(error, "Chat message lookup failed");
+  if (!data) throw new ChatError("Message not found.", 404);
+  return data as MessageRow;
+};
+
+const ruleRow = (row: MessageRow) => ({ kind: row.kind, authorId: row.author_id, deleted: Boolean(row.deleted_at) });
+
+export const editChatMessage = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  courseId: string,
+  messageId: string,
+  payload: unknown
+): Promise<ChatMessage> => {
+  const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  const row = await loadMessage(db, courseId, messageId);
+  if (!canEditChatMessage(ruleRow(row), user.id)) {
+    throw new ChatError("Only the author can edit a message.", 403);
+  }
+  const checked = validateChatBody((payload as { body?: unknown } | null)?.body);
+  if (!checked.ok) throw new ChatError(checked.error, 400);
+  if (checked.body === row.body) {
+    return (await presentMessages(db, access.course, [row]))[0];
+  }
+  const { data, error } = await db
+    .from("course_chat_messages")
+    .update({ body: checked.body, edited_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("course_id", courseId)
+    .is("deleted_at", null)
+    .select(messageColumns)
+    .maybeSingle();
+  fail(error, "Chat edit failed");
+  if (!data) throw new ChatError("That message was deleted.", 409);
+  void nudgeCourseRooms(courseId, "chat");
+  return (await presentMessages(db, access.course, [data as MessageRow]))[0];
+};
+
+/** A soft delete: the row stays (replies still point at it) and its text is never sent again. */
+export const deleteChatMessage = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  courseId: string,
+  messageId: string
+): Promise<ChatMessage> => {
+  const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  const row = await loadMessage(db, courseId, messageId);
+  if (row.deleted_at) {
+    return (await presentMessages(db, access.course, [row]))[0];
+  }
+  if (!canDeleteChatMessage(ruleRow(row), { id: user.id, role: access.role })) {
+    throw new ChatError("You cannot delete this message.", 403);
+  }
+  const { data, error } = await db
+    .from("course_chat_messages")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: user.id })
+    .eq("id", row.id)
+    .eq("course_id", courseId)
+    .select(messageColumns)
+    .maybeSingle();
+  fail(error, "Chat delete failed");
+  if (!data) throw new ChatError("Message not found.", 404);
+  void nudgeCourseRooms(courseId, "chat");
+  return (await presentMessages(db, access.course, [data as MessageRow]))[0];
+};
+
+type ScanRow = Pick<MessageRow, "id" | "course_id" | "author_id" | "kind" | "body" | "created_at" | "deleted_at">;
+const scanColumns = "id, course_id, author_id, kind, body, created_at, deleted_at";
+
+/**
+ * The channels someone can open: every course they tutor or are enrolled in,
+ * and for management every course with a class that ended in the last 30
+ * days or is still to come. Each has its last message and an unread count.
+ * Busiest first.
+ */
+export const listChatChannels = async (db: SupabaseClient, sessionUser: SessionUser | null): Promise<ChatChannel[]> => {
+  if (!sessionUser) throw new ChatError("Sign in to use the chat.", 401);
+  const user = sessionUser;
+  const courses = new Map<string, { course: AccessCourse; role: CourseRole }>();
+  const add = (course: AccessCourse | null, enrolled: boolean) => {
+    if (!course || course.deleted_at) return;
+    const role = courseRoleOf(user, course, enrolled);
+    const existing = courses.get(course.id);
+    // Teaching a course outranks being enrolled in it.
+    if (role && (!existing || existing.role === "student")) courses.set(course.id, { course, role });
+  };
+
+  const [taught, enrolled] = await Promise.all([
+    db
+      .from("courses")
+      .select(accessCourseColumns)
+      .is("deleted_at", null)
+      .or(`created_by.eq.${user.id},co_tutor_id.eq.${user.id}`),
+    db.from("course_enrollments").select(`course:courses(${accessCourseColumns})`).eq("student_id", user.id),
+  ]);
+  fail(taught.error, "Chat taught courses failed");
+  fail(enrolled.error, "Chat enrolled courses failed");
+  for (const course of (taught.data ?? []) as AccessCourse[]) add(course, false);
+  for (const row of (enrolled.data ?? []) as unknown as { course: AccessCourse | null }[]) add(row.course, true);
+
+  if (isFounder(resolveAccountRole(user))) {
+    const now = Date.now();
+    // A class is at most a few hours long, so a day's margin catches every one that ended inside the window.
+    const earliestStart = new Date(now - managementChannelWindowMs - 24 * 60 * 60 * 1000).toISOString();
+    const classes = await fetchAllRows<{ id: string; course_id: string; starts_at: string; duration_hours: unknown }>(
+      (from, to) =>
+        db
+          .from("course_classes")
+          .select("id, course_id, starts_at, duration_hours")
+          .gte("starts_at", earliestStart)
+          .order("id")
+          .range(from, to)
+    ).catch((error: Error) => fail(error, "Chat class list failed"));
+    const active = new Set<string>();
+    for (const row of classes ?? []) {
+      if (classEndMs(Date.parse(row.starts_at), row.duration_hours) >= now - managementChannelWindowMs) {
+        active.add(row.course_id);
+      }
+    }
+    const wanted = [...active].filter((id) => !courses.has(id) || courses.get(id)?.role === "student");
+    for (const batch of chunks(wanted, idChunkSize)) {
+      const { data, error } = await db.from("courses").select(accessCourseColumns).is("deleted_at", null).in("id", batch);
+      fail(error, "Chat management courses failed");
+      for (const course of (data ?? []) as AccessCourse[]) add(course, false);
+    }
+  }
+
+  const courseIds = [...courses.keys()];
+  if (courseIds.length === 0) return [];
+
+  const scanned = new Map<string, ScanRow[]>();
+  let windowFull = false;
+  for (const batch of chunks(courseIds, idChunkSize)) {
+    const { data, error } = await db
+      .from("course_chat_messages")
+      .select(scanColumns)
+      .in("course_id", batch)
+      .order("created_at", { ascending: false })
+      .limit(channelScanLimit);
+    fail(error, "Chat channel scan failed");
+    const rows = (data ?? []) as ScanRow[];
+    if (rows.length >= channelScanLimit) windowFull = true;
+    for (const row of rows) {
+      const list = scanned.get(row.course_id);
+      if (list) list.push(row);
+      else scanned.set(row.course_id, [row]);
+    }
+  }
+  // Only when busier channels filled the scan can a quiet one have been left out of it.
+  if (windowFull) {
+    await Promise.all(
+      courseIds
+        .filter((id) => !scanned.has(id))
+        .map(async (id) => {
+          const { data } = await db
+            .from("course_chat_messages")
+            .select(scanColumns)
+            .eq("course_id", id)
+            .order("created_at", { ascending: false })
+            .limit(20);
+          if (data && data.length > 0) scanned.set(id, data as ScanRow[]);
+        })
+    );
+  }
+
+  const reads = new Map<string, string>();
+  const { data: readRows, error: readError } = await db
+    .from("course_chat_reads")
+    .select("course_id, last_read_at")
+    .eq("user_id", user.id);
+  fail(readError, "Chat read markers failed");
+  for (const row of (readRows ?? []) as { course_id: string; last_read_at: string }[]) {
+    reads.set(row.course_id, row.last_read_at);
+  }
+
+  const latest = new Map<string, ScanRow>();
+  for (const [courseId, rows] of scanned) {
+    const row = rows.find((candidate) => !candidate.deleted_at);
+    if (row) latest.set(courseId, row);
+  }
+  const authors = await loadAuthors(
+    db,
+    [...latest.values()].map((row) => row.author_id).filter((id): id is string => Boolean(id)),
+    null
+  );
+
+  const channels: ChatChannel[] = courseIds.map((courseId) => {
+    const { course, role } = courses.get(courseId)!;
+    const last = latest.get(courseId);
+    return {
+      courseId,
+      title: course.title,
+      role,
+      unread: countUnread(scanned.get(courseId) ?? [], reads.get(courseId) ?? null, user.id),
+      lastMessage: last
+        ? { authorName: authorOf(last, authors).name, preview: chatPreview(last.body), createdAt: last.created_at }
+        : null,
+    };
+  });
+  const lastMs = (channel: ChatChannel) => (channel.lastMessage ? Date.parse(channel.lastMessage.createdAt) : 0);
+  return channels.sort((a, b) => lastMs(b) - lastMs(a) || a.title.localeCompare(b.title));
+};

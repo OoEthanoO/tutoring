@@ -24,6 +24,6 @@ if ($active) {
     Write-Output ('Local health: ' + (Test-Release $active 5))
     try {
         $public = Invoke-RestMethod 'https://learn.ethanyanxu.com/api/health' -TimeoutSec 15
-        Write-Output ('Public commit matches: ' + ($public.commit -eq $active.commit -and $public.hosting -eq 'finprint-host'))
+        Write-Output ('Public commit matches: ' + ($public.commit -eq $active.commit -and $public.hosting -eq 'yanlaptop'))
     } catch { Write-Output 'Public health check failed.' }
 }
