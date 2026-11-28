@@ -85,6 +85,9 @@ const fit = (canvas: HTMLCanvasElement) => {
   return { width, height };
 };
 
+/** Enough to tell whether a stroke already on the canvas is the same one. */
+const strokeKey = (stroke: Stroke) => `${stroke.id}:${stroke.points.length}:${stroke.color}:${stroke.width}`;
+
 const newStrokeId = () =>
   `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
@@ -93,6 +96,8 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
   const liveRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<{ pointerId: number; id: string; byFinger: boolean } | null>(null);
   const penSeen = useRef(false);
+  const repaint = useRef(0);
+  const painted = useRef<{ width: number; height: number; strokes: string[] }>({ width: 0, height: 0, strokes: [] });
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const twoFingers = useRef<{ at: number; ok: boolean } | null>(null);
 
@@ -101,9 +106,25 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     const { width, height } = fit(canvas);
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, width, height);
-    for (const stroke of strokes) drawStroke(context, stroke, width, height);
+    // Finishing a stroke adds one stroke to the end of the list. Painting only that one, on
+    // top of what is there, costs the same however full the board is; wiping the board and
+    // painting every stroke again cost more with each line written, and showed as a hitch
+    // on every screen each time a stroke ended. Everything is painted again only when the
+    // list changed some other way (an erasure, a cleared or different page) or the size did.
+    const before = painted.current;
+    const onlyAdded =
+      before.width === width &&
+      before.height === height &&
+      before.strokes.length <= strokes.length &&
+      before.strokes.every((key, index) => key === strokeKey(strokes[index]));
+    if (!onlyAdded) {
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, width, height);
+    }
+    for (let index = onlyAdded ? before.strokes.length : 0; index < strokes.length; index += 1) {
+      drawStroke(context, strokes[index], width, height);
+    }
+    painted.current = { width, height, strokes: strokes.map(strokeKey) };
   }, [strokes]);
 
   const paintLive = useCallback(() => {
@@ -216,6 +237,14 @@ export default function BoardCanvas({ strokes, live, liveVersion, tool = "pen", 
       points.push(x, y, event.pointerType === "pen" ? sample.pressure || 0.5 : 0.5);
     }
     onDraw({ type: "move", id: current.id, points });
+    // The stroke being written is in `live` already, as an object that has just grown: repaint
+    // it here, once per frame, without waiting for (or causing) a render.
+    if (!repaint.current) {
+      repaint.current = requestAnimationFrame(() => {
+        repaint.current = 0;
+        paintLive();
+      });
+    }
   };
 
   const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {

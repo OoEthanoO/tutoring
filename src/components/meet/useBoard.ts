@@ -251,8 +251,10 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
       }
       if (event.type === "move") {
         if (stroke.points.length + event.points.length > maxStrokeNumbers) return;
+        // No re-render here: the board repaints this stroke itself, from this same object. A
+        // re-render of the whole class room on every pen movement kept a tablet too busy to
+        // hear the pen, so its positions arrived, and were sent on, in bursts.
         stroke.points.push(...event.points);
-        bumpLive();
         // Send what is new about thirty times a second, so students watch the line being
         // written. On a clock, not every so many points: a tablet that reports the pen sixty
         // times a second took an eighth of a second to fill a batch of eight, and the line
