@@ -356,6 +356,10 @@ const ensureRecording = async (access: MeetAccess): Promise<void> => {
     throw new Error(insertError.message);
   }
   try {
+    // The media server only creates a room when its first person connects, which is after
+    // this runs (a pass is issued before the browser uses it), and it refuses to record a
+    // room that does not exist. Creating one that exists already changes nothing.
+    await roomService().createRoom({ name: mainRoomName(lesson.id), emptyTimeout: 10 * 60 });
     const info = await egressClient().startRoomCompositeEgress(
       mainRoomName(lesson.id),
       {
@@ -540,6 +544,12 @@ export const readMeetState = async (access: MeetAccess, currentRoom: unknown): P
         const id = identityUserId(person.identity);
         if (id) connectedIn.set(id, key);
       }
+    }
+    // A recording that failed to start, or died, is started again while staff are in the main
+    // room, without anyone having to leave and come back. ensureRecording claims the start, so
+    // several staff pages asking at once start one recording.
+    if (!session.egress_id && roomKey === "main") {
+      void ensureRecording(access).catch((error) => console.error("Class recording did not start:", error));
     }
     state.students = students.map((student) => ({
       ...student,
