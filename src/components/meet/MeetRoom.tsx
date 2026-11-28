@@ -275,9 +275,11 @@ export default function MeetRoom({ classId }: { classId: string }) {
       () =>
         local.setScreenShareEnabled(!local.isScreenShareEnabled, {
           audio: true,
-          // Safari answers a requested size with a 640-pixel-wide capture (seen in the media
-          // server's log on 2026-11-28), so it is asked for nothing and sends its own full size.
-          ...(isSafari() ? {} : { resolution: { width: 1920, height: 1080, frameRate: 15 } }),
+          // Safari answers a size limit with a 640-pixel-wide capture (seen in the media
+          // server's log on 2026-11-28). Leaving the size out is not enough: the media library
+          // then adds its own 1080p limit, except on Safari 17. A size of 0 is its way of
+          // saying "no limit", so Safari sends its own full-size capture.
+          resolution: isSafari() ? { width: 0, height: 0 } : { width: 1920, height: 1080, frameRate: 15 },
           contentHint: "detail",
         }),
       "Screen sharing did not start."
