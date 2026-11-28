@@ -62,7 +62,7 @@ export default function HelpMenu() {
                         Step 2: Choose and Enroll
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        Navigate to <span className="font-semibold text-[var(--foreground)]">&quot;All courses&quot;</span> and click on the course card you are interested in. This will open the course details page where you can review the tutor, schedule, and course details.
+                        Open the <span className="font-semibold text-[var(--foreground)]">&quot;Courses&quot;</span> tab. You can search, or filter by subject and by courses with spots available. Click on the course card you are interested in. This will open the course details page where you can review the tutor, schedule, and course details.
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
                         Inside the course details page, follow these steps:

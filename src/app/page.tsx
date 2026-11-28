@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import AuthStatusActions from "@/components/AuthStatusActions";
 import DashboardMenus from "@/components/DashboardMenus";
@@ -57,7 +58,11 @@ export default async function Home() {
           </div>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold">YanLearn</h1>
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
+            <Image src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8 dark:hidden" unoptimized priority />
+            <Image src="/logo-white.svg" alt="" width={32} height={32} className="hidden h-8 w-8 dark:block" unoptimized priority />
+            YanLearn
+          </h1>
           <div className="flex flex-wrap items-center gap-4">
             <AuthStatusActions />
           </div>

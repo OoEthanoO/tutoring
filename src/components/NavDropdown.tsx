@@ -88,8 +88,8 @@ export default function NavDropdown({ label, items, activeKey, onSelect }: NavDr
         onClick={() => (isOpen ? setIsOpen(false) : openPanel())}
         className={
           hasActiveChild
-            ? "flex items-center gap-1 whitespace-nowrap border-b-2 border-[var(--foreground)] px-4 py-3 text-xs font-bold text-[var(--foreground)] transition-colors"
-            : "flex items-center gap-1 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-xs font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
+            ? "flex items-center gap-1 whitespace-nowrap border-b-2 border-[var(--foreground)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] transition-colors"
+            : "flex items-center gap-1 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
         }
       >
         {label}

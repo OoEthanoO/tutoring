@@ -160,11 +160,11 @@ describe("course donation link requirement", () => {
     await mountCourses([makeCourse("one", "https://donate.example.test/one"), makeCourse("two", "https://donate.example.test/two")]);
     await openCourse("one"); await openDonation(true);
     expect(submitButton().disabled).toBe(false);
-    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close modal"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close course details"]')!.click());
     await openCourse("one");
     expect(submitButton().disabled).toBe(true);
     await openDonation();
-    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close modal"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close course details"]')!.click());
     await openCourse("two");
     expect(submitButton().disabled).toBe(true);
   });

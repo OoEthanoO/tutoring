@@ -1,7 +1,7 @@
 "use client";
 import { enrollmentBlocksApplication } from "@/lib/enrollmentRequests";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ClientUser, getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { setHasUnsavedData } from "@/lib/unsavedData";
@@ -11,6 +11,8 @@ import { useNotification } from "./Notification";
 import StudentApplicationForm from "./StudentApplicationForm";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { formatPaidFee } from "@/lib/paidCourses";
+import CourseCard, { CalendarIcon, SubjectIcon } from "./CourseCard";
+import { courseSubject, type CourseSubject, type CourseSubjectKey } from "@/lib/courseVisuals";
 
 type StatusState = {
   type: "idle" | "error";
@@ -71,6 +73,7 @@ type Course = {
   completed_class_count?: number | null;
   max_students?: number | null;
   donation_fee: number | null;
+  grade_level?: number | null;
   // Paid course: families pay `paid_fee` straight to the tutor. The tutor's
   // payment note is sent only to signed-in users.
   is_paid?: boolean;
@@ -184,6 +187,60 @@ const getCompletedCourseSummary = (course: Course) => {
   };
 };
 
+function FilterChip({
+  active,
+  color,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  color?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      style={color ? ({ "--subject": color } as CSSProperties) : undefined}
+      className={
+        active
+          ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] bg-[var(--foreground)] px-3.5 py-1.5 text-sm font-semibold text-[var(--background)] transition"
+          : `inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-sm font-medium transition hover:border-[var(--foreground)] ${
+              color ? "text-[var(--subject)]" : "text-[var(--foreground)]"
+            }`
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+function CourseSection({
+  title,
+  count,
+  hint,
+  children,
+}: {
+  title: string;
+  count: number;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-lg font-semibold text-[var(--foreground)]">
+          {title} <span className="font-normal text-[var(--muted)]">{count}</span>
+        </h3>
+        <p className="text-sm text-[var(--muted)]">{hint}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
+    </div>
+  );
+}
+
 export default function CoursesMenu() {
   const [user, setUser] = useState<ClientUser | null>(null);
   const userId = user?.id ?? null;
@@ -200,6 +257,10 @@ export default function CoursesMenu() {
   const { showNotification } = useNotification();
   const [isLoadingCourses, setIsLoadingCourses] = useState(false);
   const [hideTutorNames, setHideTutorNames] = useState(false);
+  const [query, setQuery] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState<CourseSubjectKey | null>(null);
+  const [openOnly, setOpenOnly] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
   const isFounderUser = user ? isFounder(resolveUserRole(user.email, user.role)) : false;
 
   const getTutorDisplayName = (course: Course) => {
@@ -279,6 +340,8 @@ export default function CoursesMenu() {
   useEffect(() => {
     const loadCourses = async () => {
       setIsLoadingCourses(true);
+      // A failure from an earlier load must not stay on screen once this one works.
+      setStatus({ type: "idle", message: "" });
       const response = await fetch("/api/courses");
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as
@@ -442,6 +505,44 @@ export default function CoursesMenu() {
     return minutes;
   }, [courses, nowMs]);
 
+  // Search and filters narrow every section the same way.
+  const isFiltering = query.trim() !== "" || subjectFilter !== null || openOnly;
+  const matchesFilters = useCallback(
+    (course: Course) => {
+      if (subjectFilter && courseSubject(course.title).key !== subjectFilter) return false;
+      if (openOnly && (course.is_completed || isFullCourse(course))) return false;
+      const words = query.trim().toLowerCase();
+      if (!words) return true;
+      const tutor = isFounderUser && hideTutorNames ? "" : `${course.created_by_name ?? ""} ${course.co_tutor_name ?? ""}`;
+      return `${course.title} ${course.description ?? ""} ${courseSubject(course.title).label} ${tutor}`
+        .toLowerCase()
+        .includes(words);
+    },
+    [subjectFilter, openOnly, query, isFullCourse, isFounderUser, hideTutorNames]
+  );
+  const shownAvailable = useMemo(() => availableCourses.filter(matchesFilters), [availableCourses, matchesFilters]);
+  const shownUpcoming = useMemo(() => upcomingCourses.filter(matchesFilters), [upcomingCourses, matchesFilters]);
+  // "Spots available" is about joining, and a finished course can't be joined.
+  const shownCompleted = useMemo(
+    () => (openOnly ? [] : completedCourses.filter(matchesFilters)),
+    [completedCourses, matchesFilters, openOnly]
+  );
+  const subjectsPresent = useMemo(() => {
+    const seen = new Map<CourseSubjectKey, CourseSubject>();
+    for (const course of courses) {
+      const subject = courseSubject(course.title);
+      if (subject.key !== "other") seen.set(subject.key, subject);
+    }
+    return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }, [courses]);
+  const clearFilters = () => {
+    setQuery("");
+    setSubjectFilter(null);
+    setOpenOnly(false);
+  };
+  const hoursTaught = Math.floor(totalClassTimeMinutes / 60);
+  const hoursTaughtLabel = `${hoursTaught.toLocaleString()} ${hoursTaught === 1 ? "hour" : "hours"}`;
+
   const isPaidCourse = selectedCourse?.is_paid === true;
   // A paid course never asks for a donation, whatever link its tutor holds.
   const requiresDonationLink = !isPaidCourse && Boolean(selectedCourse?.donation_link);
@@ -464,27 +565,23 @@ export default function CoursesMenu() {
 
   return (
     <>
-    <section className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-      <header className="flex items-start justify-between">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-            Courses
-          </p>
-          <h2 className="text-lg font-semibold text-[var(--foreground)]">
-            All courses
-          </h2>
-          <p className="text-xs text-[var(--muted)]">
-            Total class time: {totalClassTimeMinutes} minutes
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">Courses</h2>
+          <p className="text-sm text-[var(--muted)]">
+            {isLoadingCourses
+              ? "Loading courses..."
+              : `${availableCourses.length} running now · ${hoursTaughtLabel} taught so far`}
           </p>
         </div>
-        
         {isFounderUser && (
-          <label className="flex items-center gap-2 text-xs font-medium text-[var(--muted)] cursor-pointer hover:text-[var(--foreground)] transition-colors">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]">
             <input
               type="checkbox"
               checked={hideTutorNames}
               onChange={(e) => setHideTutorNames(e.target.checked)}
-              className="rounded border-[var(--border)] bg-transparent text-[var(--foreground)] cursor-pointer"
+              className="h-4 w-4 cursor-pointer rounded border-[var(--border)] bg-transparent text-[var(--foreground)]"
             />
             Hide tutor names
           </label>
@@ -492,183 +589,129 @@ export default function CoursesMenu() {
       </header>
 
       {status.type === "error" ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
           {status.message}
         </div>
       ) : null}
 
-      {isLoadingCourses ? (
-        <p className="text-sm text-[var(--muted)]">Loading courses...</p>
-      ) : null}
-
-      {!isLoadingCourses && courses.length === 0 ? (
-        <p className="text-sm text-[var(--muted)]">No courses yet.</p>
-      ) : null}
-
-      {!isLoadingCourses && availableCourses.length ? (
+      {!isLoadingCourses && courses.length > 0 ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--foreground)]">
-            Available courses
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {availableCourses.map((course) => {
-              const full = isFullCourse(course);
-              const ongoing = (course.course_classes ?? []).some((cls) => {
-                const start = new Date(cls.starts_at).getTime();
-                if (Number.isNaN(start)) return false;
-                const end = classEndMs(start, cls.duration_hours);
-                return nowMs >= start && nowMs <= end;
-              });
-
-              return (
-                <div
-                  key={course.id}
-                  onClick={() => openEnrollmentModal(course)}
-                  className={`group flex h-[140px] w-full min-w-0 flex-col rounded-xl border p-4 transition-all focus-within:ring-2 focus-within:ring-[var(--foreground)] ${
-                    ongoing
-                      ? "border-amber-400 animate-pulse cursor-pointer hover:border-amber-500"
-                      : full
-                      ? "border-[var(--border)] cursor-pointer hover:border-amber-400"
-                      : "border-[var(--border)] cursor-pointer hover:border-[var(--foreground)]"
-                  }`}
-                >
-                  <div className="flex-1 min-h-0 min-w-0 space-y-1">
-                    <p className="text-sm font-semibold text-[var(--foreground)] truncate">
-                      {course.title}
-                    </p>
-                    {course.description ? (
-                      <div className="line-clamp-4 overflow-hidden text-xs text-[var(--muted)]">
-                        <MarkdownText text={course.description} />
-                      </div>
-                    ) : (
-                      <p className="text-xs italic text-[var(--muted)]">No description provided.</p>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-                    <p className="text-[10px] font-medium text-[var(--muted)] truncate">
-                      {getTutorDisplayName(course)}
-                    </p>
-                    <p className="shrink-0 text-[10px] font-medium text-[var(--muted)]">
-                      {course.enrollment_count ?? 0}
-                      {course.max_students ? `/${course.max_students}` : ""} {
-                        (course.max_students ? course.max_students === 1 : (course.enrollment_count ?? 0) === 1)
-                          ? "student"
-                          : "students"
-                      }
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="relative">
+            <svg
+              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by course, subject or tutor"
+              aria-label="Search courses"
+              className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-3 pl-11 pr-4 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter courses">
+            <FilterChip active={subjectFilter === null} onClick={() => setSubjectFilter(null)}>
+              All subjects
+            </FilterChip>
+            {subjectsPresent.map((subject) => (
+              <FilterChip
+                key={subject.key}
+                active={subjectFilter === subject.key}
+                color={subject.color}
+                onClick={() => setSubjectFilter(subjectFilter === subject.key ? null : subject.key)}
+              >
+                <SubjectIcon subject={subject.key} className="h-4 w-4" />
+                {subject.label}
+              </FilterChip>
+            ))}
+            <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
+            <FilterChip active={openOnly} onClick={() => setOpenOnly(!openOnly)}>
+              Spots available
+            </FilterChip>
           </div>
         </div>
       ) : null}
 
-      {!isLoadingCourses && upcomingCourses.length ? (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--foreground)]">
-            Upcoming courses
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {upcomingCourses.map((course) => {
-              const full = isFullCourse(course);
-              const ongoing = (course.course_classes ?? []).some((cls) => {
-                const start = new Date(cls.starts_at).getTime();
-                if (Number.isNaN(start)) return false;
-                const end = classEndMs(start, cls.duration_hours);
-                return nowMs >= start && nowMs <= end;
-              });
+      {!isLoadingCourses && courses.length === 0 && status.type !== "error" ? (
+        <p className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-10 text-center text-sm text-[var(--muted)]">
+          No courses yet. New ones are posted here as tutors open them.
+        </p>
+      ) : null}
 
-              return (
-                <div
-                  key={course.id}
-                  onClick={() => openEnrollmentModal(course)}
-                  className={`group flex h-[140px] w-full min-w-0 flex-col rounded-xl border p-4 transition-all focus-within:ring-2 focus-within:ring-[var(--foreground)] ${
-                    ongoing
-                      ? "border-amber-400 animate-pulse cursor-pointer hover:border-amber-500"
-                      : full
-                      ? "border-[var(--border)] cursor-pointer hover:border-amber-400"
-                      : "border-[var(--border)] cursor-pointer hover:border-[var(--foreground)]"
-                  }`}
-                >
-                  <div className="flex-1 min-h-0 min-w-0 space-y-1">
-                    <p className="text-sm font-semibold text-[var(--foreground)] truncate">
-                      {course.title}
-                    </p>
-                    {course.description ? (
-                      <div className="line-clamp-4 overflow-hidden text-xs text-[var(--muted)]">
-                        <MarkdownText text={course.description} />
-                      </div>
-                    ) : (
-                      <p className="text-xs italic text-[var(--muted)]">No description provided.</p>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-                    <p className="text-[10px] font-medium text-[var(--muted)] truncate">
-                      {getTutorDisplayName(course)}
-                    </p>
-                    <p className="shrink-0 text-[10px] font-medium text-[var(--muted)]">
-                      {course.enrollment_count ?? 0}
-                      {course.max_students ? `/${course.max_students}` : ""} {
-                        (course.max_students ? course.max_students === 1 : (course.enrollment_count ?? 0) === 1)
-                          ? "student"
-                          : "students"
-                      }
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {!isLoadingCourses && courses.length > 0 && shownAvailable.length + shownUpcoming.length + shownCompleted.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
+          <p className="text-sm font-semibold text-[var(--foreground)]">No courses match.</p>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="mt-3 rounded-full border border-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+          >
+            Clear search and filters
+          </button>
         </div>
       ) : null}
 
-      {!isLoadingCourses && completedCourses.length ? (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-[var(--foreground)]">
-            Completed courses
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {completedCourses.map((course) => {
-              const { startLabel, endLabel } = getCompletedCourseSummary(course);
-              return (
-                <div
-                  key={course.id}
-                  onClick={() => openEnrollmentModal(course)}
-                  className="group flex h-[140px] w-full min-w-0 flex-col rounded-xl border border-[var(--border)] p-4 transition-all hover:border-[var(--foreground)] cursor-pointer"
-                >
-                  <div className="flex-1 min-h-0 min-w-0 space-y-1">
-                    <p className="text-sm font-semibold text-[var(--foreground)] truncate">
-                      {course.title}
-                    </p>
-                    {course.description ? (
-                      <div className="line-clamp-4 overflow-hidden text-xs text-[var(--muted)]">
-                        <MarkdownText text={course.description} />
-                      </div>
-                    ) : (
-                      <p className="text-xs italic text-[var(--muted)]">No description provided.</p>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-                    <p className="text-[10px] font-medium text-[var(--muted)] truncate">
-                      {getTutorDisplayName(course)}
-                    </p>
-                    <p className="shrink-0 text-[10px] font-medium text-[var(--muted)]">
-                      {startLabel} - {endLabel} • {getCompletedCourseSummary(course).classCount} classes
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      {!isLoadingCourses && shownAvailable.length ? (
+        <CourseSection title="Running now" count={shownAvailable.length} hint="Open for enrollment unless marked full">
+          {shownAvailable.map((course) => (
+            <CourseCard
+              key={course.id}
+              course={course}
+              tutorName={getTutorDisplayName(course)}
+              nowMs={nowMs}
+              onOpen={() => openEnrollmentModal(course)}
+            />
+          ))}
+        </CourseSection>
       ) : null}
 
+      {!isLoadingCourses && shownUpcoming.length ? (
+        <CourseSection title="Coming soon" count={shownUpcoming.length} hint="No class dates yet">
+          {shownUpcoming.map((course) => (
+            <CourseCard
+              key={course.id}
+              course={course}
+              tutorName={getTutorDisplayName(course)}
+              nowMs={nowMs}
+              onOpen={() => openEnrollmentModal(course)}
+            />
+          ))}
+        </CourseSection>
+      ) : null}
 
-
+      {!isLoadingCourses && shownCompleted.length ? (
+        showCompleted || isFiltering ? (
+          <CourseSection title="Completed" count={shownCompleted.length} hint="Past courses, kept for reference">
+            {shownCompleted.map((course) => {
+              const { startLabel, endLabel, classCount } = getCompletedCourseSummary(course);
+              return (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  tutorName={getTutorDisplayName(course)}
+                  nowMs={nowMs}
+                  summary={`${startLabel} – ${endLabel} · ${classCount} ${classCount === 1 ? "class" : "classes"}`}
+                  onOpen={() => openEnrollmentModal(course)}
+                />
+              );
+            })}
+          </CourseSection>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowCompleted(true)}
+            className="w-full rounded-2xl border border-dashed border-[var(--border)] px-6 py-4 text-sm font-semibold text-[var(--muted)] transition hover:border-[var(--foreground)] hover:text-[var(--foreground)]"
+          >
+            Show {shownCompleted.length} completed {shownCompleted.length === 1 ? "course" : "courses"}
+          </button>
+        )
+      ) : null}
     </section>
 
       {selectedCourse ? createPortal(
@@ -693,30 +736,56 @@ export default function CoursesMenu() {
             className="w-full md:w-[50vw] max-h-full flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden min-h-0"
             onClick={(e) => e.stopPropagation()}
           >
-            <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                    Course information
+            <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto">
+              <div
+                className="course-banner flex items-start gap-4 px-6 py-5"
+                style={{ "--subject": courseSubject(selectedCourse.title).color } as CSSProperties}
+              >
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--subject)] shadow-sm">
+                  <SubjectIcon subject={courseSubject(selectedCourse.title).key} className="h-7 w-7" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--subject)]">
+                    {courseSubject(selectedCourse.title).label}
+                    {selectedCourse.grade_level ? ` · Grade ${selectedCourse.grade_level}` : ""}
                   </p>
-                  <h3 className="text-lg font-semibold text-[var(--foreground)]">
+                  <h3 className="text-xl font-semibold leading-snug text-[var(--foreground)]">
                     {selectedCourse.title}
                   </h3>
-                  <p className="text-xs text-[var(--muted)]">
-                    Tutor:{" "}
-                    {getTutorDisplayName(selectedCourse)}
+                  <p className="text-sm text-[var(--muted)]">
+                    Taught by {getTutorDisplayName(selectedCourse)}
                   </p>
                 </div>
-                <button
-                  onClick={() => setSelectedCourse(null)}
-                  className="p-1 rounded-full hover:bg-[var(--border)] transition text-[var(--muted)] hover:text-[var(--foreground)]"
-                  aria-label="Close modal"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  {isFounderUser ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = selectedCourse.id;
+                        setSelectedCourse(null);
+                        // A plain navigation: this component is also rendered outside the app router (tests).
+                        window.location.assign(`/?menu=manage_courses&course=${encodeURIComponent(id)}&edit=1`);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] bg-[var(--surface)] px-3.5 py-1.5 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
+                      </svg>
+                      Edit course
+                    </button>
+                  ) : null}
+                  <button
+                    onClick={() => setSelectedCourse(null)}
+                    className="rounded-full bg-[var(--surface)] p-2 text-[var(--muted)] transition hover:bg-[var(--border)] hover:text-[var(--foreground)]"
+                    aria-label="Close course details"
+                  >
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
               </div>
+              <div className="space-y-4 p-6">
 
               {selectedCourse.enrollment_status === "rejected" && (
                 <div className="space-y-2 rounded-xl border border-[var(--border)] p-4 text-sm text-[var(--foreground)]">
@@ -755,11 +824,12 @@ export default function CoursesMenu() {
 
               {!isCourseEnded && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
+                    <CalendarIcon className="h-4 w-4" />
                     Classes
                   </p>
                   {selectedCourse.course_classes?.length ? (
-                    <ul className="space-y-1 text-xs text-[var(--muted)]">
+                    <ul className="space-y-1 text-sm text-[var(--muted)]">
                       {sortClassesByStart(selectedCourse.course_classes).map((courseClass) => {
                         const { start, end } = getClassTimes(
                           courseClass.starts_at,
@@ -925,6 +995,7 @@ export default function CoursesMenu() {
                 />
               )}
 
+              </div>
             </div>
           </div>
         </div>

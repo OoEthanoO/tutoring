@@ -8,6 +8,7 @@ import { serviceHourMultiplierForGrade } from "@/lib/serviceHours";
 import { classDurationMinutes as durationMinutesOf, classEndMs } from "@/lib/classTiming";
 import { suggestNextClassStart } from "@/lib/classSchedule";
 import { MarkdownText } from "@/lib/parseMarkdown";
+import { useSearchParams } from "next/navigation";
 import CourseAttendance from "@/components/CourseAttendance";
 import RequestWithdrawalCard from "@/components/RequestWithdrawalCard";
 import PaidCoursesCard from "@/components/PaidCoursesCard";
@@ -840,6 +841,35 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCompletedClassCount(course.completed_class_count ? String(course.completed_class_count) : "");
   };
 
+  // "Edit course" on the Courses page lands here with ?course=<id>&edit=1: bring
+  // that course into view and, for someone who may edit it, open it for editing.
+  const searchParams = useSearchParams();
+  const linkedCourseId = searchParams.get("course");
+  const linkedEdit = searchParams.get("edit") === "1";
+  const handledLinkRef = useRef<string | null>(null);
+  const [highlightedCourseId, setHighlightedCourseId] = useState<string | null>(null);
+  useEffect(() => {
+    if (isTrashMode || !linkedCourseId || !role || handledLinkRef.current === linkedCourseId) return;
+    const course = courses.find((item) => item.id === linkedCourseId);
+    if (!course) return;
+    const canEdit = linkedEdit && isFounder(role);
+    // After this render: open the course (state changes belong outside the effect
+    // body), then scroll to it once it has been laid out.
+    const open = window.setTimeout(() => {
+      // Marked here, not above: a run that is cleaned up before it fires must be allowed to try again.
+      handledLinkRef.current = linkedCourseId;
+      setSearchQuery("");
+      if (canEdit) startEditCourse(course);
+      setHighlightedCourseId(course.id);
+      window.requestAnimationFrame(() => {
+        document.getElementById(`course-${course.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      // Not cancelled with the effect: a later refresh of the list must not leave the ring on.
+      window.setTimeout(() => setHighlightedCourseId(null), 2500);
+    }, 0);
+    return () => window.clearTimeout(open);
+  }, [courses, role, linkedCourseId, linkedEdit, isTrashMode]);
+
   const cancelEditCourse = () => {
     setEditingCourseId(null);
     setEditCourseTitle("");
@@ -1325,9 +1355,10 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
           return (
             <div
               key={course.id}
-              className={`space-y-4 rounded-xl border px-4 py-4 ${
+              id={`course-${course.id}`}
+              className={`scroll-mt-20 space-y-4 rounded-xl border px-4 py-4 transition-shadow ${
                 ongoing ? "border-amber-400 animate-pulse" : "border-[var(--border)]"
-              }`}
+              } ${highlightedCourseId === course.id ? "ring-2 ring-[var(--foreground)]" : ""}`}
             >
             <div className="flex justify-end">
               <button
@@ -1348,26 +1379,47 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex-1">
                 {editingCourseId === course.id ? (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      value={editCourseTitle}
-                      onChange={(event) =>
-                        setEditCourseTitle(event.target.value)
-                      }
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
-                    />
-                    <textarea
-                      value={editCourseDescription}
-                      onChange={(event) =>
-                        setEditCourseDescription(event.target.value)
-                      }
-                      rows={3}
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
-                    />
-                    <p className="px-1 text-xs text-[var(--muted)]">Markdown is supported for formatting</p>
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold text-[var(--foreground)]">Editing course details</p>
+                    <div className="space-y-1">
+                      <label htmlFor={`course-title-${course.id}`} className="px-1 text-xs font-semibold text-[var(--foreground)]">
+                        Title
+                      </label>
+                      <input
+                        id={`course-title-${course.id}`}
+                        type="text"
+                        value={editCourseTitle}
+                        onChange={(event) =>
+                          setEditCourseTitle(event.target.value)
+                        }
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor={`course-description-${course.id}`} className="px-1 text-xs font-semibold text-[var(--foreground)]">
+                        Description
+                      </label>
+                      <textarea
+                        id={`course-description-${course.id}`}
+                        value={editCourseDescription}
+                        onChange={(event) =>
+                          setEditCourseDescription(event.target.value)
+                        }
+                        rows={6}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
+                      />
+                      <p className="px-1 text-xs text-[var(--muted)]">
+                        Shown on the Courses page. Markdown works: **bold**, *italic*, and lines starting with - for a list.
+                      </p>
+                    </div>
+                    {isFounder(role) ? (
+                      <label htmlFor={`course-max-${course.id}`} className="block px-1 text-xs font-semibold text-[var(--foreground)]">
+                        Maximum students
+                      </label>
+                    ) : null}
                     {isFounder(role) ? (
                       <input
+                        id={`course-max-${course.id}`}
                         type="number"
                         min="1"
                         step="1"
@@ -1375,18 +1427,24 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                         onChange={(event) =>
                           setEditCourseMaxStudents(event.target.value)
                         }
-                        placeholder="Max Students (Leave blank for unlimited)"
+                        placeholder="Leave blank for unlimited"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
                       />
                     ) : null}
                     {isHighRankingChiefExecutive(role) && !editCourseIsPaid ? (
+                      <label htmlFor={`course-donation-${course.id}`} className="block px-1 text-xs font-semibold text-[var(--foreground)]">
+                        Donation fee, in dollars
+                      </label>
+                    ) : null}
+                    {isHighRankingChiefExecutive(role) && !editCourseIsPaid ? (
                       <input
+                        id={`course-donation-${course.id}`}
                         type="number"
                         min="0"
                         step="0.01"
                         value={editCourseDonationFee}
                         onChange={(event) => setEditCourseDonationFee(event.target.value)}
-                        placeholder="Donation Fee (Leave blank for none)"
+                        placeholder="Leave blank for none"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
                       />
                     ) : null}
@@ -1473,13 +1531,19 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                       </div>
                     ) : null}
                     {isFounder(role) ? (
+                      <label htmlFor={`course-short-${course.id}`} className="block px-1 text-xs font-semibold text-[var(--foreground)]">
+                        Short name (optional)
+                      </label>
+                    ) : null}
+                    {isFounder(role) ? (
                       <input
+                        id={`course-short-${course.id}`}
                         type="text"
                         value={editCourseShortName}
                         onChange={(event) =>
                           setEditCourseShortName(event.target.value)
                         }
-                        placeholder="Short name (optional)"
+                        placeholder="Optional"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
                       />
                     ) : null}
@@ -1644,14 +1708,14 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                       type="button"
                       disabled={pendingCourseEditId === course.id}
                       onClick={() => saveCourseEdit(course.id)}
-                      className="rounded-full border border-[var(--foreground)] px-3 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
+                      className="rounded-full border border-[var(--foreground)] bg-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--background)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
                     >
-                      {pendingCourseEditId === course.id ? "Saving..." : "Save"}
+                      {pendingCourseEditId === course.id ? "Saving..." : "Save changes"}
                     </button>
                     <button
                       type="button"
                       onClick={cancelEditCourse}
-                      className="rounded-full border border-[var(--border)] px-3 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                      className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                     >
                       Cancel
                     </button>
@@ -1660,9 +1724,12 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                   <button
                     type="button"
                     onClick={() => startEditCourse(course)}
-                    className="rounded-full border border-[var(--border)] px-3 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
                   >
-                    Edit
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
+                    </svg>
+                    Edit details
                   </button>
                 ) : null}
                 {isFounder(role) ? (
@@ -1670,7 +1737,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                     type="button"
                     disabled={pendingDeleteId === course.id}
                     onClick={() => deleteCourse(course)}
-                    className="rounded-full border border-red-200 px-3 py-1 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
+                    className="rounded-full border border-red-200 px-4 py-2 text-sm font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {pendingDeleteId === course.id ? (isTrashMode ? "Deleting..." : "Moving...") : (isTrashMode ? "Delete Permanently" : "Delete")}
                   </button>

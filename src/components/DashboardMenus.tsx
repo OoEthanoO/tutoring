@@ -541,8 +541,8 @@ export default function DashboardMenus() {
                   }}
                   className={
                     activeMenu === singleItem.key
-                      ? "whitespace-nowrap border-b-2 border-[var(--foreground)] px-4 py-3 text-xs font-bold text-[var(--foreground)] transition-colors"
-                      : "whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-xs font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
+                      ? "whitespace-nowrap border-b-2 border-[var(--foreground)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] transition-colors"
+                      : "whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
                   }
                 >
                   {singleItem.label}
