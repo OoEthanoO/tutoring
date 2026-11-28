@@ -43,7 +43,7 @@ describe("meetingMethodForNewCourse", () => {
 });
 
 describe("discordIsRetired", () => {
-  const retired = { webMeetingsConfigured: true, webCourseCount: 1, upcomingDiscordClassCount: 0 };
+  const retired = { retirementAllowed: true, webMeetingsConfigured: true, webCourseCount: 1, upcomingDiscordClassCount: 0 };
 
   it("retires Discord when nothing upcoming uses it and a course meets on the website", () => {
     expect(discordIsRetired(retired)).toBe(true);
@@ -66,6 +66,14 @@ describe("discordIsRetired", () => {
   it("never retires on a count that could not be read", () => {
     expect(discordIsRetired({ ...retired, upcomingDiscordClassCount: null })).toBe(false);
     expect(discordIsRetired({ ...retired, webCourseCount: null })).toBe(false);
+  });
+});
+
+describe("discordIsRetired needs management's switch", () => {
+  it("never retires with the switch off, whatever else is true", () => {
+    expect(
+      discordIsRetired({ retirementAllowed: false, webMeetingsConfigured: true, webCourseCount: 12, upcomingDiscordClassCount: 0 })
+    ).toBe(false);
   });
 });
 

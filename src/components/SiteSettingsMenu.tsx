@@ -6,6 +6,9 @@ export default function SiteSettingsMenu() {
   const [email, setEmail] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [retirement, setRetirement] = useState<{ allowed: boolean; retiredAt: string | null } | null>(null);
+  const [retirementSaving, setRetirementSaving] = useState(false);
+  const [retirementError, setRetirementError] = useState("");
 
   useEffect(() => {
     fetch("/api/settings/contact-email")
@@ -15,6 +18,43 @@ export default function SiteSettingsMenu() {
       })
       .catch((err) => console.error(err));
   }, []);
+
+  // Management only: everyone else gets a refusal and the section stays hidden.
+  useEffect(() => {
+    fetch("/api/settings/discord-retirement")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.allowed === "boolean") setRetirement({ allowed: data.allowed, retiredAt: data.retiredAt ?? null });
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const changeRetirement = async (allowed: boolean) => {
+    if (
+      allowed &&
+      !window.confirm(
+        "Allow Discord to be retired for students?\n\nOnce no upcoming class uses Discord, every student is removed from the Discord server and can no longer connect a Discord account. Executives stay."
+      )
+    ) {
+      return;
+    }
+    setRetirementSaving(true);
+    setRetirementError("");
+    try {
+      const res = await fetch("/api/settings/discord-retirement", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allowed }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save the setting.");
+      setRetirement((current) => ({ allowed: data.allowed, retiredAt: data.allowed ? current?.retiredAt ?? null : null }));
+    } catch (err: unknown) {
+      setRetirementError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRetirementSaving(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +132,30 @@ export default function SiteSettingsMenu() {
           {isSaving ? "Saving..." : "Save Settings"}
         </button>
       </form>
+
+      {retirement ? (
+        <div className="max-w-md space-y-2 border-t border-[var(--border)] pt-6">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">Discord for students</h3>
+          <label className="flex items-start gap-3 text-sm text-[var(--foreground)]">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={retirement.allowed}
+              disabled={retirementSaving}
+              onChange={(event) => void changeRetirement(event.target.checked)}
+            />
+            <span>Allow Discord to be retired for students</span>
+          </label>
+          <p className="text-xs text-[var(--muted)]">
+            {retirement.allowed
+              ? retirement.retiredAt
+                ? "Discord is retired for students: they have been removed from the server and can no longer connect an account. Turning this off lets them connect again."
+                : "On. As soon as no upcoming class uses Discord, every student is removed from the Discord server and Connect Discord disappears for them. Executives stay."
+              : "Off. Students stay in the Discord server and can connect an account, however many courses meet on the website. Turn this on only when students have another way to reach their tutors."}
+          </p>
+          {retirementError ? <p className="text-xs font-medium text-red-600">{retirementError}</p> : null}
+        </div>
+      ) : null}
     </section>
   );
 }

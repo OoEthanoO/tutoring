@@ -201,12 +201,22 @@ export const readDiscordRetirement = async (
     if (!configured) {
       return false;
     }
+    // Off unless management has switched it on: nothing here is automatic.
+    const { data: settings, error: settingsError } = await db
+      .from("site_settings")
+      .select("discord_retirement_allowed")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsError || settings?.discord_retirement_allowed !== true) {
+      return false;
+    }
     const webCourseCount = await countWebCourses(db);
     if (!webCourseCount) {
       return false;
     }
     const upcomingDiscordClassCount = await countUpcomingDiscordClassesInDatabase(db, nowMs);
     return discordIsRetired({
+      retirementAllowed: true,
       webMeetingsConfigured: configured,
       webCourseCount,
       upcomingDiscordClassCount,

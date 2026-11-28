@@ -22,19 +22,24 @@ export const meetingMethodForNewCourse = (webMeetingsConfigured: boolean): Meeti
 /**
  * Discord is retired for students once no upcoming class uses it. Deliberately
  * hard to reach by accident, because acting on it removes every student from
- * the server: website meetings must be configured, at least one course must
+ * the server: management must have allowed it (until the YanLearn app exists,
+ * Discord is where students and tutors reach each other quickly), website meetings must be configured, at least one course must
  * already meet on the website, and the count of upcoming Discord classes must
  * be a real zero (a failed query passes null and never retires anything).
  */
 export const discordIsRetired = ({
+  retirementAllowed,
   webMeetingsConfigured,
   webCourseCount,
   upcomingDiscordClassCount,
 }: {
+  /** Management has switched retirement on (Site Settings). Off by default. */
+  retirementAllowed: boolean;
   webMeetingsConfigured: boolean;
   webCourseCount: number | null;
   upcomingDiscordClassCount: number | null;
 }): boolean =>
+  retirementAllowed === true &&
   webMeetingsConfigured &&
   typeof webCourseCount === "number" &&
   webCourseCount > 0 &&

@@ -23,14 +23,18 @@ moving a real course.
   `inDiscordChannelGrace`): the next sync posts a notice in the channel
   saying where the class now meets and when the channel goes, and the sync
   after the week removes it with its history. Moving it back makes new ones.
-- Discord is retired for students when no upcoming class uses it
-  (`src/lib/discordRetirement.ts`, `discordIsRetired`): website meetings are
-  configured, at least one website course exists, and the count of upcoming
-  Discord classes is a real zero. The cron then sets
+- Discord is retired for students only when management has allowed it
+  (Admin, Site Settings, "Allow Discord to be retired for students";
+  `site_settings.discord_retirement_allowed`, off by default) and no upcoming
+  class uses it (`src/lib/discordRetirement.ts`, `discordIsRetired`): website
+  meetings are configured, at least one website course exists, and the count
+  of upcoming Discord classes is a real zero. The cron then sets
   `site_settings.discord_retired_at`; from the next tick the sync removes
-  students from the server (executives, approved accounts, booked trial guests
-  and the owner stay) and the site stops offering Connect Discord to students.
-  The timestamp is never cleared automatically.
+  students from the server (executives, approved accounts, booked trial
+  guests and the owner stay) and the site stops offering Connect Discord to
+  students. Turning the switch off clears the date. It is off until the
+  YanLearn app exists: until then Discord is how students and tutors reach
+  each other quickly.
 
 ## The pieces
 

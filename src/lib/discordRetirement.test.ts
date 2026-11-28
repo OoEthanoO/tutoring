@@ -111,7 +111,10 @@ const fakeDb = (results: Record<string, unknown[]>) => {
   const db = {
     from: (table: string) => {
       const next = () => {
-        const queue = results[table] ?? [];
+        // Management's switch is on unless a test says otherwise.
+        const queue =
+          results[table] ??
+          (table === "site_settings" ? [{ data: { discord_retirement_allowed: true }, error: null }] : []);
         const index = calls[table] ?? 0;
         calls[table] = index + 1;
         return queue[Math.min(index, queue.length - 1)] ?? { data: [], error: null };
@@ -150,6 +153,16 @@ describe("readDiscordRetirement", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+  });
+
+  it("is never retired while management's switch is off", async () => {
+    configureWebMeetings();
+    const db = fakeDb({
+      site_settings: [{ data: { discord_retirement_allowed: false }, error: null }],
+      courses: [{ count: 2, error: null }],
+      course_classes: [{ data: [upcomingRow("web")], error: null }, noMoreRows],
+    });
+    expect(await readDiscordRetirement(db, nowMs)).toBe(false);
   });
 
   it("is retired when a course meets on the website and no Discord class is to come", async () => {
