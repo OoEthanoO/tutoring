@@ -46,6 +46,7 @@ type Status = "idle" | "connecting" | "connected" | "reconnecting";
 const decoder = new TextDecoder();
 const roomLabel = (key: string) => (key === "main" ? "Main room" : `Room ${key.slice(1)}`);
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 const newDeviceId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
 const button =
@@ -263,7 +264,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
       () =>
         local.setScreenShareEnabled(!local.isScreenShareEnabled, {
           audio: true,
-          resolution: { width: 1920, height: 1080, frameRate: 15 },
+          // Safari answers a requested size with a 640-pixel-wide capture (seen in the media
+          // server's log on 2026-11-28), so it is asked for nothing and sends its own full size.
+          ...(isSafari() ? {} : { resolution: { width: 1920, height: 1080, frameRate: 15 } }),
           contentHint: "detail",
         }),
       "Screen sharing did not start."
