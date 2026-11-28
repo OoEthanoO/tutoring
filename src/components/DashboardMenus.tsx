@@ -494,7 +494,7 @@ export default function DashboardMenus() {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-600 dark:bg-amber-500"></span>
                 </span>
                 <div className="space-y-0.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
                     Mandatory Action Required
                   </p>
                   <p className="text-xs text-amber-900/90 dark:text-amber-100/90">
@@ -565,7 +565,7 @@ export default function DashboardMenus() {
         </nav>
       </div>
 
-      {activeMenu === "home" ? <HomeMenu isSignedIn={Boolean(role)} onOpenTeamTab={() => navigateToMenu("our_team")} /> : null}
+      {activeMenu === "home" ? <HomeMenu isSignedIn={Boolean(role)} onOpenTeamTab={() => navigateToMenu("our_team")} onOpenCourses={() => navigateToMenu("all_courses")} /> : null}
       {activeMenu === "all_courses" ? <CoursesMenu /> : null}
       {activeMenu === "all_courses_table" ? <AllCoursesTableMenu /> : null}
       {activeMenu === "our_team" ? <OurTeamMenu /> : null}

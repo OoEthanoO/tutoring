@@ -27,7 +27,7 @@ function ImpactTile({
   return (
     <div className="space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-6">
       <p
-        className={`text-[10px] font-bold uppercase tracking-[0.2em] ${
+        className={`text-xs font-bold uppercase tracking-[0.2em] ${
           accent ? "text-emerald-500" : "text-[var(--muted)]"
         }`}
       >

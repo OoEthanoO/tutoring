@@ -289,7 +289,7 @@ export default function TutorApplicationFormModal({
               <label className="text-xs font-semibold text-red-500">
                 Consent Form (If you are under 18, please have your parent or guardian sign it) *
               </label>
-              <div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-[11px] leading-relaxed text-[var(--muted)] scrollbar-thin">
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs leading-relaxed text-[var(--muted)] scrollbar-thin">
                 <p className="mb-2">
                   I agree that the parent or guardian of the student have the right join the meeting and supervise the tutoring process at any time.I know it is my right to decide the maximum number of students I can tutor at one time. I know I have the right to withdraw from the tutoring group, but I will have to give valid reasons and withdraw at the end of the current term.
                 </p>
@@ -312,7 +312,7 @@ export default function TutorApplicationFormModal({
                   I agree to participate in the YanLearn under the condition that it will not affect my daily life and academics. I understand that YanLearn will only use my tutoring logs as the basis for calculating the amount of tutoring sessions and providing volunteer hours. I agree to use only publicly available or copyrighted material for tutoring. I agree that YanLearn is not responsible for the content, effectiveness and copyright of the tutoring material. I release, waive, discharge and covenant not to sue the YanLearn, its governors, volunteers from any and all liability to the participant, me, or the participant&apos;s heirs and next of kin for any and all claims, demands, losses or damages.
                 </p>
               </div>
-              <p className="text-[10px] text-[var(--muted)]">
+              <p className="text-xs text-[var(--muted)]">
                 To accept the terms above, please sign by typing your full legal name below.
               </p>
               <input

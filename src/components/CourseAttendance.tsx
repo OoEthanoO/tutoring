@@ -94,11 +94,11 @@ export default function CourseAttendance({ courseId }: { courseId: string }) {
                 <span className="font-normal text-[var(--muted)]">· {formatDate(cls.startsAt)}</span>
               </p>
               {started ? (
-                <span className="text-[11px] font-semibold text-[var(--foreground)]">
+                <span className="text-xs font-semibold text-[var(--foreground)]">
                   {presentStudents}/{students.length} students
                 </span>
               ) : (
-                <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                   Upcoming
                 </span>
               )}
@@ -111,7 +111,7 @@ export default function CourseAttendance({ courseId }: { courseId: string }) {
                     return (
                       <span
                         key={entry.userId}
-                        className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-500"
+                        className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-500"
                         title={entry.firstSeenAt ? `Joined ${formatDate(entry.firstSeenAt)}` : undefined}
                       >
                         ✓ {label}
@@ -122,7 +122,7 @@ export default function CourseAttendance({ courseId }: { courseId: string }) {
                     return (
                       <span
                         key={entry.userId}
-                        className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--muted)]"
+                        className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--muted)]"
                         title="No Discord linked — attendance can't be auto-tracked"
                       >
                         ? {label} · no Discord
@@ -132,7 +132,7 @@ export default function CourseAttendance({ courseId }: { courseId: string }) {
                   return (
                     <span
                       key={entry.userId}
-                      className="rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] text-red-500"
+                      className="rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-500"
                     >
                       ✗ {label}
                     </span>

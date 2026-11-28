@@ -557,25 +557,25 @@ export default function CourseRequestsMenu() {
                 <div className="flex flex-wrap gap-x-12 gap-y-4 pt-2">
                   {req.frequency && (
                     <div>
-                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Frequency</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Frequency</p>
                       <p className="text-sm font-medium mt-0.5">{req.frequency}</p>
                     </div>
                   )}
                   {req.total_classes && (
                     <div>
-                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
                       <p className="text-sm font-medium mt-0.5">{req.total_classes}</p>
                     </div>
                   )}
                   {req.start_date && (
                     <div>
-                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Start Date</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Start Date</p>
                       <p className="text-sm font-medium mt-0.5">{req.start_date}</p>
                     </div>
                   )}
                   {req.is_paid && (
                     <div>
-                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Suggested fee</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Suggested fee</p>
                       <p className="text-sm font-medium mt-0.5">
                         {req.requested_fee === null || req.requested_fee === undefined ? "None given" : formatPaidFee(req.requested_fee)}
                       </p>
@@ -585,7 +585,7 @@ export default function CourseRequestsMenu() {
                 
                 {Object.keys(req.timeframes || {}).filter(([, v]) => v).length > 0 && (
                   <div className="pt-2">
-                    <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-2">Timeframes</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-2">Timeframes</p>
                     <div className="flex flex-wrap gap-2">
                       {Object.entries(req.timeframes || {})
                         .filter(([, v]) => v)
@@ -601,7 +601,7 @@ export default function CourseRequestsMenu() {
 
                 {req.notes && (
                   <div className="pt-2">
-                     <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Notes</p>
+                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Notes</p>
                      <div className="rounded-xl bg-orange-500/10 border border-orange-500/20 p-4 text-sm text-orange-900 dark:text-orange-200 whitespace-pre-wrap">
                        {req.notes}
                      </div>
@@ -612,13 +612,13 @@ export default function CourseRequestsMenu() {
                   <form onSubmit={handleApproveSubmit} className="mt-6 space-y-4 border-t border-[var(--border)] pt-4">
                     <h4 className="font-semibold text-sm">Approve &amp; Create Classes</h4>
                     <div>
-                      <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Max Students</label>
+                      <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Max Students</label>
                       <input type="number" min="1" value={maxStudents} onChange={(e) => setMaxStudents(e.target.value)} placeholder="Leave blank for unlimited" className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none" />
                     </div>
 
                     {req.is_paid ? (
                       <div>
-                        <label htmlFor={`paid-fee-${req.id}`} className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Course Fee (paid to the tutor)</label>
+                        <label htmlFor={`paid-fee-${req.id}`} className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Course Fee (paid to the tutor)</label>
                         <input id={`paid-fee-${req.id}`} type="number" min={MIN_PAID_FEE} max={MAX_PAID_FEE} step="0.01" required value={paidFee} onChange={(e) => setPaidFee(e.target.value)} placeholder="Dollars for the whole course" className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none" />
                         <p className="mt-2 text-xs text-[var(--muted)]">
                           This is a paid course: families pay this amount straight to the tutor, not to SickKids, and the tutor earns no community service hours for it. It can be approved only if the tutor (and any co-tutor) is a senior tutor with a payment note.
@@ -626,13 +626,13 @@ export default function CourseRequestsMenu() {
                       </div>
                     ) : (
                       <div>
-                        <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Donation Fee</label>
+                        <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Donation Fee</label>
                         <input type="number" min="0" value={donationFee} onChange={(e) => setDonationFee(e.target.value)} placeholder="0 or leave blank for none" className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none" />
                       </div>
                     )}
 
                     <div>
-                      <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Grade Level</label>
+                      <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Grade Level</label>
                       <select value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none">
                         <option value="">Not specified (1.5 service hrs / class)</option>
                         {[6, 7, 8, 9, 10, 11, 12].map((grade) => (
@@ -644,10 +644,10 @@ export default function CourseRequestsMenu() {
                     </div>
 
                     <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-                      <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
                       <div className={`grid gap-3 ${req.is_co_taught ? 'sm:grid-cols-[1fr_auto_auto]' : 'sm:grid-cols-[1fr_auto]'}`}>
                         <div className="space-y-1">
-                          <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Date &amp; time</label>
+                          <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Date &amp; time</label>
                           <div className="mt-1">
                             <DatePicker
                               selected={draftClassStartsAt}
@@ -659,7 +659,7 @@ export default function CourseRequestsMenu() {
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Duration (min)</label>
+                          <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Duration (min)</label>
                           <input
                             type="number"
                             value={draftClassDurationMinutes}
@@ -669,7 +669,7 @@ export default function CourseRequestsMenu() {
                         </div>
                         {req.is_co_taught && (
                           <div className="space-y-1">
-                            <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Tutor</label>
+                            <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Tutor</label>
                             <select
                               value={draftClassTutorId || req.created_by}
                               onChange={(e) => setDraftClassTutorId(e.target.value)}
@@ -759,7 +759,7 @@ export default function CourseRequestsMenu() {
 
                       {rejectingId === req.id && (
                         <div className="mt-2 space-y-2">
-                          <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Rejection note (required)</label>
+                          <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Rejection note (required)</label>
                           <textarea value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none" rows={3} />
                           <div className="flex gap-2">
                             <button onClick={() => submitRejection(req.id)} disabled={actioningId === req.id} className="flex-1 rounded-full border border-red-600 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-70">
@@ -831,7 +831,7 @@ export default function CourseRequestsMenu() {
                       <button 
                         onClick={() => handleDelete(req.id)}
                         disabled={actioningId === req.id}
-                        className="rounded-full border border-red-200 px-3 py-1 text-[0.65rem] font-semibold text-red-500 transition hover:bg-red-50 disabled:opacity-70"
+                        className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:bg-red-50 disabled:opacity-70"
                       >
                         Delete
                       </button>
@@ -848,19 +848,19 @@ export default function CourseRequestsMenu() {
                 <div className="flex flex-wrap gap-x-12 gap-y-4 pt-2">
                       {req.frequency && (
                         <div>
-                          <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Frequency</p>
+                          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Frequency</p>
                           <p className="text-sm font-medium mt-0.5">{req.frequency}</p>
                         </div>
                       )}
                       {req.total_classes && (
                         <div>
-                          <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
+                          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Classes</p>
                           <p className="text-sm font-medium mt-0.5">{req.total_classes}</p>
                         </div>
                       )}
                       {req.start_date && (
                         <div>
-                          <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Start Date</p>
+                          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">Start Date</p>
                           <p className="text-sm font-medium mt-0.5">{req.start_date}</p>
                         </div>
                       )}
@@ -868,7 +868,7 @@ export default function CourseRequestsMenu() {
                     
                     {Object.keys(req.timeframes || {}).filter(([, v]) => v).length > 0 && (
                       <div className="pt-2">
-                        <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-2">Timeframes</p>
+                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-2">Timeframes</p>
                         <div className="flex flex-wrap gap-2">
                           {Object.entries(req.timeframes || {})
                             .filter(([, v]) => v)
@@ -884,7 +884,7 @@ export default function CourseRequestsMenu() {
 
                     {req.notes && (
                       <div className="pt-2">
-                         <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Notes</p>
+                         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Notes</p>
                          <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 text-sm text-[var(--foreground)] whitespace-pre-wrap">
                            {req.notes}
                          </div>
@@ -893,7 +893,7 @@ export default function CourseRequestsMenu() {
 
                     {req.rejection_reason && req.status === "rejected" && (
                       <div className="pt-2">
-                         <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Rejection Reason</p>
+                         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)] mb-1.5">Rejection Reason</p>
                          <div className="rounded-xl bg-orange-500/10 border border-orange-500/20 p-4 text-sm text-orange-900 dark:text-orange-200 whitespace-pre-wrap">
                            {req.rejection_reason}
                          </div>

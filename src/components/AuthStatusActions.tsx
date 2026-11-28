@@ -437,7 +437,7 @@ export default function AuthStatusActions() {
               >
                 <span className="whitespace-nowrap">Reminder emails</span>
                 <span
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${reminderEmailsOn
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${reminderEmailsOn
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                     : "border-[var(--border)] text-[var(--muted)]"
                     }`}
@@ -447,7 +447,7 @@ export default function AuthStatusActions() {
               </button>
             ) : null}
             {reminderEmailsError ? (
-              <p className="px-3 pb-1 text-[11px] leading-snug text-red-500">
+              <p className="px-3 pb-1 text-xs leading-snug text-red-500">
                 {reminderEmailsError}
               </p>
             ) : null}

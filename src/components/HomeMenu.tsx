@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type HomeMenuProps = {
   isSignedIn: boolean;
   onOpenTeamTab: () => void;
+  onOpenCourses: () => void;
 };
 
-export default function HomeMenu({ isSignedIn, onOpenTeamTab }: HomeMenuProps) {
+export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: HomeMenuProps) {
   const [teamCount, setTeamCount] = useState<number | null>(null);
   const [raised, setRaised] = useState<number | null>(null);
 
@@ -38,80 +39,143 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab }: HomeMenuProps) {
     loadRaised();
   }, []);
 
+  const stats: { value: string; label: string }[] = [
+    ...(raised !== null ? [{ value: "$" + raised.toLocaleString(), label: "raised for SickKids" }] : []),
+    ...(teamCount !== null ? [{ value: teamCount.toLocaleString(), label: "tutors and team members" }] : []),
+    // As of September 2026; update these two with the About text below.
+    { value: "597+", label: "hours taught" },
+    { value: "459+", label: "enrollments" },
+  ];
+
+  const steps: { title: string; text: string; icon: ReactNode }[] = [
+    {
+      title: "Pick a course",
+      text: "Browse the Courses tab by subject. Each card shows the tutor, the class times and the spots left.",
+      icon: <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />,
+    },
+    {
+      title: "Donate and apply",
+      text: "Open the course's donation link (the donation goes straight to SickKids), then send the short application form. A paid course says so on its card.",
+      icon: <path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.6 12 20 12 20z" />,
+    },
+    {
+      title: "Join your classes",
+      text: "Classes are live on Discord. You get a reminder before each one.",
+      icon: (
+        <>
+          <rect x="3" y="6" width="13" height="12" rx="2.5" />
+          <path d="M16 10.5l5-3v9l-5-3" />
+        </>
+      ),
+    },
+  ];
+
   return (
-    <section
-      id="home"
-      className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6"
-    >
-      <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-          Home
-        </p>
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">
-          YanLearn
+    <section id="home" className="space-y-8">
+      <div className="home-hero overflow-hidden rounded-3xl border border-[var(--border)] px-6 py-10 sm:px-10 sm:py-14">
+        <p className="text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">Education for all</p>
+        <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-tight tracking-tight text-[var(--foreground)] sm:text-4xl">
+          Online classes for Grades 6 to 12, taught by high school students.
         </h2>
-      </header>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-[var(--foreground)]">
-          About the Program
-        </h3>
-        <p className="text-sm text-[var(--muted)]">
-          YanLearn is a free online tutoring platform. Originally launched in
-          July 2023 as Ethan&apos;s Coding Classroom, it has expanded to include
-          multiple passionate tutors teaching a variety of subjects to students
-          in grades 6-12.
+        <p className="mt-4 max-w-2xl text-base text-[var(--muted)]">
+          Live classes in a variety of subjects. Course donations are paid directly to SickKids.
         </p>
-        <p className="text-sm text-[var(--muted)]">
-          All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term. As of September 2026, more than 597 hours have been taught, and more than 459 enrollments in our program.
-        </p>
-        <p className="text-sm text-[var(--muted)]">
-          In addition, the &quot;Coding for SickKids&quot; fundraising campaign
-          initiated by Yan is operated by the SickKids Fundraising platform,
-          where any donations are paid directly to hospitals.
-        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={onOpenCourses}
+            className="rounded-full bg-[var(--foreground)] px-5 py-2.5 text-sm font-semibold text-[var(--background)] transition hover:opacity-90"
+          >
+            Browse courses
+          </button>
+          <button
+            type="button"
+            onClick={onOpenTeamTab}
+            className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+          >
+            Meet the team
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-[var(--foreground)]">
-          Our Team
-        </h3>
-        <p className="text-sm text-[var(--muted)]">
-          YanLearn was founded by passionate high school students dedicated to making quality education accessible to everyone. Our team includes talented tutors and executives across various subjects and skill levels. Open the <button type="button" onClick={onOpenTeamTab} className="underline hover:text-[var(--foreground)] transition-colors">Our team</button> tab to meet the full roster and read the mission.
-        </p>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+            <dd className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">{stat.value}</dd>
+            <dt className="mt-1 text-sm text-[var(--muted)]">{stat.label}</dt>
+          </div>
+        ))}
+      </dl>
+
+      <div className="space-y-3">
+        <h3 className="text-lg font-semibold text-[var(--foreground)]">How it works</h3>
+        <ol className="grid gap-3 md:grid-cols-3">
+          {steps.map((step, index) => (
+            <li key={step.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--foreground)]">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {step.icon}
+                </svg>
+              </span>
+              <p className="mt-3 text-base font-semibold text-[var(--foreground)]">
+                {index + 1}. {step.title}
+              </p>
+              <p className="mt-1 text-sm text-[var(--muted)]">{step.text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
-      {raised !== null ? (
-        <p className="text-sm font-semibold text-[var(--foreground)]">
-          {!isSignedIn ? (
-            <>
-              <a
-                href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                Coding for SickKids
-              </a>{" "}
-              has raised ${raised.toLocaleString()}
-            </>
-          ) : (
-            <>Coding for SickKids has raised ${raised.toLocaleString()}</>
-          )}
-        </p>
-      ) : null}
-      {teamCount !== null ? (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--foreground)]">
-            Team Count
-          </h3>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+          <h3 className="text-lg font-semibold text-[var(--foreground)]">About the program</h3>
           <p className="text-sm text-[var(--muted)]">
-            We have {teamCount} dedicated team members across different roles and generations. Open the <button type="button" onClick={onOpenTeamTab} className="underline hover:text-[var(--foreground)] transition-colors">Our team</button> tab to meet everyone.
+            YanLearn is a free online tutoring platform. Originally launched in
+            July 2023 as Ethan&apos;s Coding Classroom, it has expanded to include
+            multiple passionate tutors teaching a variety of subjects to students
+            in grades 6-12.
+          </p>
+          <p className="text-sm text-[var(--muted)]">
+            All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term. As of September 2026, more than 597 hours have been taught, and more than 459 enrollments in our program.
           </p>
         </div>
-      ) : null}
+        <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+          <h3 className="text-lg font-semibold text-[var(--foreground)]">Coding for SickKids</h3>
+          <p className="text-sm text-[var(--muted)]">
+            The &quot;Coding for SickKids&quot; fundraising campaign
+            initiated by Yan is operated by the SickKids Fundraising platform,
+            where any donations are paid directly to hospitals.
+          </p>
+          {raised !== null ? (
+            <p className="text-sm font-semibold text-[var(--foreground)]">
+              {!isSignedIn ? (
+                <>
+                  <a
+                    href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    Coding for SickKids
+                  </a>{" "}
+                  has raised {"$" + raised.toLocaleString()}
+                </>
+              ) : (
+                <>Coding for SickKids has raised {"$" + raised.toLocaleString()}</>
+              )}
+            </p>
+          ) : null}
+          <h3 className="pt-2 text-lg font-semibold text-[var(--foreground)]">Our team</h3>
+          <p className="text-sm text-[var(--muted)]">
+            YanLearn was founded by passionate high school students dedicated to making quality education accessible to everyone.{" "}
+            {teamCount !== null ? "We have " + teamCount + " dedicated team members across different roles and generations. " : ""}
+            Open the <button type="button" onClick={onOpenTeamTab} className="underline hover:text-[var(--foreground)] transition-colors">Our team</button> tab to meet everyone and read the mission.
+          </p>
+        </div>
+      </div>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-[var(--foreground)]">
+      <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <h3 className="text-lg font-semibold text-[var(--foreground)]">
           Letter of Support
         </h3>
         <p className="text-sm text-[var(--muted)]">

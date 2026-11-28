@@ -62,7 +62,7 @@ export default function CourseNeedsList({
                 .filter(Boolean)
                 .join(" · ")}
               {need.announced_at ? null : (
-                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[0.65rem] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
                   Not announced in Discord
                 </span>
               )}

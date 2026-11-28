@@ -862,7 +862,7 @@ export default function CoursesMenu() {
                 </p>
               )}
               {(selectedCourse.created_by_strike_count ?? 0) > 0 && (
-                <p className="text-[10px] text-red-500 font-semibold italic">
+                <p className="text-xs text-red-500 font-semibold italic">
                   Warning: In the past 3 months the tutor has arbitrarily cancelled a class near class time, so you should beware of taking this particular tutor&apos;s courses.
                 </p>
               )}
@@ -873,14 +873,14 @@ export default function CoursesMenu() {
                       <p className="text-xs font-semibold text-[var(--foreground)]">
                         Payment Required
                       </p>
-                      <p className="text-[10px] text-[var(--muted)] leading-relaxed">
+                      <p className="text-xs text-[var(--muted)] leading-relaxed">
                         This is a paid course. Send {formatPaidFee(selectedCourse.paid_fee)} directly to the tutor, then fill out the student application form below. The payment goes to the tutor, not to YanLearn and not to SickKids.
                       </p>
                     </div>
                     {paymentNote ? (
                       <>
                         <div className="space-y-1">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                             How to pay the tutor
                           </p>
                           <p className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--foreground)]">
@@ -914,7 +914,7 @@ export default function CoursesMenu() {
                       <p className="text-xs font-semibold text-[var(--foreground)]">
                         Donation Required
                       </p>
-                      <p className="text-[10px] text-[var(--muted)] leading-relaxed">
+                      <p className="text-xs text-[var(--muted)] leading-relaxed">
                         To finish the enrollment, you must make donation using the provided link and fill out the student application form below.
                       </p>
                     </div>
@@ -935,7 +935,7 @@ export default function CoursesMenu() {
                         ? "You can now submit your enrollment request after filling out the form below."
                         : "Open the donation link to unlock enrollment submission."}
                     </p>
-                    <p className="text-[10px] text-[var(--muted)] leading-relaxed">
+                    <p className="text-xs text-[var(--muted)] leading-relaxed">
                       If you have already donated for this course, open the link again to unlock the form. You do not need to donate again.
                     </p>
                   </div>

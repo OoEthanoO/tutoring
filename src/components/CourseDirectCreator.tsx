@@ -22,7 +22,7 @@ import {
 type Tutor = { id: string; name: string; seniorTutor: boolean; hasPaymentNote: boolean };
 type DraftClass = { startsAt: string; durationHours: number; tutorId: string };
 
-const labelClass = "text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]";
+const labelClass = "text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]";
 const inputClass =
   "mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]";
 
@@ -303,7 +303,7 @@ export default function CourseDirectCreator({
         <p className="text-xs text-[var(--muted)]">Optional now: the tutor can add more in My courses.</p>
         <div className={`grid gap-3 ${coTutor ? "sm:grid-cols-[1fr_auto_auto]" : "sm:grid-cols-[1fr_auto]"}`}>
           <div className="min-w-0 space-y-1">
-            <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Date &amp; time</label>
+            <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Date &amp; time</label>
             <DatePicker
               selected={draftStartsAt}
               onChange={(date: Date | null) => setDraftStartsAt(date)}
@@ -314,12 +314,12 @@ export default function CourseDirectCreator({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="new-course-minutes" className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Duration (min)</label>
+            <label htmlFor="new-course-minutes" className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Duration (min)</label>
             <input id="new-course-minutes" type="number" min={MIN_CLASS_MINUTES} max={MAX_CLASS_MINUTES} value={draftMinutes} onChange={(e) => setDraftMinutes(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)]" />
           </div>
           {coTutor && owner ? (
             <div className="space-y-1">
-              <label htmlFor="new-course-class-tutor" className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Tutor</label>
+              <label htmlFor="new-course-class-tutor" className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Tutor</label>
               <select id="new-course-class-tutor" value={draftTutorId || ownerId} onChange={(e) => setDraftTutorId(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)]">
                 <option value={owner.id}>{owner.name}</option>
                 <option value={coTutor.id}>{coTutor.name}</option>

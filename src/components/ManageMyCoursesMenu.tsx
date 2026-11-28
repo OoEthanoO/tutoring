@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { canManageCourses, isExecutive, isFounder, isHighRankingChiefExecutive, resolveUserRole, type UserRole } from "@/lib/roles";
 import { setHasUnsavedData } from "@/lib/unsavedData";
@@ -9,6 +9,8 @@ import { classDurationMinutes as durationMinutesOf, classEndMs } from "@/lib/cla
 import { suggestNextClassStart } from "@/lib/classSchedule";
 import { MarkdownText } from "@/lib/parseMarkdown";
 import { useSearchParams } from "next/navigation";
+import { SubjectIcon } from "@/components/CourseCard";
+import { courseSchedule, courseSubject } from "@/lib/courseVisuals";
 import CourseAttendance from "@/components/CourseAttendance";
 import RequestWithdrawalCard from "@/components/RequestWithdrawalCard";
 import PaidCoursesCard from "@/components/PaidCoursesCard";
@@ -825,6 +827,39 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     fetchCourses();
   };
 
+  // A long list stays scannable: each course is one row until it is opened. With
+  // only a few courses (a tutor's own) they start open, as there is nothing to scan.
+  const [expandedOverride, setExpandedOverride] = useState<Record<string, boolean>>({});
+  const startsOpen = courses.length <= 3;
+  const isExpanded = (courseId: string) =>
+    expandedOverride[courseId] ?? (startsOpen || editingCourseId === courseId || isTrashMode);
+  const setExpanded = (courseId: string, open: boolean) =>
+    setExpandedOverride((current) => ({ ...current, [courseId]: open }));
+  const courseSummaryLine = (course: Course) => {
+    const parts: string[] = [];
+    if (isFounder(role)) parts.push(course.created_by_name || course.created_by_email || "No tutor yet");
+    if (course.is_completed) {
+      parts.push(`Completed · ${course.completed_class_count ?? 0} classes`);
+    } else {
+      const schedule = courseSchedule(course.course_classes, nowMs, classEndMs);
+      const date = (at: Date) => at.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      parts.push(
+        schedule.kind === "live"
+          ? "Class on now"
+          : schedule.kind === "starts"
+            ? `Starts ${date(schedule.at)}`
+            : schedule.kind === "next"
+              ? `Next class ${date(schedule.at)}`
+              : schedule.kind === "ended"
+                ? "All classes finished"
+                : "No classes yet"
+      );
+    }
+    const enrolled = course.course_enrollments?.length ?? 0;
+    parts.push(course.max_students ? `${enrolled}/${course.max_students} enrolled` : `${enrolled} enrolled`);
+    return parts.join(" · ");
+  };
+
   const startEditCourse = (course: Course) => {
     setEditingCourseId(course.id);
     setEditCourseTitle(course.title ?? "");
@@ -860,6 +895,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
       handledLinkRef.current = linkedCourseId;
       setSearchQuery("");
       if (canEdit) startEditCourse(course);
+      setExpandedOverride((current) => ({ ...current, [course.id]: true }));
       setHighlightedCourseId(course.id);
       window.requestAnimationFrame(() => {
         document.getElementById(`course-${course.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1272,7 +1308,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                       type="button"
                       disabled={isEnforcingTutors}
                       onClick={handleEnforceTutors}
-                      className="rounded-full border border-red-200 px-3 py-1 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:opacity-50"
+                      className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:border-red-400 disabled:opacity-50"
                     >
                       {isEnforcingTutors ? "Enforcing..." : "Enforce Limbo Rule on Existing Courses"}
                     </button>
@@ -1360,6 +1396,45 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                 ongoing ? "border-amber-400 animate-pulse" : "border-[var(--border)]"
               } ${highlightedCourseId === course.id ? "ring-2 ring-[var(--foreground)]" : ""}`}
             >
+            {/* Always shown: what the course is and where it stands. The rest opens below it. */}
+            <div className="flex flex-wrap items-center gap-3" style={{ "--subject": courseSubject(course.title).color } as CSSProperties}>
+              <span className="course-banner grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[var(--subject)]">
+                <SubjectIcon subject={courseSubject(course.title).key} className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-semibold text-[var(--foreground)]">{course.title}</p>
+                <p className="truncate text-sm text-[var(--muted)]">{courseSummaryLine(course)}</p>
+              </div>
+              {!isTrashMode && isFounder(role) && editingCourseId !== course.id ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded(course.id, true);
+                    startEditCourse(course);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
+                  </svg>
+                  Edit details
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-expanded={isExpanded(course.id)}
+                aria-controls={`course-body-${course.id}`}
+                onClick={() => setExpanded(course.id, !isExpanded(course.id))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+              >
+                {isExpanded(course.id) ? "Hide" : "Classes and students"}
+                <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${isExpanded(course.id) ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            </div>
+            {isExpanded(course.id) ? (
+            <div id={`course-body-${course.id}`} className="space-y-4 border-t border-[var(--border)] pt-4">
             <div className="flex justify-end">
               <button
                 type="button"
@@ -1487,7 +1562,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                     ) : null}
                     {isFounder(role) ? (
                       <div className="space-y-1">
-                        <label className="px-1 text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                        <label className="px-1 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
                           Grade level
                         </label>
                         <select
@@ -1550,7 +1625,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                     {isFounder(role) && course.is_completed ? (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="space-y-1">
-                          <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                          <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
                             Start date
                           </label>
                           <input
@@ -1561,7 +1636,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                          <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
                             End date
                           </label>
                           <input
@@ -1572,7 +1647,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                          <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
                             Classes
                           </label>
                           <input
@@ -1589,14 +1664,13 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                   </div>
                 ) : (
                   <div>
-                    <p className="text-sm font-semibold text-[var(--foreground)]">
-                      {course.title}
-                      {course.recordings_enabled === false ? (
-                        <span className="ml-2 rounded-full border border-[var(--border)] px-2 py-0.5 text-[0.6rem] font-semibold text-[var(--muted)]">
+                    {course.recordings_enabled === false ? (
+                      <p>
+                        <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]">
                           No recordings
                         </span>
-                      ) : null}
-                    </p>
+                      </p>
+                    ) : null}
                     {isFounder(role) && course.short_name ? (
                       <p className="text-xs text-[var(--muted)]">
                         Short name: {course.short_name}
@@ -1618,7 +1692,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                                   // ignore clipboard errors
                                 }
                               }}
-                              className="rounded-full border border-[var(--border)] px-3 py-1 text-[0.7rem] font-semibold"
+                              className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold"
                             >
                               {copiedCourseId === course.id ? "Copied!" : "Copy description"}
                             </button>
@@ -1643,7 +1717,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                                 type="button"
                                 disabled={pendingTutorCourseId === course.id}
                                 onClick={() => removeTutor(course.id)}
-                                className="rounded-full border border-red-200 px-3 py-1 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
                               >
                                 {pendingTutorCourseId === course.id ? "Removing..." : "Remove Tutor"}
                               </button>
@@ -1656,7 +1730,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                                   changeTutor(course.id, event.target.value);
                                 }
                               }}
-                              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[0.6rem] text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
+                              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
                             >
                               <option value="">Set tutor...</option>
                               {availableTutors.map((tutor) => (
@@ -1698,7 +1772,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                     type="button"
                     disabled={isRestoringId === course.id}
                     onClick={() => restoreCourse(course.id)}
-                    className="rounded-full border border-[var(--border)] px-3 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:opacity-50"
+                    className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:opacity-50"
                   >
                     {isRestoringId === course.id ? "Restoring..." : "Restore"}
                   </button>
@@ -1720,17 +1794,6 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                       Cancel
                     </button>
                   </>
-                ) : isFounder(role) ? (
-                  <button
-                    type="button"
-                    onClick={() => startEditCourse(course)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
-                    </svg>
-                    Edit details
-                  </button>
                 ) : null}
                 {isFounder(role) ? (
                   <button
@@ -1773,7 +1836,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                             />
                             {isFounder(role) && (
                               <div className="flex items-center gap-2">
-                                <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)] whitespace-nowrap">
+                                <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)] whitespace-nowrap">
                                   Duration (min)
                                 </label>
                                 <input
@@ -1848,7 +1911,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                               <button
                                 type="button"
                                 onClick={() => startEditClass(courseClass)}
-                                className="rounded-full border border-[var(--border)] px-3 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                                className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                               >
                                 Edit
                               </button>
@@ -1856,7 +1919,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                                 type="button"
                                 disabled={pendingClassDeleteId === courseClass.id}
                                 onClick={() => deleteClass(course.id, courseClass)}
-                                className="rounded-full border border-red-200 px-3 py-1 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
                               >
                                 {pendingClassDeleteId === courseClass.id ? "Deleting..." : "Delete"}
                               </button>
@@ -1894,7 +1957,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                   />
                   {isFounder(role) && (
                     <div className="flex items-center gap-2">
-                      <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)] whitespace-nowrap">
+                      <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)] whitespace-nowrap">
                         Duration (min)
                       </label>
                       <input
@@ -1937,7 +2000,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                       setEnrollUserId("");
                       setEnrollSearch("");
                     }}
-                    className="rounded-full border border-[var(--foreground)] px-2 py-1 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+                    className="rounded-full border border-[var(--foreground)] px-2 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
                   >
                     Add Student
                   </button>
@@ -1971,7 +2034,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                           onClick={() =>
                             removeEnrolledStudent(course.id, student)
                           }
-                          className="rounded-full border border-red-200 px-3 py-1 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
+                          className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
                         >
                           {pendingEnrollmentDeleteId === student.id
                             ? "Removing..."
@@ -1987,6 +2050,8 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                 </p>
               )}
             </div>
+            </div>
+            ) : null}
           </div>
         )})}
       </div>

@@ -221,7 +221,7 @@ export default function FormsMenu() {
                     setDeadline("");
                     setOptions(["", ""]);
                   }}
-                  className="text-[10px] font-bold uppercase tracking-wider text-red-600 hover:underline"
+                  className="text-xs font-bold uppercase tracking-wider text-red-600 hover:underline"
                 >
                   Cancel Edit
                 </button>
@@ -233,7 +233,7 @@ export default function FormsMenu() {
           </header>
           <form onSubmit={handleCreateForm} className="grid grid-cols-1 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Form Question/Title
               </label>
               <input
@@ -246,7 +246,7 @@ export default function FormsMenu() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Description
               </label>
               <textarea
@@ -259,7 +259,7 @@ export default function FormsMenu() {
             </div>
 
             <div className="space-y-3">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Multiple Choice Options
               </label>
               {options.map((opt, idx) => (
@@ -297,7 +297,7 @@ export default function FormsMenu() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Deadline
               </label>
               <input
@@ -307,7 +307,7 @@ export default function FormsMenu() {
                 onChange={(e) => setDeadline(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
               />
-              <p className="text-[10px] text-[var(--muted)]">
+              <p className="text-xs text-[var(--muted)]">
                 Responses cannot be changed after this deadline.
               </p>
             </div>
@@ -355,7 +355,7 @@ export default function FormsMenu() {
                       </p>
                     )}
                     <div className="pt-2">
-                      <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                         Deadline: {new Date(form.deadline).toLocaleString("en-US", {
                           weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
                         })}
@@ -452,7 +452,7 @@ export default function FormsMenu() {
                           ).map(u => ({ id: u.id, full_name: u.full_name, email: u.email }));
                           setModalData({ label: "Missing Responses", users: nonResponders });
                         }}
-                        className="rounded-full bg-[var(--background)] px-3 py-1.5 text-[9px] font-bold text-[var(--muted)] hover:bg-[var(--border)] hover:text-[var(--foreground)] transition-colors"
+                        className="rounded-full bg-[var(--background)] px-3 py-1.5 text-xs font-bold text-[var(--muted)] hover:bg-[var(--border)] hover:text-[var(--foreground)] transition-colors"
                       >
                         View Missing ({form.all_executives.length - form.form_responses.length})
                       </button>
@@ -493,7 +493,7 @@ export default function FormsMenu() {
                     <div key={u.id} className="py-3 flex flex-col justify-center group">
                       <span className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">{u.full_name}</span>
                       {u.email && (
-                        <span className="text-[10px] text-[var(--muted)] mt-0.5 tracking-wider">{u.email}</span>
+                        <span className="text-xs text-[var(--muted)] mt-0.5 tracking-wider">{u.email}</span>
                       )}
                     </div>
                   ))}
@@ -508,13 +508,13 @@ export default function FormsMenu() {
                   alert('Copied attendees to clipboard!');
                 }}
                 disabled={modalData.users.length === 0}
-                className="w-full rounded-2xl border border-[var(--border)] py-3 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--foreground)] transition hover:bg-[var(--surface)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-2xl border border-[var(--border)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--foreground)] transition hover:bg-[var(--surface)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Copy Info
               </button>
               <button
                 onClick={() => setModalData(null)}
-                className="w-full rounded-2xl bg-[var(--foreground)] py-3 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--background)] transition hover:opacity-90 active:scale-[0.98]"
+                className="w-full rounded-2xl bg-[var(--foreground)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--background)] transition hover:opacity-90 active:scale-[0.98]"
               >
                 Done
               </button>

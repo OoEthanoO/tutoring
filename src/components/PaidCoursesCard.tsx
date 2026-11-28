@@ -230,7 +230,7 @@ export default function PaidCoursesCard() {
                   </div>
                   {item.paymentConfirmedAt ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-500">
                         Payment received
                       </span>
                       <p className="text-xs text-[var(--muted)]">Waiting for management to approve.</p>
@@ -238,7 +238,7 @@ export default function PaidCoursesCard() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => setReceived(item, false)}
-                        className="rounded-full border border-[var(--border)] px-3 py-1 text-[11px] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isBusy ? "Saving..." : "Undo"}
                       </button>
@@ -249,7 +249,7 @@ export default function PaidCoursesCard() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => setReceived(item, true)}
-                        className="rounded-full border border-[var(--foreground)] px-3 py-1 text-[11px] font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-full border border-[var(--foreground)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isBusy ? "Saving..." : "Payment received"}
                       </button>

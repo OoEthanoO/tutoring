@@ -48,7 +48,7 @@ function RatingPicker({ label, value, onChange }: { label: string; value: number
             {number}
           </button>
         ))}
-        <span className="text-[11px] text-[var(--muted)]">1 = poor, 5 = excellent</span>
+        <span className="text-xs text-[var(--muted)]">1 = poor, 5 = excellent</span>
       </div>
     </fieldset>
   );
@@ -184,7 +184,7 @@ export default function CourseFeedbackCard() {
                 <button
                   type="button"
                   onClick={() => setEditing((current) => ({ ...current, [form.courseId]: true }))}
-                  className="rounded-full border border-[var(--border)] px-3 py-1 text-[11px] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                  className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                 >
                   {form.declined ? "Answer after all" : "Change my answers"}
                 </button>

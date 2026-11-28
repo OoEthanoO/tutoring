@@ -227,7 +227,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
     <section className="relative">
       <div className="space-y-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
         <header className="space-y-1">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
             {editData?.id ? "Edit Request" : "Submit Request"}
           </p>
           <h2 className="text-lg font-semibold text-[var(--foreground)]">
@@ -281,7 +281,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
 
         <form className="space-y-4" onSubmit={onSubmit}>
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Title
             </label>
             <input
@@ -296,7 +296,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
           </div>
 
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Description
             </label>
             <textarea
@@ -311,7 +311,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
 
           <div className="space-y-3 rounded-xl border border-[var(--border)] px-4 py-4">
             <div className="space-y-1">
-              <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
                 Available Timeframes
               </p>
               <p className="text-xs text-[var(--muted)]">
@@ -324,7 +324,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {DAYS_OF_WEEK.map(day => (
                 <div key={day} className="space-y-1">
-                  <label className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
                     {day}
                   </label>
                   <input
@@ -340,7 +340,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
           </div>
 
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Frequency
             </label>
             <input
@@ -354,7 +354,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
           </div>
 
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Total Number of Classes
             </label>
             <input
@@ -370,7 +370,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
           </div>
 
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Proposed Start Date
             </label>
             <div className="mt-2">
@@ -387,7 +387,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
           </div>
 
           <div>
-            <label className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
               Notes for Founders (Optional)
             </label>
             <textarea
@@ -457,7 +457,7 @@ export default function CourseCreator({ editData, onSuccess, onCancel }: CourseC
                     <div className="mt-3">
                       <label
                         htmlFor="course-requested-fee"
-                        className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-[var(--muted)]"
+                        className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]"
                       >
                         Suggested fee for the whole course, in dollars (optional)
                       </label>

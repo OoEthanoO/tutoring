@@ -179,7 +179,7 @@ export default function EmailHistoryMenu() {
                       {email.createdAt ? formatDate(email.createdAt) : "Unknown time"}
                     </p>
                     {email.lastEvent ? (
-                      <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                      <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                         {email.lastEvent.replace(/[._]/g, " ")}
                       </span>
                     ) : null}

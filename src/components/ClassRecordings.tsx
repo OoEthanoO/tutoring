@@ -223,7 +223,7 @@ export default function ClassRecordings({ userId }: { userId: string }) {
                   </>
                 ) : null}
               </p>
-              <p className="text-[11px] text-[var(--muted)]">{formatExpiry(recording.expiresAt, nowMs)}</p>
+              <p className="text-xs text-[var(--muted)]">{formatExpiry(recording.expiresAt, nowMs)}</p>
             </div>
             <button
               type="button"

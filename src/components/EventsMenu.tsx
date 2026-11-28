@@ -268,7 +268,7 @@ export default function EventsMenu() {
                     setLocation("");
                     setIsJuniorExcluded(false);
                   }}
-                  className="text-[10px] font-bold uppercase tracking-wider text-red-600 hover:underline"
+                  className="text-xs font-bold uppercase tracking-wider text-red-600 hover:underline"
                 >
                   Cancel Edit
                 </button>
@@ -281,7 +281,7 @@ export default function EventsMenu() {
           <form onSubmit={handleCreateEvent} className="grid grid-cols-1 gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                   Event Title
                 </label>
                 <input
@@ -293,7 +293,7 @@ export default function EventsMenu() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                   Location
                 </label>
                 <input
@@ -307,7 +307,7 @@ export default function EventsMenu() {
             </div>
 
             <div className="space-y-3">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Possible Dates
               </label>
               {dates.map((dateObj, idx) => (
@@ -340,7 +340,7 @@ export default function EventsMenu() {
                       onChange={() => handleTimeToggle(idx)}
                       className="h-3 w-3 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0"
                     />
-                    <label htmlFor={`time-${idx}`} className="text-[11px] font-medium text-[var(--muted)]">
+                    <label htmlFor={`time-${idx}`} className="text-xs font-medium text-[var(--muted)]">
                       Specify Exact Time
                     </label>
                   </div>
@@ -359,7 +359,7 @@ export default function EventsMenu() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 Description
               </label>
               <textarea
@@ -372,7 +372,7 @@ export default function EventsMenu() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                 RSVP Deadline
               </label>
               <input
@@ -381,7 +381,7 @@ export default function EventsMenu() {
                 onChange={(e) => setDeadline(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
               />
-              <p className="text-[10px] text-[var(--muted)]">
+              <p className="text-xs text-[var(--muted)]">
                 If left blank, defaults to the start of the earliest event date.
               </p>
             </div>
@@ -436,19 +436,19 @@ export default function EventsMenu() {
                           <>
                             <button
                               onClick={() => startEdit(event)}
-                              className="whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
+                              className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
                             >
                               Edit
                             </button>
                             <button
                               onClick={() => handleDeleteEvent(event.id)}
-                              className="whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-red-500 hover:text-red-600 transition-colors underline underline-offset-4"
+                              className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-red-500 hover:text-red-600 transition-colors underline underline-offset-4"
                             >
                               Delete
                             </button>
                             <button
                               onClick={() => copyEventLink(event.id)}
-                              className="whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
+                              className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
                             >
                               Copy Link
                             </button>
@@ -487,7 +487,7 @@ export default function EventsMenu() {
                       </p>
                     )}
                     <div className="pt-2">
-                      <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                         RSVP Deadline: {new Date(event.deadline).toLocaleString("en-US", {
                           weekday: "short", month: "short", day: "numeric", 
                           ...(earliestDate?.is_time_specified ? { hour: "numeric", minute: "2-digit" } : {})
@@ -497,11 +497,11 @@ export default function EventsMenu() {
                   </div>
 
                     <div className="space-y-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                         {isFounderUser ? "Attendance Status per Date" : "Select your availability for each date"}
                       </p>
                       {event.event_dates.length > 1 && !isFounderUser && (
-                        <p className="text-[10px] italic text-[var(--muted)] leading-relaxed">
+                        <p className="text-xs italic text-[var(--muted)] leading-relaxed">
                           Note: This event typically takes place on only one of these dates. Please mark your availability for all dates.
                         </p>
                       )}
@@ -522,7 +522,7 @@ export default function EventsMenu() {
                              <div className="space-y-1">
                                <span className="text-sm font-semibold">{dateStr}</span>
                                {isPastDeadline && (
-                                 <p className="text-[10px] font-bold uppercase text-red-500">RSVP Closed</p>
+                                 <p className="text-xs font-bold uppercase text-red-500">RSVP Closed</p>
                                 )}
                              </div>
                              
@@ -583,7 +583,7 @@ export default function EventsMenu() {
                                      onClick={() => setModalData({ label: group.label, users: group.users })}
                                      className="space-y-0.5 group/btn"
                                    >
-                                     <p className={`text-[9px] font-bold uppercase group-hover/btn:underline ${group.color}`}>{group.label}</p>
+                                     <p className={`text-xs font-bold uppercase group-hover/btn:underline ${group.color}`}>{group.label}</p>
                                      <p className="text-sm font-bold">{group.users.length}</p>
                                    </button>
                                  ))}
@@ -628,7 +628,7 @@ export default function EventsMenu() {
                     <div key={u.id} className="py-3 flex flex-col justify-center group">
                       <span className="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">{u.full_name}</span>
                       {u.email && (
-                        <span className="text-[10px] text-[var(--muted)] mt-0.5 tracking-wider">{u.email}</span>
+                        <span className="text-xs text-[var(--muted)] mt-0.5 tracking-wider">{u.email}</span>
                       )}
                     </div>
                   ))}
@@ -643,13 +643,13 @@ export default function EventsMenu() {
                   alert('Copied attendees to clipboard!');
                 }}
                 disabled={modalData.users.length === 0}
-                className="w-full rounded-2xl border border-[var(--border)] py-3 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--foreground)] transition hover:bg-[var(--surface)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-2xl border border-[var(--border)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--foreground)] transition hover:bg-[var(--surface)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Copy Info
               </button>
               <button
                 onClick={() => setModalData(null)}
-                className="w-full rounded-2xl bg-[var(--foreground)] py-3 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--background)] transition hover:opacity-90 active:scale-[0.98]"
+                className="w-full rounded-2xl bg-[var(--foreground)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--background)] transition hover:opacity-90 active:scale-[0.98]"
               >
                 Done
               </button>

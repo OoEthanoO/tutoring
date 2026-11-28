@@ -79,7 +79,7 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
     >
       <div className="flex flex-col flex-1 pr-4 border-r border-[var(--border)] h-full justify-center min-w-0">
         <p className="text-sm font-semibold leading-tight text-[var(--foreground)] truncate">{account.fullName}</p>
-        <div className="grid mt-0.5 text-[10px] leading-tight font-medium">
+        <div className="grid mt-0.5 text-xs leading-tight font-medium">
           <span style={{ gridArea: '1 / 1', opacity: isHovered ? 0 : 1, transition: 'opacity 0.2s' }} className="truncate text-[var(--muted)]">
             {account.email}
           </span>
@@ -92,11 +92,11 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="inline-flex h-6 items-center px-1 text-[10px] font-medium uppercase text-[var(--muted)] border-0">
+        <span className="inline-flex h-6 items-center px-1 text-xs font-medium uppercase text-[var(--muted)] border-0">
           {account.customRole || roleBadgeText}
         </span>
         {account.isImpersonating ? (
-          <span className="inline-flex h-6 items-center rounded-md bg-amber-500/10 px-2 text-[10px] font-medium uppercase text-amber-600">
+          <span className="inline-flex h-6 items-center rounded-md bg-amber-500/10 px-2 text-xs font-medium uppercase text-amber-600">
             Impersonating
           </span>
         ) : null}

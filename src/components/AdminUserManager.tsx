@@ -1512,7 +1512,7 @@ export default function AdminUserManager() {
     labelClass: string
   ) => (
     <div className="space-y-2">
-      <p className={`text-[10px] font-bold uppercase tracking-wider ${labelClass}`}>
+      <p className={`text-xs font-bold uppercase tracking-wider ${labelClass}`}>
         {label} ({entries.length})
       </p>
       {entries.length === 0 ? (
@@ -1527,8 +1527,8 @@ export default function AdminUserManager() {
               <p className="text-xs font-semibold text-[var(--foreground)]">
                 {course.title}
               </p>
-              <p className="text-[11px] text-[var(--muted)]">Tutor: {course.tutor}</p>
-              <p className="text-[11px] text-[var(--muted)]">
+              <p className="text-xs text-[var(--muted)]">Tutor: {course.tutor}</p>
+              <p className="text-xs text-[var(--muted)]">
                 {course.classCount} class{course.classCount !== 1 ? "es" : ""} ·{" "}
                 {formatCourseRange(course.startsAt, course.endsAt)}
               </p>
@@ -1537,7 +1537,7 @@ export default function AdminUserManager() {
                 onClick={() =>
                   setAttendanceCourseId((current) => (current === course.id ? null : course.id))
                 }
-                className="mt-1 text-[11px] font-semibold text-[var(--foreground)] underline-offset-2 hover:underline"
+                className="mt-1 text-xs font-semibold text-[var(--foreground)] underline-offset-2 hover:underline"
               >
                 {attendanceCourseId === course.id ? "Hide attendance" : "View attendance"}
               </button>
@@ -2150,19 +2150,19 @@ export default function AdminUserManager() {
       {/* Onboarding Compliance Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl border border-[var(--border)] p-4 bg-[var(--surface-raised)]">
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Total Req. Onboarding</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Total Req. Onboarding</p>
           <p className="text-xl font-bold text-[var(--foreground)]">{onboardingStats.required}</p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-500">Onboarded & Verified</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-500">Onboarded & Verified</p>
           <p className="text-xl font-bold text-emerald-500">{onboardingStats.completed}</p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-500">Pending Onboarding</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-amber-500">Pending Onboarding</p>
           <p className="text-xl font-bold text-amber-500">{onboardingStats.pending}</p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Exempt (Chief Execs)</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Exempt (Chief Execs)</p>
           <p className="text-xl font-bold text-[var(--foreground)]">{onboardingStats.exempt}</p>
         </div>
       </div>
@@ -2171,7 +2171,7 @@ export default function AdminUserManager() {
           discoverable without paging through the whole list. */}
       {remindersOffTutors.length > 0 ? (
         <div className="space-y-2 rounded-xl border border-orange-500/30 bg-orange-500/5 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-orange-500">
+          <p className="text-xs font-bold uppercase tracking-wider text-orange-500">
             Class reminder emails off ({remindersOffTutors.length})
           </p>
           <p className="text-xs text-[var(--muted)]">
@@ -2247,7 +2247,7 @@ export default function AdminUserManager() {
                     {user.fullName || "Unnamed user"}
                   </p>
                   {user.legalName && isExecutive(user.role) ? (
-                    <span className="rounded bg-[var(--border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--foreground)]">
+                    <span className="rounded bg-[var(--border)] px-1.5 py-0.5 text-xs font-medium text-[var(--foreground)]">
                       Legal: {user.legalName}
                     </span>
                   ) : null}
@@ -2256,7 +2256,7 @@ export default function AdminUserManager() {
                       noise, since that is the default. */}
                   {isExecutive(user.role) && user.classReminderEmails === false ? (
                     <span
-                      className="rounded bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 text-[10px] font-medium text-orange-400"
+                      className="rounded bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 text-xs font-medium text-orange-400"
                       title="This tutor has turned off the 24-hour, 1-hour and 15-minute class reminder emails. Their students still receive theirs."
                     >
                       Reminder emails off
@@ -2271,20 +2271,20 @@ export default function AdminUserManager() {
 
                     if (isExemptRole) {
                       return (
-                        <span className="rounded bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 text-[10px] font-medium text-blue-400">
+                        <span className="rounded bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 text-xs font-medium text-blue-400">
                           Exempt (Chief Exec/Founder)
                         </span>
                       );
                     }
                     if (applicationsByUserId.has(user.id)) {
                       return (
-                        <span className="rounded bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                        <span className="rounded bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-xs font-medium text-emerald-400">
                           Onboarded & Verified
                         </span>
                       );
                     }
                     return (
-                      <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">
+                      <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-400">
                         Pending Onboarding
                       </span>
                     );
@@ -2370,7 +2370,7 @@ export default function AdminUserManager() {
                     ) : null}
                     <div className="space-y-4 rounded-xl border border-[var(--border)]/70 bg-[var(--surface)] px-3 py-3">
                       <div className="space-y-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
                           {isFounder(user.role) ? "Leadership settings" : "Executive settings"}
                         </p>
                         
@@ -2454,11 +2454,11 @@ export default function AdminUserManager() {
                             Executive without a course (skip Pending)
                           </label>
                           {user.teachesCourse ? null : user.pendingRoleExempt ? (
-                            <span className="rounded-full bg-[var(--border)] px-2 py-0.5 text-[0.6rem] font-semibold text-[var(--muted)]">
+                            <span className="rounded-full bg-[var(--border)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]">
                               Exempt
                             </span>
                           ) : (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.6rem] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
                               Pending
                             </span>
                           )}
@@ -2491,7 +2491,7 @@ export default function AdminUserManager() {
                             type="button"
                             disabled={isPending}
                             onClick={() => updateStrikeCount(user.id, (user.strikeCount ?? 0) + 1)}
-                            className="rounded-full border border-red-200 px-2 py-0.5 text-[0.6rem] font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
+                            className="rounded-full border border-red-200 px-2 py-0.5 text-xs font-semibold text-red-500 transition hover:border-red-400 disabled:cursor-not-allowed disabled:opacity-70"
                           >
                             Add strike
                           </button>
@@ -2500,13 +2500,13 @@ export default function AdminUserManager() {
                               type="button"
                               disabled={isPending}
                               onClick={() => updateStrikeCount(user.id, 0)}
-                              className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[0.6rem] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
+                              className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
                             >
                               Clear
                             </button>
                           ) : null}
                           {(user.strikeCount ?? 0) >= 2 ? (
-                            <span className="text-[0.6rem] font-semibold uppercase tracking-wider text-red-500">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-red-500">
                               Removal threshold
                             </span>
                           ) : null}
@@ -2601,7 +2601,7 @@ export default function AdminUserManager() {
                 {!isTopLeadership(user.role) && canChangeAccess ? (
                   <>
                     <div className="space-y-2 rounded-xl border border-[var(--border)]/70 bg-[var(--surface)] px-3 py-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
                         Student info
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -2853,38 +2853,38 @@ export default function AdminUserManager() {
                     <div key={app.id} className="space-y-3 rounded-xl border border-[var(--border)] p-4 bg-[var(--surface-muted)]">
                       <div className="flex flex-wrap justify-between items-start gap-2 border-b border-[var(--border)] pb-2 mb-2">
                         <div className="space-y-0.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
+                          <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
                              Application #{selectedApplications.length - index}
                           </p>
                           <p className="text-sm font-semibold text-[var(--foreground)]">
                             Course: {app.course?.title || "Unknown Course"}
                           </p>
                         </div>
-                        <p className="text-[10px] text-[var(--muted)]">
+                        <p className="text-xs text-[var(--muted)]">
                           Submitted: {formatFeedbackDate(app.created_at)}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Guardian Email</p>
+                          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">Guardian Email</p>
                           <p className="text-sm text-[var(--foreground)] break-all">{app.guardian_email}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Student Name</p>
+                          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">Student Name</p>
                           <p className="text-sm text-[var(--foreground)]">{app.student_full_name}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">School & Grade</p>
+                          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">School & Grade</p>
                           <p className="text-sm text-[var(--foreground)]">{app.school_name} (Grade {app.grade})</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Parent Contact</p>
+                          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">Parent Contact</p>
                           <p className="text-sm text-[var(--foreground)]">{app.parent_guardian_name} ({app.parent_guardian_phone})</p>
                         </div>
                       </div>
                       <div className="space-y-1 pt-2 border-t border-[var(--border)]/50">
-                        <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Consent Signature</p>
+                        <p className="text-xs uppercase tracking-wider text-[var(--muted)]">Consent Signature</p>
                         <p className="text-xs italic text-[var(--foreground)] underline decoration-amber-500/30 underline-offset-4">{app.consent_name}</p>
                       </div>
                     </div>
@@ -2953,33 +2953,33 @@ export default function AdminUserManager() {
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Legal Full Name</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Legal Full Name</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">{selectedTutorApp.full_name}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Current Grade</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Current Grade</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">{selectedTutorApp.current_grade}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Tutor Email</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Tutor Email</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">{selectedTutorApp.email}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Tutor Phone Number</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Tutor Phone Number</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">{selectedTutorApp.phone_number}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Parents&apos; Phone Number</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Parents&apos; Phone Number</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">{selectedTutorApp.parents_phone_number}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Submitted At</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Submitted At</p>
                   <p className="text-sm font-semibold text-[var(--foreground)] mt-1">
                     {new Date(selectedTutorApp.created_at).toLocaleDateString("en-US", {
                       month: "short",
@@ -2994,38 +2994,38 @@ export default function AdminUserManager() {
 
               {selectedTutorApp.subject_grades && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Subject Grades</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Subject Grades</p>
                   <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{selectedTutorApp.subject_grades}</p>
                 </div>
               )}
 
               {selectedTutorApp.programming_proficiency && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Programming Proficiency</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Programming Proficiency</p>
                   <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{selectedTutorApp.programming_proficiency}</p>
                 </div>
               )}
 
               {selectedTutorApp.debate_experience && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Debate Experience</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Debate Experience</p>
                   <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{selectedTutorApp.debate_experience}</p>
                 </div>
               )}
 
               {selectedTutorApp.other_courses_experience && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Other Courses Experience</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Other Courses Experience</p>
                   <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{selectedTutorApp.other_courses_experience}</p>
                 </div>
               )}
 
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Signed Consent Signature</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Signed Consent Signature</p>
                 <p className="text-sm font-medium italic text-[var(--foreground)] underline decoration-amber-500/30 underline-offset-4 font-mono select-none">
                   {selectedTutorApp.consent_signature}
                 </p>
-                <div className="flex items-center gap-1.5 text-[10px] text-emerald-500">
+                <div className="flex items-center gap-1.5 text-xs text-emerald-500">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>

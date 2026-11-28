@@ -91,7 +91,7 @@ export default function CourseFeedbackMenu() {
                   <button
                     type="button"
                     onClick={() => setOpenCourseId(isOpen ? null : course.courseId)}
-                    className="rounded-full border border-[var(--border)] px-3 py-1 text-[11px] font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+                    className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                   >
                     {isOpen ? "Hide responses" : "Show responses"}
                   </button>

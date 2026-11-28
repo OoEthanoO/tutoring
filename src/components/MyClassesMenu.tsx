@@ -28,6 +28,17 @@ type UpcomingClass = {
   students?: Array<{ name: string | null; email: string | null }>;
 };
 
+/** "Today" or "Tomorrow" for a class on one of those days, by the viewer's own calendar. */
+const dayLabel = (startsAt: string, nowMs: number): string | null => {
+  const start = new Date(startsAt);
+  const today = new Date(nowMs);
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(start);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((day.getTime() - today.getTime()) / 86400000);
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : null;
+};
+
 const formatTimeRange = (startsAt: string, durationHours: number) => {
   const start = new Date(startsAt);
   const end = new Date(classEndMs(start.getTime(), durationHours));
@@ -164,7 +175,7 @@ export default function MyClassesMenu() {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
             Classes
           </p>
-          <h2 className="text-lg font-semibold text-[var(--foreground)]">
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
             My classes
           </h2>
         </div>
@@ -213,26 +224,47 @@ export default function MyClassesMenu() {
                 ongoing ? "border-amber-400 animate-pulse" : "border-[var(--border)]"
               }`}
             >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-[var(--foreground)]">
+            <div className="flex flex-wrap items-center gap-4">
+              {/* The date as a tile, so a week of classes reads down the left edge. */}
+              <div
+                aria-hidden="true"
+                className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-center leading-none"
+              >
+                <span>
+                  <span className="block text-xs font-semibold uppercase text-[var(--muted)]">
+                    {new Date(cls.starts_at).toLocaleDateString(undefined, { month: "short" })}
+                  </span>
+                  <span className="mt-1 block text-xl font-semibold text-[var(--foreground)]">
+                    {new Date(cls.starts_at).getDate()}
+                  </span>
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-semibold text-[var(--foreground)]">
                   {cls.course_title}
                 </p>
-                <p className="text-xs text-[var(--muted)]">
+                <p className="text-sm text-[var(--foreground)]">
+                  {formatTimeRange(cls.starts_at, cls.duration_hours)}
+                </p>
+                <p className="text-sm text-[var(--muted)]">
                   {cls.class_title} <span className="mx-1">•</span> Tutor: {cls.tutor_name || "Unknown"}
                 </p>
               </div>
-              <div className="flex w-full flex-col sm:w-auto sm:items-end text-left sm:text-right">
-                <p className="text-xs font-medium text-[var(--foreground)] self-start sm:self-auto">
-                  {formatTimeRange(cls.starts_at, cls.duration_hours)}
-                </p>
-                <div className="mt-1 text-xs text-[var(--muted)] w-full text-right sm:w-auto">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {ongoing ? (
+                  <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Live now</span>
+                ) : dayLabel(cls.starts_at, nowMs) ? (
+                  <span className="rounded-full bg-[var(--foreground)] px-2.5 py-1 text-xs font-bold text-[var(--background)]">
+                    {dayLabel(cls.starts_at, nowMs)}
+                  </span>
+                ) : null}
+                <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--muted)]">
                   {cls.role_in_course === "student"
                     ? "Student"
                     : cls.role_in_course === "tutor"
                       ? "Tutor"
                       : "Founder"}
-                </div>
+                </span>
               </div>
               </div>
               {showBreakouts ? <BreakoutRoomsPanel classId={cls.id} /> : null}

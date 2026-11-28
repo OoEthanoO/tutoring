@@ -279,7 +279,7 @@ export default function ManageEnrollmentsMenu() {
                 </div>
                 {request.course?.is_paid ? (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       Paid course · {formatPaidFee(request.course.paid_fee)} to the tutor
                     </span>
                     {request.status === "approved" ? null : request.payment_confirmed_at ? (
@@ -297,35 +297,35 @@ export default function ManageEnrollmentsMenu() {
 
               {app ? (
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                     Student Application Form
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <p className="text-[10px] text-[var(--muted)]">Student Full Name</p>
+                      <p className="text-xs text-[var(--muted)]">Student Full Name</p>
                       <p className="text-xs font-medium text-[var(--foreground)]">{app.student_full_name}</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[10px] text-[var(--muted)]">Grade & School</p>
+                      <p className="text-xs text-[var(--muted)]">Grade & School</p>
                       <p className="text-xs font-medium text-[var(--foreground)]">{app.grade} · {app.school_name}</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[10px] text-[var(--muted)]">Parent/Guardian Name</p>
+                      <p className="text-xs text-[var(--muted)]">Parent/Guardian Name</p>
                       <p className="text-xs font-medium text-[var(--foreground)]">{app.parent_guardian_name}</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[10px] text-[var(--muted)]">Parent/Guardian Contact</p>
+                      <p className="text-xs text-[var(--muted)]">Parent/Guardian Contact</p>
                       <p className="text-xs font-medium text-[var(--foreground)]">{app.guardian_email} · {app.parent_guardian_phone}</p>
                     </div>
                     <div className="sm:col-span-2 space-y-1">
-                      <p className="text-[10px] text-[var(--muted)]">Consent Signature</p>
+                      <p className="text-xs text-[var(--muted)]">Consent Signature</p>
                       <p className="text-xs font-medium text-[var(--foreground)] italic">{app.consent_name}</p>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-3 dark:border-amber-900/50 dark:bg-amber-950/30">
-                  <p className="text-[10px] text-amber-700 font-medium dark:text-amber-400">
+                  <p className="text-xs text-amber-700 font-medium dark:text-amber-400">
                     No application form found for this student.
                   </p>
                 </div>

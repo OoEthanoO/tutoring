@@ -307,7 +307,7 @@ export default function OurTeamMenu() {
                   className="h-40 w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] group-hover:brightness-95"
                 />
                 <div className="pointer-events-none absolute inset-0 flex items-end justify-end bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  <span className="m-2 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-black shadow-sm">
+                  <span className="m-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-black shadow-sm">
                     Click to enlarge
                   </span>
                 </div>

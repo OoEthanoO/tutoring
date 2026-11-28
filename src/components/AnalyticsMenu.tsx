@@ -164,47 +164,47 @@ export default function AnalyticsMenu() {
 
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:grid-cols-3 xl:grid-cols-5">
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             Verified users
           </p>
           <p className="text-xl font-bold text-[var(--foreground)]">
             {totals.verifiedUsers.total}
           </p>
-          <p className="text-[10px] text-[var(--muted)]">
+          <p className="text-xs text-[var(--muted)]">
             {totals.verifiedUsers.students} students · {totals.verifiedUsers.executives} executives
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             Courses
           </p>
           <p className="text-xl font-bold text-[var(--foreground)]">{totals.courses.active}</p>
-          <p className="text-[10px] text-[var(--muted)]">
+          <p className="text-xs text-[var(--muted)]">
             active · {totals.courses.completed} completed · {totals.courses.total} total
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             Hours taught
           </p>
           <p className="text-xl font-bold text-[var(--foreground)]">{totals.hours.taught}</p>
-          <p className="text-[10px] text-amber-500">
+          <p className="text-xs text-amber-500">
             {totals.hours.withdrawn} withdrawn · {totals.hours.classesTaught} classes
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             Total enrollments
           </p>
           <p className="text-xl font-bold text-[var(--foreground)]">
             {totals.enrollments.total.toLocaleString()}
           </p>
-          <p className="text-[10px] text-[var(--muted)]">
+          <p className="text-xs text-[var(--muted)]">
             {totals.enrollments.platform} on platform · {totals.enrollments.legacy} pre-website
           </p>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-500">
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-500">
             Total raised
           </p>
           <p className="text-xl font-bold text-emerald-500">

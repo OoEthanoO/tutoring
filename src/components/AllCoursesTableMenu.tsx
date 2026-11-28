@@ -258,7 +258,7 @@ export default function AllCoursesTableMenu() {
 
   return (
     <div className="overflow-x-auto">
-      <table className="border-collapse table-fixed text-[12px]">
+      <table className="border-collapse table-fixed text-xs">
         <colgroup>
           <col style={{ width: '22%' }} />
           <col style={{ width: '11%' }} />

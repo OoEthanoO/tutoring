@@ -162,3 +162,11 @@ html {
     radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--subject) 26%, transparent), transparent 60%),
     color-mix(in srgb, var(--subject) 10%, var(--surface));
 }
+
+/* The Home page's opening panel: a soft wash of two subject colours. */
+.home-hero {
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, #7c5cff 16%, transparent), transparent 70%),
+    radial-gradient(50% 100% at 0% 100%, color-mix(in srgb, #0f9d76 12%, transparent), transparent 70%),
+    var(--surface);
+}

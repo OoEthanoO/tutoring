@@ -4,6 +4,19 @@ import { getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { MarkdownText } from "@/lib/parseMarkdown";
 import { classDurationMinutes, classEndMs } from "@/lib/classTiming";
 import CourseFeedbackCard from "@/components/CourseFeedbackCard";
+import { CalendarIcon, SubjectIcon } from "@/components/CourseCard";
+import { courseSchedule, courseSubject } from "@/lib/courseVisuals";
+
+/** "Next class Wed, Dec 3, 6:00 PM", or where the course stands when there is none. */
+const nextClassLine = (classes: { starts_at: string; duration_hours: number }[], nowMs: number) => {
+  const schedule = courseSchedule(classes, nowMs, classEndMs);
+  const when = (at: Date) =>
+    at.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (schedule.kind === "live") return "A class is on right now";
+  if (schedule.kind === "starts") return `First class ${when(schedule.at)}`;
+  if (schedule.kind === "next") return `Next class ${when(schedule.at)}`;
+  return "All classes finished";
+};
 
 type StatusState = {
   type: "idle" | "error";
@@ -123,7 +136,7 @@ export default function EnrolledCoursesMenu() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
           Courses
         </p>
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">
+        <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
           My enrollments
         </h2>
       </header>
@@ -163,12 +176,18 @@ export default function EnrolledCoursesMenu() {
               }`}
             >
             <div>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-[var(--foreground)]">
+              <div
+                className="flex items-start justify-between gap-4"
+                style={{ "--subject": courseSubject(course.title).color } as React.CSSProperties}
+              >
+                <span className="course-banner grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--subject)]">
+                  <SubjectIcon subject={courseSubject(course.title).key} className="h-6 w-6" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-semibold text-[var(--foreground)]">
                     {course.title}
                   </p>
-                  <p className="text-xs text-[var(--muted)]">
+                  <p className="text-sm text-[var(--muted)]">
                     Tutor:{" "}
                     {course.created_by_name ||
                       course.created_by_email ||
@@ -176,15 +195,15 @@ export default function EnrolledCoursesMenu() {
                   </p>
                 </div>
                 {course.enrollment_status === "pending" ? (
-                  <span className="shrink-0 inline-block rounded-full border border-amber-400 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+                  <span className="shrink-0 inline-block rounded-full border border-amber-400 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
                     Under Review
                   </span>
                 ) : course.enrollment_status === "rejected" ? (
-                  <span className="shrink-0 inline-block rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
+                  <span className="shrink-0 inline-block rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
                     Rejected
                   </span>
                 ) : (
-                  <span className="shrink-0 inline-block rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400">
+                  <span className="shrink-0 inline-block rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400">
                     Enrolled
                   </span>
                 )}
@@ -210,15 +229,28 @@ export default function EnrolledCoursesMenu() {
                   {course.completed_class_count ?? 0} classes
                 </p>
               ) : course.course_classes?.length ? (
-                <ul className="space-y-1 text-xs text-[var(--muted)]">
-                  {sortClassesByStart(course.course_classes).map((courseClass) => (
-                    <li key={courseClass.id}>
-                      {courseClass.title} ·{" "}
-                      {new Date(courseClass.starts_at).toLocaleString()} ·{" "}
-                      {classDurationMinutes(courseClass.duration_hours)} min
-                    </li>
-                  ))}
-                </ul>
+                // The next class is what a student needs; the whole schedule opens under it.
+                <details className="group text-sm">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-[var(--foreground)]">
+                    <CalendarIcon className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                    <span>{nextClassLine(course.course_classes, nowMs)}</span>
+                    <span className="text-[var(--muted)] underline underline-offset-2 group-open:hidden">
+                      Show all {course.course_classes.length}
+                    </span>
+                    <span className="hidden text-[var(--muted)] underline underline-offset-2 group-open:inline">
+                      Hide
+                    </span>
+                  </summary>
+                  <ul className="mt-2 space-y-1 text-sm text-[var(--muted)]">
+                    {sortClassesByStart(course.course_classes).map((courseClass) => (
+                      <li key={courseClass.id}>
+                        {courseClass.title} ·{" "}
+                        {new Date(courseClass.starts_at).toLocaleString()} ·{" "}
+                        {classDurationMinutes(courseClass.duration_hours)} min
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ) : (
                 <p className="text-xs text-[var(--muted)]">No classes yet.</p>
               )}

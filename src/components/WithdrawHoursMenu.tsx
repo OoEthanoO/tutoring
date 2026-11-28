@@ -470,49 +470,49 @@ export default function WithdrawHoursMenu() {
               {/* Tutor Status Grid */}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-center animate-in fade-in duration-300">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                     Lessons Taught
                   </p>
                   <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
                     {totalClassesTaughtCount}
                   </p>
-                  <p className="text-[10px] text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted)]">
                     ({totalHoursTaught} total hrs)
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-center animate-in fade-in duration-300">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                     Withdrawn
                   </p>
                   <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-500">
                     {withdrawnClassesCount}
                   </p>
-                  <p className="text-[10px] text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted)]">
                     ({totalHoursWithdrawn} hrs)
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-center animate-in fade-in duration-300">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                     Available
                   </p>
                   <p className="mt-1 text-2xl font-bold text-green-600 dark:text-green-500">
                     {availableClassesCount}
                   </p>
-                  <p className="text-[10px] text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted)]">
                     ({availableHours} hrs)
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-center animate-in fade-in duration-300">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                     Future Lessons
                   </p>
                   <p className="mt-1 text-2xl font-bold text-blue-600 dark:text-blue-500">
                     {futureLessons.length}
                   </p>
-                  <p className="text-[10px] text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted)]">
                     (not eligible yet)
                   </p>
                 </div>
@@ -586,7 +586,7 @@ export default function WithdrawHoursMenu() {
 
                       <div className="rounded-xl border border-amber-100 bg-amber-50/20 p-5 dark:border-amber-950/40 dark:bg-amber-950/10 grid grid-cols-1 gap-4 sm:grid-cols-4">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                             Tutor Legal Name
                           </p>
                           <p className="mt-0.5 text-sm font-bold text-[var(--foreground)]">
@@ -595,7 +595,7 @@ export default function WithdrawHoursMenu() {
                         </div>
 
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                             Start Class Date
                           </p>
                           <p className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
@@ -604,7 +604,7 @@ export default function WithdrawHoursMenu() {
                         </div>
 
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                             End Class Date
                           </p>
                           <p className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
@@ -613,7 +613,7 @@ export default function WithdrawHoursMenu() {
                         </div>
 
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                             Total Hours
                           </p>
                           <p className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
@@ -664,7 +664,7 @@ export default function WithdrawHoursMenu() {
                       <div className="rounded-xl border border-green-100 bg-green-50/20 p-4 text-xs font-medium text-green-800 dark:border-green-950/40 dark:bg-green-950/10 dark:text-green-300">
                         <div>{successMsg}</div>
                         {tutorInfo?.legalName && (
-                          <div className="mt-1.5 font-bold text-[9px] uppercase tracking-wider text-[var(--muted)]">
+                          <div className="mt-1.5 font-bold text-xs uppercase tracking-wider text-[var(--muted)]">
                             Locked Legal Name: {tutorInfo.legalName}
                           </div>
                         )}
@@ -719,7 +719,7 @@ export default function WithdrawHoursMenu() {
                             <p className="font-semibold text-[var(--foreground)]">
                               {cls.course_title}
                             </p>
-                            <p className="text-[10px] text-[var(--muted)]">
+                            <p className="text-xs text-[var(--muted)]">
                               {cls.title} • {formatDateTime(cls.starts_at)} •{" "}
                               {Math.round((Number(cls.duration_hours) || 1) * 60)} min taught
                               → {Number(cls.service_hours)} hrs
@@ -729,15 +729,15 @@ export default function WithdrawHoursMenu() {
 
                           <div>
                             {isWithdrawn ? (
-                              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/20 dark:border-amber-900/50 dark:text-amber-400">
+                              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-950/20 dark:border-amber-900/50 dark:text-amber-400">
                                 Withdrawn
                               </span>
                             ) : isAvailable ? (
-                              <span className="rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-[10px] font-bold text-green-700 dark:bg-green-950/20 dark:border-green-900/50 dark:text-green-400">
+                              <span className="rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-bold text-green-700 dark:bg-green-950/20 dark:border-green-900/50 dark:text-green-400">
                                 Available
                               </span>
                             ) : (
-                              <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/20 dark:border-blue-900/50 dark:text-blue-400">
+                              <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:bg-blue-950/20 dark:border-blue-900/50 dark:text-blue-400">
                                 Future
                               </span>
                             )}
@@ -789,12 +789,12 @@ export default function WithdrawHoursMenu() {
                       <span className="text-xs font-bold text-[var(--foreground)]">
                         {w.hours} hours
                       </span>
-                      <span className="text-[10px] text-[var(--muted)]">
+                      <span className="text-xs text-[var(--muted)]">
                         {formatDate(w.created_at)}
                       </span>
                     </div>
 
-                    <div className="text-[10px] text-[var(--muted)] space-y-1">
+                    <div className="text-xs text-[var(--muted)] space-y-1">
                       <p>
                         <span className="font-semibold">Tutor:</span>{" "}
                         <span className="font-medium text-[var(--foreground)]">{tutorDisplayName}</span>
@@ -806,7 +806,7 @@ export default function WithdrawHoursMenu() {
                     </div>
 
                     {w.tutor_legal_name && (
-                      <div className="mt-2 border-t border-[var(--border)] pt-2 text-[9px] text-[var(--muted)] flex items-center justify-between">
+                      <div className="mt-2 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)] flex items-center justify-between">
                         <span>Legal Name:</span>
                         <span className="font-bold text-[var(--foreground)]">{w.tutor_legal_name}</span>
                       </div>
@@ -816,7 +816,7 @@ export default function WithdrawHoursMenu() {
                       <a
                         href={`/api/withdrawals/${w.id}/certificate`}
                         download
-                        className="rounded-full border border-[var(--foreground)] px-3 py-1 text-[10px] font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+                        className="rounded-full border border-[var(--foreground)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
                       >
                         Download form
                       </a>

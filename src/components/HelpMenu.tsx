@@ -102,7 +102,7 @@ export default function HelpMenu() {
                 {/* Discord Section */}
                 <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-5">
                     <header className="space-y-1">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
+                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
                             Community
                         </p>
                         <h3 className="text-base font-semibold text-[var(--foreground)]">
