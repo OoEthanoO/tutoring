@@ -28,6 +28,9 @@ import type { DrawEvent } from "@/components/meet/BoardCanvas";
 
 export const boardTopic = "wb";
 
+/** How often a stroke in progress is sent to the room. */
+const liveSendMs = 30;
+
 type BoardMessage =
   | { t: "pts"; s: { id: string; page: number; color: string; width: number }; p: number[] }
   | { t: "ops"; ops: BoardOp[] }
@@ -221,7 +224,7 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
     [send, flush]
   );
 
-  const pending = useRef<{ id: string; sent: number } | null>(null);
+  const pending = useRef<{ id: string; sent: number; sentAt: number } | null>(null);
 
   const draw = useCallback(
     (event: DrawEvent, pen: { color: string; width: number }) => {
@@ -233,7 +236,7 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
       }
       if (event.type === "start") {
         live.current.set(event.id, { id: event.id, page, ...pen, points: [event.x, event.y, event.pressure] });
-        pending.current = { id: event.id, sent: 0 };
+        pending.current = { id: event.id, sent: 0, sentAt: 0 };
         bumpLive();
         return;
       }
@@ -250,11 +253,16 @@ export function useBoard({ room, loadUrl, loadHeaders, saveUrl = null, roomKey =
         if (stroke.points.length + event.points.length > maxStrokeNumbers) return;
         stroke.points.push(...event.points);
         bumpLive();
-        // Send what is new a few times a second, so students watch the line being written.
+        // Send what is new about thirty times a second, so students watch the line being
+        // written. On a clock, not every so many points: a tablet that reports the pen sixty
+        // times a second took an eighth of a second to fill a batch of eight, and the line
+        // arrived in visible jumps.
         const state = pending.current;
-        if (state && stroke.points.length - state.sent >= 24) {
+        const now = performance.now();
+        if (state && stroke.points.length > state.sent && now - state.sentAt >= liveSendMs) {
           send({ t: "pts", s: { id: stroke.id, page, color: stroke.color, width: stroke.width }, p: stroke.points.slice(state.sent) });
           state.sent = stroke.points.length;
+          state.sentAt = now;
         }
         return;
       }
