@@ -41,6 +41,8 @@ import {
   participantIdentity,
   readRoomKey,
   type PublishSource,
+  canJoinDiscreetly,
+  discreetPermissions,
 } from "@/lib/meetRules";
 import { buildRecordingStoragePath, markRecordingReady } from "@/lib/recordings";
 import { recordingsBucket } from "@/lib/recordingStorage";
@@ -251,8 +253,11 @@ export type JoinGrant = { url: string; token: string; room: string; roomKey: str
 
 export const issueJoinToken = async (
   access: MeetAccess,
-  { deviceId, requestedRoom }: { deviceId: string | null; requestedRoom: unknown }
+  { deviceId, requestedRoom, discreet = false }: { deviceId: string | null; requestedRoom: unknown; discreet?: boolean }
 ): Promise<JoinGrant> => {
+  if (discreet && !canJoinDiscreetly(access.role)) {
+    throw new MeetError("Only management can join a class discreetly.", 403);
+  }
   const rooms = await openRooms(access.db, access.lesson.id);
   let number: number | null = null;
   if (access.staff) {
@@ -273,13 +278,17 @@ export const issueJoinToken = async (
   token.addGrant({
     roomJoin: true,
     room,
-    ...permissionFor(access.staff, access.lesson.course.zen_mode_enabled === true),
+    // A discreet visit is hidden from everyone else and listen-only (meetRules.ts).
+    ...(discreet
+      ? { ...discreetPermissions(), canPublishSources: [] as TrackSource[] }
+      : permissionFor(access.staff, access.lesson.course.zen_mode_enabled === true)),
   });
   await ensureSession(access);
   await recordAttendance(access);
   // Before anyone connects, so the room has its lingering time whoever arrives first.
   if (number === null) await openMainRoom(access.lesson.id).catch(() => undefined);
-  if (access.staff && number === null) {
+  // A discreet visit never starts the recording: "Recording" appearing as it joins would give it away.
+  if (access.staff && number === null && !discreet) {
     // Never let a recording problem keep a tutor out of their class.
     await ensureRecording(access).catch((error) => console.error("Class recording did not start:", error));
   }
@@ -524,7 +533,7 @@ export type MeetState = {
   students?: (Person & { assigned: number | null; connectedIn: string | null })[];
 };
 
-export const readMeetState = async (access: MeetAccess, currentRoom: unknown): Promise<MeetState> => {
+export const readMeetState = async (access: MeetAccess, currentRoom: unknown, { discreet = false }: { discreet?: boolean } = {}): Promise<MeetState> => {
   const { db, lesson } = access;
   const [session, rooms] = await Promise.all([ensureSession(access), openRooms(db, lesson.id)]);
   const assigned = await loadAssignments(db, lesson.id, rooms);
@@ -567,7 +576,8 @@ export const readMeetState = async (access: MeetAccess, currentRoom: unknown): P
     // A recording that failed to start, or died, is started again while staff are in the main
     // room, without anyone having to leave and come back. ensureRecording claims the start, so
     // several staff pages asking at once start one recording.
-    if (!session.egress_id && roomKey === "main") {
+    // Not for a discreet visit: "Recording" appearing as it watches would give it away.
+    if (!session.egress_id && roomKey === "main" && !discreet) {
       void ensureRecording(access).catch((error) => console.error("Class recording did not start:", error));
     }
     state.students = students.map((student) => ({

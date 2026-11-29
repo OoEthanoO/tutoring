@@ -12,9 +12,13 @@ export async function POST(request: NextRequest, context: MeetContext) {
   try {
     if (!isAllowedRequestOrigin(request)) throw new MeetError("Invalid request origin.", 403);
     const access = await getMeetAccess(await getRequestUser(request), (await context.params).classId);
-    const body = (await request.json().catch(() => null)) as { device?: unknown; room?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { device?: unknown; room?: unknown; discreet?: unknown } | null;
     return NextResponse.json(
-      await issueJoinToken(access, { deviceId: readDeviceId(body?.device), requestedRoom: body?.room })
+      await issueJoinToken(access, {
+        deviceId: readDeviceId(body?.device),
+        requestedRoom: body?.room,
+        discreet: body?.discreet === true,
+      })
     );
   } catch (error) {
     return meetFailure(error);

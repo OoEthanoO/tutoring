@@ -6,6 +6,8 @@ import {
   participantIdentity,
   readDeviceId,
   readRoomKey,
+  canJoinDiscreetly,
+  discreetPermissions,
 } from "@/lib/meetRules";
 
 const minute = 60 * 1000;
@@ -77,5 +79,23 @@ describe("readRoomKey", () => {
     expect(readRoomKey("b0")).toBeNull();
     expect(readRoomKey("b100")).toBeNull();
     expect(readRoomKey("../x")).toBeNull();
+  });
+});
+
+describe("discreet visits", () => {
+  it("are for management only", () => {
+    expect(canJoinDiscreetly("management")).toBe(true);
+    expect(canJoinDiscreetly("tutor")).toBe(false);
+    expect(canJoinDiscreetly("student")).toBe(false);
+    expect(canJoinDiscreetly(null)).toBe(false);
+  });
+
+  it("are hidden and can send nothing", () => {
+    const grant = discreetPermissions();
+    expect(grant.hidden).toBe(true);
+    expect(grant.canPublish).toBe(false);
+    expect(grant.canPublishSources).toEqual([]);
+    expect(grant.canPublishData).toBe(false);
+    expect(grant.canSubscribe).toBe(true);
   });
 });

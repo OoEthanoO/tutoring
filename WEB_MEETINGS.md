@@ -73,6 +73,14 @@ into one room, and the pass says what that browser may send.
 - The whiteboard is a log (`meeting_whiteboard_ops`). A tutor's device shows a
   stroke, sends it to the room directly, and saves it; anyone joining late, and
   the recording, replay the saved log.
+- Discreet visits (November 2026): management can tick "Join discreetly" in
+  the lobby. The pass is LiveKit-hidden (no one else's participant list shows
+  it) and listen-only: no microphone, camera, screen or data, so it can't
+  draw or speak (`discreetPermissions` in `meetRules.ts`; only
+  `canJoinDiscreetly("management")`). It never starts the recording, neither
+  when joining nor from the page's state requests (`?discreet=1`), and
+  management never counts as attendance. A chat message would still show the
+  sender's name. The tutor handbook says management may observe any class.
 - Attendance: asking for a pass or the room's state writes `class_attendance`
   (`source = 'web'`, no Discord id). Management visiting is not attendance.
 - Chat: one channel per course. Outside a class it polls every 3 seconds; in a

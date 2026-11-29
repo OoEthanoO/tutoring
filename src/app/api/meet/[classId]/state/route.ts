@@ -35,7 +35,11 @@ export async function GET(request: NextRequest, context: MeetContext) {
         staff: access.staff,
       });
     }
-    return NextResponse.json({ window, ...(await readMeetState(access, request.nextUrl.searchParams.get("room"))) });
+    const discreet = request.nextUrl.searchParams.get("discreet") === "1";
+    return NextResponse.json({
+      window,
+      ...(await readMeetState(access, request.nextUrl.searchParams.get("room"), { discreet })),
+    });
   } catch (error) {
     return meetFailure(error);
   }

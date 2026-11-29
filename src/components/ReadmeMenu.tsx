@@ -70,7 +70,7 @@ export const readmeParts: Part[] = [
             <li><strong>Proposed Start Date</strong>: the earliest date you are able to start teaching.</li>
             <li><strong>Notes for Founders</strong> (optional): any other concerns or special information about this request.</li>
             <li><strong>Paid course</strong>: shown to senior tutors only. See <a href="#readme-paid-courses" className={linkStyle}>Paid courses</a>.</li>
-            <li><strong>Record classes with YanLearn Recorder</strong>: ticked by default. Students are much less inclined to enroll in a course without recordings, because they cannot catch up on a class they miss or review one afterwards. See <a href="#readme-recorder" className={linkStyle}>YanLearn Recorder</a>.</li>
+            <li><strong>Recordings</strong>: there is nothing to choose. New courses meet on the website, where every class is recorded automatically for your enrolled students.</li>
           </ul>
           <p>After you submit, the request shows <strong>In Review</strong> and management is notified. You will hear the result by email and on Discord.</p>
           <ul className={listStyle}>
@@ -306,6 +306,7 @@ export const readmeParts: Part[] = [
         title: "Administrative communication",
         body: <>
           <p>Discord is the main communication platform for all YanLearn executives, so you have a duty to be reasonably responsive on it. Check the YanLearn Discord server for important notifications and tasks <strong>daily</strong>, at some point in the day.</p>
+          <p>Management may observe any class on the website without appearing in it (a discreet visit: hidden from the participant list, and unable to speak, present or draw). It is how YanLearn keeps the supervision it promises parents, so teach every class as if someone could be watching.</p>
           <p>YanBot sends your class reminders and warnings in the executives channel and mentions you, so keep Discord notifications on for it. Only the Founder, CEO and COO can mention @everyone or @here.</p>
         </>,
       },

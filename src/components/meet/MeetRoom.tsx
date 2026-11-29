@@ -34,6 +34,8 @@ type Info = {
   classTitle: string;
   startsAt: string;
   staff: boolean;
+  /** "tutor", "management" or "student": management may join discreetly. */
+  role?: string;
   zen?: boolean;
   roomKey?: string;
   rooms?: number[];
@@ -61,6 +63,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const [notice, setNotice] = useState("");
   const [joined, setJoined] = useState(false);
   const [companion, setCompanion] = useState(false);
+  // Management only: hidden from everyone else and listen-only (meetRules.ts).
+  const [discreet, setDiscreet] = useState(false);
   const [room, setRoom] = useState<Room | null>(null);
   const [roomKey, setRoomKey] = useState("main");
   const [status, setStatus] = useState<Status>("idle");
@@ -80,6 +84,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const leaving = useRef(false);
   const joinedRef = useRef(false);
   const companionRef = useRef(false);
+  const discreetRef = useRef(false);
   const connectRef = useRef<() => Promise<void>>(async () => undefined);
   const refreshRef = useRef<() => Promise<void>>(async () => undefined);
   const courseIdRef = useRef("");
@@ -94,7 +99,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       const response = await fetch(`${base}/token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ device: deviceId, room: wantedRoom.current }),
+        body: JSON.stringify({ device: deviceId, room: wantedRoom.current, discreet: discreetRef.current }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -164,7 +169,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
   }, [base, deviceId]);
 
   const refresh = useCallback(async () => {
-    const response = await fetch(`${base}/state?room=${encodeURIComponent(wantedRoom.current)}`, { cache: "no-store" });
+    const discreetParam = discreetRef.current && joinedRef.current ? "&discreet=1" : "";
+    const response = await fetch(`${base}/state?room=${encodeURIComponent(wantedRoom.current)}${discreetParam}`, { cache: "no-store" });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       setError(data.error || "Could not load the class.");
@@ -190,6 +196,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
     connectRef.current = connect;
     refreshRef.current = refresh;
     companionRef.current = companion;
+    discreetRef.current = discreet;
     courseIdRef.current = info?.courseId ?? "";
   });
 
@@ -204,7 +211,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
   useLiveRefresh(refresh, { intervalMs: joined ? 5000 : 15000 });
 
   const media = useRoomMedia(room);
-  const staff = info?.staff === true;
+  // A discreet visit watches and listens only: no staff controls, even for management.
+  const staff = info?.staff === true && !discreet;
   const board = useBoard({
     room,
     loadUrl: joined && status !== "idle" ? `${base}/board?room=${roomKey}` : null,
@@ -372,8 +380,22 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 </span>
               </label>
             ) : null}
+            {info.role === "management" ? (
+              <label className="flex items-start gap-2 text-sm text-neutral-200">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={discreet}
+                  onChange={(event) => setDiscreet(event.target.checked)}
+                />
+                <span>
+                  Join discreetly: no one in the class can see that you are here. You can watch and listen, but not
+                  speak, present or draw. A message in the chat would still show your name.
+                </span>
+              </label>
+            ) : null}
             <button type="button" className={active} onClick={join}>
-              Join class
+              {discreet ? "Join discreetly" : "Join class"}
             </button>
           </>
         )}
@@ -407,6 +429,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
             <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
               {status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
             </span>
+          ) : null}
+          {discreet ? (
+            <span className="rounded bg-sky-500/20 px-2 py-1 text-sky-200">Discreet: no one else can see you are here</span>
           ) : null}
           {info.zen ? <span className="rounded bg-indigo-500/20 px-2 py-1 text-indigo-200">Zen mode</span> : null}
           {info.recording ? (
@@ -629,7 +654,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
       </div>
 
       <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2">
-        {companion ? (
+        {discreet ? (
+          <span className="text-xs text-neutral-400">Watching discreetly</span>
+        ) : companion ? (
           <span className="text-xs text-neutral-400">Second device: no sound</span>
         ) : (
           <button

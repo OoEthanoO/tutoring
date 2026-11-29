@@ -71,6 +71,23 @@ export const meetingPermissions = ({ staff, zen }: { staff: boolean; zen: boolea
 const deviceIdPattern = /^[A-Za-z0-9]{4,24}$/;
 
 /** A device id a browser made up for itself, or null when it is not usable. */
+/**
+ * Discreet visits (November 2026): management can join a class without anyone
+ * else in it knowing. The pass is hidden (no one else's participant list shows
+ * it) and listen-only: it can't send a microphone, camera, screen or whiteboard
+ * stroke, so nothing it does can give it away. Students and tutors can't ask
+ * for one. The tutor handbook says management may observe any class this way.
+ */
+export const canJoinDiscreetly = (role: string | null | undefined): boolean => role === "management";
+
+export const discreetPermissions = (): MeetingPermissions & { hidden: true } => ({
+  canPublish: false,
+  canPublishSources: [],
+  canPublishData: false,
+  canSubscribe: true,
+  hidden: true,
+});
+
 export const readDeviceId = (value: unknown): string | null =>
   typeof value === "string" && deviceIdPattern.test(value) ? value : null;
 
