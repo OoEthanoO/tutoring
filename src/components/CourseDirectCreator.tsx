@@ -44,7 +44,6 @@ export default function CourseDirectCreator({
   const [isPaid, setIsPaid] = useState(false);
   const [paidFee, setPaidFee] = useState("");
   const [donationFee, setDonationFee] = useState("");
-  const [recordingsEnabled, setRecordingsEnabled] = useState(true);
   const [draftStartsAt, setDraftStartsAt] = useState<Date | null>(null);
   const [draftMinutes, setDraftMinutes] = useState("60");
   const [draftTutorId, setDraftTutorId] = useState("");
@@ -166,7 +165,8 @@ export default function CourseDirectCreator({
           donationFee: !isPaid && donationFee.trim() ? Number(donationFee) : null,
           maxStudents: maxStudents.trim() ? Number(maxStudents) : null,
           gradeLevel: gradeLevel ? Number(gradeLevel) : null,
-          recordingsEnabled,
+          // YanLearn Recorder is being retired (November 2026); website classes are recorded by the site.
+          recordingsEnabled: false,
           classes: classes.map((item) => ({
             startsAt: item.startsAt,
             durationHours: item.durationHours,
@@ -284,19 +284,6 @@ export default function CourseDirectCreator({
         </div>
       </div>
 
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-        <div className="flex items-start gap-3">
-          <input id="new-course-recordings" type="checkbox" checked={recordingsEnabled} onChange={(e) => setRecordingsEnabled(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0" />
-          <div>
-            <label htmlFor="new-course-recordings" className="text-sm font-semibold text-[var(--foreground)]">Record classes with YanLearn Recorder</label>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              {recordingsEnabled
-                ? "The tutor runs YanLearn Recorder for every class. Recordings are visible only to enrolled students and are deleted after 7 days."
-                : "This course will not be recorded, and the tutor will not be asked to open YanLearn Recorder for it."}
-            </p>
-          </div>
-        </div>
-      </div>
 
       <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
         <p className={labelClass}>Classes</p>
