@@ -11,7 +11,7 @@ function priceCell(course: ComingSoonCourse & { is_paid?: boolean; paid_fee?: nu
   if (isComingSoonCourse(course)) return "";
   return course.is_paid ? `Fee ${formatPaidFee(course.paid_fee)}` : `$${course.donation_fee || 0}`;
 }
-import { courseTableStatus, type CourseTableStatus } from "@/lib/courseTable";
+import { classesNotYetTaught, courseTableStatus, type CourseTableStatus } from "@/lib/courseTable";
 
 interface Course {
   id: string;
@@ -213,8 +213,13 @@ export default function AllCoursesTableMenu() {
   const visibleCourses = useMemo(() => {
     const now = Date.now();
     const filtered = courses
-      .map((course) => ({ ...course, tableStatus: courseTableStatus(course, now) }))
-      .filter((course): course is Course & { tableStatus: CourseTableStatus } => course.tableStatus !== null);
+      .map((course) => ({
+        ...course,
+        tableStatus: courseTableStatus(course, now),
+        // Classes already taught are left out of the schedule, count and dates.
+        remainingClasses: classesNotYetTaught(course.course_classes, now),
+      }))
+      .filter((course): course is Course & { tableStatus: CourseTableStatus; remainingClasses: CourseClass[] } => course.tableStatus !== null);
 
     // Courses with a grade number (first number in the title) come first,
     // ordered by grade ascending. Courses without one keep their existing
@@ -302,11 +307,11 @@ export default function AllCoursesTableMenu() {
         </thead>
         <tbody>
           {visibleCourses.map((course) => {
-            const schedule = formatScheduleCell(course.course_classes);
-            const classCount = course.completed_class_count ?? course.course_classes?.length ?? 0;
-            // Compute period from course classes when available, otherwise fall back to completed_* fields
+            const schedule = formatScheduleCell(course.remainingClasses);
+            const classCount = course.completed_class_count ?? course.remainingClasses.length;
+            // Period of the classes still to come when there are any, otherwise the completed_* fields
             let periodLabel = "N/A";
-            const cls = course.course_classes ?? [];
+            const cls = course.remainingClasses;
             if (cls.length > 0) {
               const starts = cls
                 .map((c) => new Date(c.starts_at).getTime())

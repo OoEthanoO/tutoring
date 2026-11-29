@@ -36,3 +36,17 @@ export const courseTableStatus = (course: CourseTableCourse, nowMs: number): Cou
   const lastEndMs = Math.max(...classes.map((item) => classEndMs(item.startMs, item.durationHours)));
   return lastEndMs > nowMs ? "ongoing" : null;
 };
+
+/**
+ * The classes the table describes: those not yet taught. A class still counts
+ * while it is running and drops out once it ends, so an ongoing course shows
+ * its remaining schedule, class count and dates (November 2026).
+ */
+export const classesNotYetTaught = <T extends { starts_at: string; duration_hours: unknown }>(
+  classes: T[] | null | undefined,
+  nowMs: number
+): T[] =>
+  (classes ?? []).filter((item) => {
+    const startMs = Date.parse(item.starts_at);
+    return Number.isFinite(startMs) && classEndMs(startMs, item.duration_hours) > nowMs;
+  });
