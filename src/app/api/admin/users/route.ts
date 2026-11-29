@@ -79,22 +79,23 @@ const sendEmail = async (to: string, subject: string, html: string, attachments?
 };
 
 // Send a single email to many recipients via BCC, chunked to respect the mail
-// server's per-message recipient limit. The visible "to" is the organization's
-// inbox (groupEmailTo), so recipients cannot see each other.
+// server's per-message recipient limit. The visible "to" is groupEmailTo (by
+// default nobody: "undisclosed recipients"), so recipients cannot see each other.
 const sendBccEmail = async (bccEmails: string[], subject: string, html: string) => {
   const recipients = Array.from(
     new Set(bccEmails.map((email) => normalizeEmail(email)).filter(Boolean))
   );
 
-  // Leave one recipient slot for the "to" address (the organization's inbox).
-  const chunkSize = MAX_RECIPIENTS_PER_EMAIL - 1;
+  // Leave a recipient slot for the visible "to" address, when there is one.
+  const to = groupEmailTo();
+  const chunkSize = MAX_RECIPIENTS_PER_EMAIL - to.length;
   let sentCount = 0;
   const failed: Array<{ batch: string; error: string }> = [];
 
   for (let start = 0; start < recipients.length; start += chunkSize) {
     const chunk = recipients.slice(start, start + chunkSize);
     const result = await deliverEmail({
-      to: groupEmailTo(),
+      to,
       bcc: chunk,
       subject,
       html,

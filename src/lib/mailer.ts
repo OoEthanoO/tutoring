@@ -184,7 +184,9 @@ export const deliverEmail = async (email: OutgoingEmail): Promise<SendOutcome> =
     try {
       const info = await transporterFor(config).sendMail({
         from: config.from,
-        to,
+        // A message sent only to Bcc recipients still needs a To header; this empty group is the
+        // standard one, and nobody receives it (the envelope comes from the Bcc list).
+        to: to.length > 0 ? to : "undisclosed-recipients:;",
         ...(bcc.length > 0 ? { bcc } : {}),
         subject: email.subject,
         html: email.html,

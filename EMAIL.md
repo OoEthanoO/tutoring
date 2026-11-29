@@ -24,8 +24,11 @@ addresses anyway. Port 587 is open, which is what this uses.
   password, the daily limit, a refused address).
 - `src/lib/notificationsServer.ts` wraps it as `sendEmail` (one recipient)
   and `sendBccEmail` (one identical email to many people, split into
-  messages of at most 50 recipients, To the organization's inbox, everyone
-  else in Bcc). The class-reminders cron, the auth routes and
+  messages of at most 50 recipients, all in Bcc under an
+  "undisclosed recipients" To header). Since 2026-11-29 the organization's
+  inbox no longer gets a copy; set `GROUP_EMAIL_TO` to an inbox to get one.
+  Never put the sending address in To: it accepts no mail, and every group
+  email bounced on it. The class-reminders cron, the auth routes and
   `api/admin/users` all go through these.
 - Every send, sent or failed, is a row in `email_log` (migration
   `20261124120000_email_log.sql`): from, To, Bcc, subject, HTML, attachment

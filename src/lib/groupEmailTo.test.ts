@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Group emails go To a mailbox that accepts mail, never a sending-only
- * address: with one in To, every group email bounced on it (see groupEmailTo).
+ * Group emails go to their Bcc list only, under an "undisclosed recipients"
+ * header, never To a sending-only address (with one in To, every group email
+ * bounced on it) and, by default, never to the organization's inbox either.
  */
 
 const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn() }));
@@ -30,11 +31,11 @@ beforeEach(() => {
 const sentMessages = () => sendMail.mock.calls.map(([message]) => message);
 
 describe("group emails", () => {
-  it("are addressed to the organization's inbox, with the families in Bcc", async () => {
+  it("go to the families in Bcc only, with no inbox in To", async () => {
     const result = await notifications.sendBccEmail(["One@Example.test", "two@example.test"], "Subject", "<p>Hi</p>");
     expect(result).toEqual({ sentCount: 2, failed: [] });
     const [message] = sentMessages();
-    expect(message.to).toEqual(["yanlearnorg@gmail.com"]);
+    expect(message.to).toBe("undisclosed-recipients:;");
     expect(message.bcc).toEqual(["one@example.test", "two@example.test"]);
     expect(message.from).toBe("YanLearn <sender@example.test>");
   });
@@ -49,6 +50,14 @@ describe("group emails", () => {
     const families = Array.from({ length: 120 }, (_, index) => `family${index}@example.test`);
     const result = await notifications.sendBccEmail(families, "Subject", "<p>Hi</p>");
     expect(result.sentCount).toBe(120);
+    const sizes = sentMessages().map((message) => message.bcc.length);
+    expect(sizes).toEqual([50, 50, 20]);
+  });
+
+  it("keep a slot for GROUP_EMAIL_TO when one is set", async () => {
+    vi.stubEnv("GROUP_EMAIL_TO", "records@example.test");
+    const families = Array.from({ length: 120 }, (_, index) => `family${index}@example.test`);
+    await notifications.sendBccEmail(families, "Subject", "<p>Hi</p>");
     const sizes = sentMessages().map((message) => message.to.length + message.bcc.length);
     expect(sizes).toEqual([50, 50, 23]);
   });

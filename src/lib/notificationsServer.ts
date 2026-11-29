@@ -53,20 +53,24 @@ export type BccSendResult = {
 };
 
 /**
- * The visible "To" of every group email, whose real recipients are in Bcc. It
- * must be a mailbox that accepts mail. It used to be a sending-only address,
- * so every group email bounced on it after hours of retries (43% of all
- * emails in November 2026, although every Bcc recipient got the email). The
- * organization's inbox therefore gets a copy of each group email.
+ * The visible "To" of every group email, whose real recipients are in Bcc:
+ * none by default, so the message shows "undisclosed recipients" and goes only
+ * to the Bcc list (see deliverEmail). It must never be a sending-only address:
+ * one in To made every group email bounce (43% of all emails in November
+ * 2026). From November 2026 to 2026-11-29 it was the organization's inbox,
+ * which therefore got a copy of every group email; management asked for that
+ * to stop. Set GROUP_EMAIL_TO to an inbox that accepts mail to get copies.
  */
-export const groupEmailTo = () =>
-  (process.env.GROUP_EMAIL_TO ?? "").trim() || "yanlearnorg@gmail.com";
+export const groupEmailTo = (): string[] => {
+  const address = (process.env.GROUP_EMAIL_TO ?? "").trim();
+  return address ? [address] : [];
+};
 
 /**
  * Sends ONE email to many recipients via BCC (chunked to respect the mail
  * server's per-message recipient limit) instead of one email per recipient. The
- * visible "to" is the organization's inbox (groupEmailTo), so recipients
- * cannot see each other. Only use this for content that is identical for
+ * visible "to" is groupEmailTo (by default nobody: "undisclosed recipients"),
+ * so recipients cannot see each other. Only use this for content that is identical for
  * every recipient.
  */
 export const sendBccEmail = async (
@@ -82,12 +86,13 @@ export const sendBccEmail = async (
     return result;
   }
 
-  // Leave one recipient slot for the "to" address (the organization's inbox).
-  const chunkSize = MAX_RECIPIENTS_PER_EMAIL - 1;
+  // Leave a recipient slot for the visible "to" address, when there is one.
+  const to = groupEmailTo();
+  const chunkSize = MAX_RECIPIENTS_PER_EMAIL - to.length;
   for (let start = 0; start < recipients.length; start += chunkSize) {
     const chunk = recipients.slice(start, start + chunkSize);
     const outcome = await deliverEmail({
-      to: groupEmailTo(),
+      to,
       bcc: chunk,
       subject,
       html,
