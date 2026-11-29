@@ -104,7 +104,7 @@ export const readmeParts: Part[] = [
         title: "Before class",
         body: <>
           <ul className={listStyle}>
-            <li><strong>Reminders.</strong> YanBot mentions you in the executives channel 24 hours, 1 hour, 15 minutes and 5 minutes before each class, plus 6 hours before if you have a strike. You also get reminder emails 24 hours and 1 hour before, and when your voice channel opens. Your students get emails 24 hours and 1 hour before, and a post in the course channel 1 hour and 5 minutes before.</li>
+            <li><strong>Reminders.</strong> YanBot mentions you in the executives channel 24 hours, 1 hour, 15 minutes and 5 minutes before each class, plus 6 hours before if you have a strike. You also get reminder emails 24 hours and 1 hour before, and when your voice channel opens. Your students get emails 24 hours and 1 hour before, and a post in the course channel 1 hour and 5 minutes before. While your course meets on Discord, the 24-hour and 1-hour reminders also invite you to try YanLearn&apos;s website class rooms instead; let Ethan know if you would like your course moved.</li>
             <li><strong>Join the class voice channel at least 5 minutes before the start.</strong> It opens for you 15 minutes early so you have time to set up. If you have not joined by 5 minutes before, YanBot mentions you in the executives channel.</li>
             <li>If the course is recorded, have <a href="#readme-recorder" className={linkStyle}>YanLearn Recorder</a> open and signed in by then too.</li>
             <li>If you will not be able to join within 5 minutes of the start time, <strong>contact management immediately</strong>.</li>

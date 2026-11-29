@@ -67,7 +67,7 @@ import {
 } from "@/lib/recordingAnnouncements";
 import { recorderNotOpenReminderType, recorderRequiredOpenBeforeStartMs, shouldWarnRecorderNotOpen } from "@/lib/recorderPolicy";
 import { classCallChannelIds, isInClassCall } from "@/lib/breakoutRooms";
-import { usesWebMeetings } from "@/lib/meetingMethod";
+import { usesWebMeetings, webMeetingsInviteLine } from "@/lib/meetingMethod";
 import { postSystemChatMessage } from "@/lib/courseChatServer";
 import { discordRetiredAt, readDiscordRetirement } from "@/lib/discordRetirement";
 import { trialGuestsForClass, trialStatus, type ClassTrial } from "@/lib/classTrials";
@@ -3110,6 +3110,7 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
           `<@${tutorDiscordId}> Your **${escapeDiscordText(classTitleOrdinalRaw)}** for **${escapeDiscordText(courseTitleRaw)}** is starting in ${escapeDiscordText(reminderLabel)}.${contactInstruction ? ` ${contactInstruction}` : ""}`,
           `${durationDiscordLine} — please stay until at least the last 5 minutes of class.`,
           !isFounderTaughtClass && !usesDiscordVoiceSystem && !isWebClass ? "Please join the breakout room immediately after joining the meeting. Do not stay in the main meeting room." : "",
+          webMeetingsInviteLine({ isWebClass, founderTaught: isFounderTaughtClass, reminderType }),
         ].filter(Boolean).join("\n");
       }
 

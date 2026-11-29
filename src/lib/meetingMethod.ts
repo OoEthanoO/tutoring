@@ -69,3 +69,23 @@ export const inDiscordChannelGrace = (
   const removalMs = discordChannelRemovalMs(course);
   return removalMs !== null && nowMs < removalMs;
 };
+
+/**
+ * The line added to a tutor's class reminder (executives channel) when the
+ * course still meets on Discord: an invitation to try the website's class
+ * rooms. Only on the 24-hour and 1-hour reminders, so it isn't repeated five
+ * times a class or sent when the tutor needs to act; never for a course
+ * already on the website, and never for founder-taught classes (November 2026).
+ */
+export const webMeetingsInviteLine = ({
+  isWebClass,
+  founderTaught,
+  reminderType,
+}: {
+  isWebClass: boolean;
+  founderTaught: boolean;
+  reminderType: string;
+}): string =>
+  !isWebClass && !founderTaught && (reminderType === "twenty_four_hours" || reminderType === "one_hour")
+    ? "Want to try YanLearn's new website class rooms instead of Discord (camera, screen share with sound, whiteboard, breakout rooms and automatic recordings)? Let Ethan know and he'll move your course over."
+    : "";

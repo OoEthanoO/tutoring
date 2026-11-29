@@ -4,6 +4,7 @@ import {
   meetingMethodForNewCourse,
   readMeetingMethod,
   usesWebMeetings,
+  webMeetingsInviteLine,
 } from "@/lib/meetingMethod";
 
 describe("readMeetingMethod", () => {
@@ -94,5 +95,22 @@ describe("the Discord channel's grace period after a move", () => {
     expect(inDiscordChannelGrace({ meeting_method: "web" }, movedMs)).toBe(false);
     expect(inDiscordChannelGrace({ meeting_method: "discord", meeting_method_changed_at: moved }, movedMs + 1)).toBe(false);
     expect(inDiscordChannelGrace({ meeting_method: "web", meeting_method_changed_at: "nonsense" }, movedMs)).toBe(false);
+  });
+});
+
+describe("webMeetingsInviteLine", () => {
+  const base = { isWebClass: false, founderTaught: false };
+  it("invites tutors of Discord courses on the 24-hour and 1-hour reminders", () => {
+    expect(webMeetingsInviteLine({ ...base, reminderType: "twenty_four_hours" })).toContain("Let Ethan know");
+    expect(webMeetingsInviteLine({ ...base, reminderType: "one_hour" })).toContain("website class rooms");
+  });
+  it("stays quiet on the other reminders", () => {
+    for (const reminderType of ["six_hours", "fifteen_minutes", "five_minutes", "ten_minutes"]) {
+      expect(webMeetingsInviteLine({ ...base, reminderType })).toBe("");
+    }
+  });
+  it("never invites a website course or a founder-taught class", () => {
+    expect(webMeetingsInviteLine({ ...base, isWebClass: true, reminderType: "one_hour" })).toBe("");
+    expect(webMeetingsInviteLine({ ...base, founderTaught: true, reminderType: "one_hour" })).toBe("");
   });
 });
