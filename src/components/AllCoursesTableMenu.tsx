@@ -4,13 +4,22 @@ import { useEffect, useMemo, useState } from "react";
 import { useNotification } from "./Notification";
 import { classEndMs } from "@/lib/classTiming";
 import { formatPaidFee } from "@/lib/paidCourses";
+import { isComingSoonCourse, type ComingSoonCourse } from "@/lib/comingSoon";
+
+// A "Coming soon" course shows no fee or donation until it opens.
+function priceCell(course: ComingSoonCourse & { is_paid?: boolean; paid_fee?: number | null; donation_fee?: number | null }): string {
+  if (isComingSoonCourse(course)) return "";
+  return course.is_paid ? `Fee ${formatPaidFee(course.paid_fee)}` : `$${course.donation_fee || 0}`;
+}
 import { courseTableStatus, type CourseTableStatus } from "@/lib/courseTable";
 
 interface Course {
   id: string;
   title: string;
   created_by_name?: string | null;
-  donation_fee?: number;
+  created_by_email?: string | null;
+  coming_soon?: boolean | null;
+  donation_fee?: number | null;
   // Paid course: the fee goes to the tutor, not to the SickKids fundraiser.
   is_paid?: boolean;
   paid_fee?: number | null;
@@ -323,7 +332,7 @@ export default function AllCoursesTableMenu() {
                   </td>
                   <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || "N/A"}</td>
                   <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{classCount}</td>
-                  <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{course.is_paid ? `Fee ${formatPaidFee(course.paid_fee)}` : `$${course.donation_fee || 0}`}</td>
+                  <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course)}</td>
                   <td className="border border-[var(--border)] px-2 py-1 text-xs leading-tight text-center whitespace-nowrap">{periodLabel}</td>
                   <td
                     colSpan={8}
@@ -344,7 +353,7 @@ export default function AllCoursesTableMenu() {
                   </td>
                 <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || "N/A"}</td>
                 <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{classCount}</td>
-                <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{course.is_paid ? `Fee ${formatPaidFee(course.paid_fee)}` : `$${course.donation_fee || 0}`}</td>
+                <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course)}</td>
                 <td className="border border-[var(--border)] px-2 py-1 text-xs leading-tight text-center whitespace-nowrap">{periodLabel}</td>
                 {DAYS_OF_WEEK.map((day) => (
                   <td key={day} className="border border-[var(--border)] px-1 py-1 text-xs leading-tight whitespace-nowrap text-center">

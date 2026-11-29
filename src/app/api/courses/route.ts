@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isComingSoonCourse } from "@/lib/comingSoon";
 import { createClient } from "@supabase/supabase-js";
 import { canManageCourses, isExecutive, isFounder, isHighRankingChiefExecutive, resolveUserRole } from "@/lib/roles";
 import { getRequestUser } from "@/lib/authServer";
@@ -138,7 +139,7 @@ export async function POST(request: NextRequest) {
       ...(isCompleted ? {} : { meeting_method: meetingMethodForNewCourse(webMeetingsConfigured()) }),
     })
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, created_at, deleted_at"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, coming_soon, created_at, deleted_at"
     )
     .single();
 
@@ -229,7 +230,7 @@ export async function GET(request: NextRequest) {
   let query = adminClient
     .from("courses")
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, created_at, deleted_at, course_classes(id, title, starts_at, duration_hours, created_at), course_enrollments(count)"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, coming_soon, created_at, deleted_at, course_classes(id, title, starts_at, duration_hours, created_at), course_enrollments(count)"
     );
 
   if (trash) {
@@ -314,14 +315,18 @@ export async function GET(request: NextRequest) {
       ? "enrolled"
       : request?.status ?? null;
 
+    // A "Coming soon" course shows no fee or donation anywhere until it opens.
+    const hidePrice = !trash && isComingSoonCourse(course);
+
     return {
       ...course,
+      ...(hidePrice ? { donation_fee: null, paid_fee: null } : {}),
       enrollment_count: course.course_enrollments?.[0]?.count ?? 0,
       // A paid course is paid straight to its tutor, so it has no donation link.
       // The tutor's payment note takes its place, and only for signed-in users:
       // it can hold a tutor's own contact details.
-      donation_link: course.is_paid ? null : donationMap.get(course.created_by ?? "") ?? null,
-      payment_note: course.is_paid && user ? paymentNoteMap.get(course.created_by ?? "") ?? null : null,
+      donation_link: course.is_paid || hidePrice ? null : donationMap.get(course.created_by ?? "") ?? null,
+      payment_note: course.is_paid && user && !hidePrice ? paymentNoteMap.get(course.created_by ?? "") ?? null : null,
       created_by_strike_count: strikesMap.get(course.created_by ?? "") ?? 0,
       enrollment_status: enrollmentStatus,
       enrollment_request_id: request?.id ?? null,
@@ -455,6 +460,7 @@ export async function PATCH(request: NextRequest) {
       completedClassCount?: number | null;
       recordingsEnabled?: boolean;
       meetingMethod?: string;
+      comingSoon?: boolean;
       restore?: boolean;
     }
     | null;
@@ -507,6 +513,8 @@ export async function PATCH(request: NextRequest) {
     typeof body.completedClassCount === "number" ? Math.floor(body.completedClassCount) : undefined;
   const recordingsEnabled =
     typeof body.recordingsEnabled === "boolean" ? body.recordingsEnabled : undefined;
+  const comingSoon =
+    typeof body.comingSoon === "boolean" ? body.comingSoon : undefined;
   // Where the course's classes meet: the website or Discord (legacy).
   const meetingMethod =
     body.meetingMethod === "web" || body.meetingMethod === "discord" ? body.meetingMethod : undefined;
@@ -541,6 +549,7 @@ export async function PATCH(request: NextRequest) {
     gradeLevel === undefined &&
     recordingsEnabled === undefined &&
     meetingMethod === undefined &&
+    comingSoon === undefined &&
     body.restore !== true
   ) {
     return NextResponse.json(
@@ -577,6 +586,7 @@ export async function PATCH(request: NextRequest) {
     recordings_enabled?: boolean;
     meeting_method?: "discord" | "web";
     meeting_method_changed_at?: string;
+    coming_soon?: boolean;
     deleted_at?: string | null;
   } = {};
   if (title !== undefined) {
@@ -594,6 +604,11 @@ export async function PATCH(request: NextRequest) {
     updatePayload.meeting_method = meetingMethod;
     // The start of the week a course moved to the website keeps its Discord channel.
     updatePayload.meeting_method_changed_at = new Date().toISOString();
+  }
+  if (comingSoon !== undefined) {
+    // Keeps the course under "Coming soon", closed to enrolment, even with
+    // class dates (src/lib/comingSoon.ts).
+    updatePayload.coming_soon = comingSoon;
   }
   if (description !== undefined) {
     updatePayload.description = description ? description : null;
@@ -760,7 +775,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data, error: updateError } = await updateQuery
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, created_at, deleted_at"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, meeting_method, coming_soon, created_at, deleted_at"
     )
     .single();
 

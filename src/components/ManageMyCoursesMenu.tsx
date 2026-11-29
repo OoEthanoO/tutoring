@@ -55,6 +55,7 @@ type Course = {
   recordings_enabled?: boolean;
   /** Where the classes meet: "web" (the website) or "discord" (legacy). */
   meeting_method?: string | null;
+  coming_soon?: boolean | null;
   created_by?: string | null;
   created_by_name?: string | null;
   created_by_email?: string | null;
@@ -151,6 +152,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
   const [editCourseGradeLevel, setEditCourseGradeLevel] = useState<string>("");
   const [editCourseRecordingsEnabled, setEditCourseRecordingsEnabled] = useState(false);
   const [editCourseMeetingMethod, setEditCourseMeetingMethod] = useState<MeetingMethod>("discord");
+  const [editCourseComingSoon, setEditCourseComingSoon] = useState(false);
   const [editCompletedStartDate, setEditCompletedStartDate] = useState("");
   const [editCompletedEndDate, setEditCompletedEndDate] = useState("");
   const [editCompletedClassCount, setEditCompletedClassCount] = useState("");
@@ -876,6 +878,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCourseGradeLevel(course.grade_level ? String(course.grade_level) : "");
     setEditCourseRecordingsEnabled(course.recordings_enabled === true);
     setEditCourseMeetingMethod(readMeetingMethod(course.meeting_method));
+    setEditCourseComingSoon(course.coming_soon === true);
     setEditCompletedStartDate(course.completed_start_date ?? "");
     setEditCompletedEndDate(course.completed_end_date ?? "");
     setEditCompletedClassCount(course.completed_class_count ? String(course.completed_class_count) : "");
@@ -923,6 +926,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCourseGradeLevel("");
     setEditCourseRecordingsEnabled(false);
     setEditCourseMeetingMethod("discord");
+    setEditCourseComingSoon(false);
     setEditCompletedStartDate("");
     setEditCompletedEndDate("");
     setEditCompletedClassCount("");
@@ -950,6 +954,8 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     // Likewise where the classes meet: sent only when the trio changed it.
     const meetingMethodChanged =
       editCourseMeetingMethod !== readMeetingMethod(editedCourse?.meeting_method);
+    // And "Coming soon": sent only when the trio changed the box.
+    const comingSoonChanged = editCourseComingSoon !== (editedCourse?.coming_soon === true);
     // The same care for the paid setting: it is sent only when it was changed,
     // because the server checks the tutor's standing whenever it arrives.
     const paidChanged =
@@ -980,6 +986,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
         gradeLevel: isFounder(role) ? (editCourseGradeLevel ? Number(editCourseGradeLevel) : null) : undefined,
         recordingsEnabled: isFounder(role) && recordingsChanged ? editCourseRecordingsEnabled : undefined,
         meetingMethod: isFounder(role) && meetingMethodChanged ? editCourseMeetingMethod : undefined,
+        comingSoon: isFounder(role) && comingSoonChanged ? editCourseComingSoon : undefined,
         completedStartDate: isFounder(role) ? (editCompletedStartDate || null) : undefined,
         completedEndDate: isFounder(role) ? (editCompletedEndDate || null) : undefined,
         completedClassCount: isFounder(role) ? (editCompletedClassCount ? Number(editCompletedClassCount) : null) : undefined,
@@ -1610,6 +1617,32 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                               {editCourseRecordingsEnabled
                                 ? "The tutor is asked to keep the app open for every class."
                                 : "The tutor is not asked to install or open the app for this course."}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                    {isFounder(role) && !course.is_completed ? (
+                      <div className="space-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                        <div className="flex items-start gap-3">
+                          <input
+                            id={`course-coming-soon-${course.id}`}
+                            type="checkbox"
+                            checked={editCourseComingSoon}
+                            onChange={(event) => setEditCourseComingSoon(event.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0"
+                          />
+                          <div>
+                            <label
+                              htmlFor={`course-coming-soon-${course.id}`}
+                              className="text-sm font-semibold text-[var(--foreground)]"
+                            >
+                              Coming soon
+                            </label>
+                            <p className="mt-1 text-xs text-[var(--muted)]">
+                              {editCourseComingSoon
+                                ? "Listed under Coming soon with its class dates, and nobody can enrol until you untick this."
+                                : "Open for enrolment once it has class dates. A course without class dates is always coming soon."}
                             </p>
                           </div>
                         </div>

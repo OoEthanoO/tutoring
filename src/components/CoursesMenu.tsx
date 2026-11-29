@@ -11,6 +11,7 @@ import { useNotification } from "./Notification";
 import StudentApplicationForm from "./StudentApplicationForm";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { formatPaidFee } from "@/lib/paidCourses";
+import { isComingSoonCourse } from "@/lib/comingSoon";
 import CourseCard, { CalendarIcon, SubjectIcon } from "./CourseCard";
 import { courseSubject, type CourseSubject, type CourseSubjectKey } from "@/lib/courseVisuals";
 
@@ -65,6 +66,7 @@ const getClassTimeStyle = (start: Date, end: Date) => {
 
 type Course = {
   id: string;
+  coming_soon?: boolean | null;
   title: string;
   description: string | null;
   is_completed?: boolean;
@@ -385,15 +387,14 @@ export default function CoursesMenu() {
     [nowMs]
   );
 
-  const isLimboCourse = useCallback(
-    (course: Course) => !course.created_by_name && !course.created_by_email,
-    []
-  );
+  // "Coming soon": no class dates, no tutor, or held back by management
+  // (src/lib/comingSoon.ts). Listed, but nobody can enrol.
+  const isComingSoon = useCallback((course: Course) => isComingSoonCourse(course), []);
 
   const isAvailableSectionCourse = useCallback(
     (course: Course) =>
-      !course.is_completed && !isLimboCourse(course) && (hasGrayClass(course) || hasYellowClass(course)),
-    [hasGrayClass, hasYellowClass, isLimboCourse]
+      !course.is_completed && !isComingSoon(course) && (hasGrayClass(course) || hasYellowClass(course)),
+    [hasGrayClass, hasYellowClass, isComingSoon]
   );
 
   const isFullCourse = useCallback((course: Course) => {
@@ -441,12 +442,10 @@ export default function CoursesMenu() {
       courses
         .filter(
           (course) =>
-            !isAvailableSectionCourse(course) &&
-            !course.is_completed &&
-            (isLimboCourse(course) || !course.course_classes || course.course_classes.length === 0)
+            !isAvailableSectionCourse(course) && isComingSoon(course)
         )
         .sort(sortCoursesByCreationDateDesc),
-    [courses, isAvailableSectionCourse, isLimboCourse]
+    [courses, isAvailableSectionCourse, isComingSoon]
   );
 
 
@@ -457,12 +456,12 @@ export default function CoursesMenu() {
         .filter(
           (course) =>
             !isAvailableSectionCourse(course) &&
-            !isLimboCourse(course) &&
+            !isComingSoon(course) &&
             (course.is_completed ||
               (course.course_classes && course.course_classes.length > 0))
         )
         .sort(sortCoursesByFirstClassDesc),
-    [courses, isAvailableSectionCourse, isLimboCourse]
+    [courses, isAvailableSectionCourse, isComingSoon]
   );
 
   const totalClassTimeMinutes = useMemo(() => {
@@ -565,6 +564,9 @@ export default function CoursesMenu() {
         !hasGrayClass(selectedCourse) &&
         !hasYellowClass(selectedCourse))
     : false;
+  const isSelectedComingSoon = selectedCourse ? isComingSoon(selectedCourse) : false;
+  // Closed to new requests: over, or still coming soon.
+  const isEnrollmentClosed = isCourseEnded || isSelectedComingSoon;
 
   return (
     <>
@@ -676,10 +678,11 @@ export default function CoursesMenu() {
       ) : null}
 
       {!isLoadingCourses && shownUpcoming.length ? (
-        <CourseSection title="Coming soon" count={shownUpcoming.length} hint="No class dates yet">
+        <CourseSection title="Coming soon" count={shownUpcoming.length} hint="Enrolment opens later">
           {shownUpcoming.map((course) => (
             <CourseCard
               key={course.id}
+              comingSoon
               course={course}
               tutorName={getTutorDisplayName(course)}
               nowMs={nowMs}
@@ -800,7 +803,7 @@ export default function CoursesMenu() {
                   <p className="text-xs text-[var(--muted)]">You can submit a new application while enrollment is open and places are available.</p>
                 </div>
               )}
-              {!isGuest && !isCourseEnded && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
+              {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 dark:border-amber-700 dark:bg-amber-950/30">
                   <span className="mt-0.5 flex-shrink-0 text-amber-600 text-base leading-none" aria-hidden="true">⚠️</span>
                   <p className="text-xs font-semibold text-amber-800 dark:text-amber-400">
@@ -811,18 +814,25 @@ export default function CoursesMenu() {
                 </div>
               )}
 
+              {isSelectedComingSoon && (
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm text-[var(--foreground)]">
+                  <p className="font-semibold">Coming soon</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">This course is not open for enrolment yet. Check back once it opens.</p>
+                </div>
+              )}
+
               {selectedCourse.description ? (
                 <div className="text-sm text-[var(--muted)]">
                   <MarkdownText text={selectedCourse.description} />
                 </div>
               ) : null}
 
-              {!isPaidCourse && selectedCourse.donation_fee != null && selectedCourse.donation_fee > 0 && (
+              {!isSelectedComingSoon && !isPaidCourse && selectedCourse.donation_fee != null && selectedCourse.donation_fee > 0 && (
                 <div className="text-sm text-[var(--muted)]">
                   Donation Fee: ${selectedCourse.donation_fee}
                 </div>
               )}
-              {isPaidCourse && (
+              {!isSelectedComingSoon && isPaidCourse && (
                 <div className="text-sm text-[var(--muted)]">
                   Course Fee: {formatPaidFee(selectedCourse.paid_fee)}, paid directly to the tutor
                 </div>
@@ -855,7 +865,7 @@ export default function CoursesMenu() {
                 </div>
               )}
 
-              {!isGuest && !isCourseEnded && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
+              {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
                 <p className="text-xs text-[var(--muted)]">
                   When you enroll, the founder will review your request. You will
                   receive an email when it is approved or rejected.
@@ -866,7 +876,7 @@ export default function CoursesMenu() {
                   Warning: In the past 3 months the tutor has arbitrarily cancelled a class near class time, so you should beware of taking this particular tutor&apos;s courses.
                 </p>
               )}
-              {!isGuest && !isCourseEnded && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
+              {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
                 isPaidCourse ? (
                   <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 shadow-sm">
                     <div className="flex flex-col gap-1">
@@ -946,7 +956,7 @@ export default function CoursesMenu() {
                 )
               )}
 
-              {!isCourseEnded && (
+              {!isEnrollmentClosed && (
                 <StudentApplicationForm
                   initialGrade={user?.grade}
                   initialSchool={user?.school}

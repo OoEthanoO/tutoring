@@ -136,6 +136,7 @@ export default function CourseCard({
   summary,
   onOpen,
   editHref,
+  comingSoon = false,
 }: {
   course: CourseCardCourse;
   tutorName: string;
@@ -144,6 +145,8 @@ export default function CourseCard({
   onOpen: () => void;
   /** For someone who may edit the course: where its edit form is. Adds an Edit link to the card. */
   editHref?: string;
+  /** Listed but not open for enrolment yet (src/lib/comingSoon.ts). */
+  comingSoon?: boolean;
 }) {
   const subject = courseSubject(course.title);
   const schedule = courseSchedule(course.course_classes, nowMs, classEndMs);
@@ -157,6 +160,8 @@ export default function CourseCard({
         ? { text: "Enrolled", tone: "good" }
         : course.enrollment_status === "pending"
           ? { text: "Request sent", tone: "warn" }
+          : comingSoon
+            ? { text: "Coming soon", tone: "neutral" }
           : over
             ? { text: "Completed", tone: "neutral" }
             : seats.isFull
@@ -182,7 +187,10 @@ export default function CourseCard({
         ? `${schedule.left} of ${schedule.classCount} left`
         : null;
 
-  const price = course.is_paid
+  // A "Coming soon" course shows no fee or donation until it opens.
+  const price = comingSoon
+    ? null
+    : course.is_paid
     ? `${formatPaidFee(course.paid_fee)} course fee`
     : course.donation_fee != null && course.donation_fee > 0
       ? `$${course.donation_fee} donation`
@@ -239,8 +247,8 @@ export default function CourseCard({
         </p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
           {classCount ? <span>{classCount}</span> : null}
-          {classCount ? <span aria-hidden="true">·</span> : null}
-          <span>{price}</span>
+          {classCount && price ? <span aria-hidden="true">·</span> : null}
+          {price ? <span>{price}</span> : null}
         </p>
       </div>
 

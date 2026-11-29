@@ -5,6 +5,7 @@ import { escapeEnrollmentEmailHtml } from "@/lib/enrollmentRequests";
 import { notifyFounders, sendEmail, sendDiscordMessageByChannelName, executivesChannelName } from "@/lib/notificationsServer";
 import { formatPaidFee, paidCourseBlocker } from "@/lib/paidCourses";
 import { loadPaidCourseTutors } from "@/lib/paidCoursesServer";
+import { COMING_SOON_ENROL_ERROR, isComingSoonCourse } from "@/lib/comingSoon";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -44,7 +45,7 @@ export async function POST(
 
   const { data: course, error: courseError } = await adminClient
     .from("courses")
-    .select("id, title, max_students, is_paid, paid_fee, created_by, is_co_taught, co_tutor_id, course_classes(starts_at), course_enrollments(count)")
+    .select("id, title, max_students, is_paid, paid_fee, is_completed, coming_soon, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, course_classes(starts_at), course_enrollments(count)")
     .eq("id", courseId)
     .single();
 
@@ -53,6 +54,11 @@ export async function POST(
       { error: courseError?.message ?? "Course not found." },
       { status: 404 }
     );
+  }
+
+  // A "Coming soon" course is listed but not open (src/lib/comingSoon.ts).
+  if (isComingSoonCourse(course)) {
+    return NextResponse.json({ error: COMING_SOON_ENROL_ERROR }, { status: 400 });
   }
 
   const maxStudents = course.max_students;

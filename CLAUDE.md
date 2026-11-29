@@ -202,6 +202,14 @@ DNS is on Cloudflare, with a local updater for the home address. See
   retired for students when no upcoming class uses it
   (`discordRetirement.ts`). See `WEB_MEETINGS.md`; apply
   `20261128120000_web_meetings_and_chat.sql` before deployment.
+- Coming soon (November 2026): a course with no class dates, no tutor, or
+  `courses.coming_soon` ticked by the trio in Manage courses is listed under
+  "Coming soon" and nobody can enrol in it; the enrol route refuses it too,
+  and `GET /api/courses` sends no fee, donation, donation link or payment
+  note for it, so no view shows a price.
+  The one rule is `isComingSoonCourse` in `src/lib/comingSoon.ts`, used by
+  both the course list and `api/courses/[courseId]/enroll`. Apply
+  `20261130120000_course_coming_soon.sql` before deployment.
 
 ## Conventions
 
