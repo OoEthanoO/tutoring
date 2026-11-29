@@ -72,6 +72,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const [chatOpen, setChatOpen] = useState(true);
   const [panel, setPanel] = useState<"people" | "rooms" | null>(null);
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
+  // Full board, on this device only: everything but the board and its pen bar is hidden.
+  const [boardMax, setBoardMax] = useState(false);
   const [colour, setColour] = useState<string>(boardColours[0]);
   const [width, setWidth] = useState<number>(boardWidths[1]);
   const [roomCount, setRoomCount] = useState(2);
@@ -220,6 +222,27 @@ export default function MeetRoom({ classId }: { classId: string }) {
     roomKey,
     refreshSignal: boardSignal,
   });
+
+  const boardIsOpen = board.state.isOpen;
+  // A second device is there for the board, so it shows the board full the moment it opens.
+  // Nobody's full board outlives the board itself (it can be closed from another device).
+  useEffect(() => {
+    if (!boardIsOpen) setBoardMax(false);
+    else if (companion) setBoardMax(true);
+  }, [boardIsOpen, companion]);
+  useEffect(() => {
+    if (!boardMax) leaveFullscreen();
+  }, [boardMax]);
+
+  const toggleBoardMax = () => {
+    if (boardMax) {
+      setBoardMax(false);
+      return;
+    }
+    setBoardMax(true);
+    // Also hide the browser's own bars where the device allows it (not on iPhone); the layout works either way.
+    enterFullscreen();
+  };
 
   const join = () => {
     leaving.current = false;
@@ -417,7 +440,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       style={{ overscrollBehavior: "none", WebkitTouchCallout: "none" }}
     >
       <RoomAudio media={media} silent={companion} />
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
+      <header className={`${boardMax ? "hidden" : "flex"} flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2`}>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{info.classTitle}</p>
           <p className="truncate text-xs text-neutral-400">
@@ -443,7 +466,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 flex-col p-3">
+        <main className={`flex min-w-0 flex-1 flex-col ${boardMax ? "p-2" : "p-3"}`}>
           {staff && boardOpen ? (
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               {boardColours.map((value) => (
@@ -490,6 +513,15 @@ export default function MeetRoom({ classId }: { classId: string }) {
               <span className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
+                  className={boardMax ? active : idle}
+                  aria-pressed={boardMax}
+                  title={boardMax ? "Show the rest of the class again" : "Show only the board, as large as this screen allows"}
+                  onClick={toggleBoardMax}
+                >
+                  {boardMax ? "Exit full board" : "Full board"}
+                </button>
+                <button
+                  type="button"
                   className={idle}
                   disabled={board.state.page === 0}
                   onClick={() => board.goToPage(board.state.page - 1)}
@@ -521,6 +553,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 tool,
                 onDraw: staff ? (event) => board.draw(event, { color: colour, width }) : undefined,
                 onToggleTool: staff ? () => setTool((current) => (current === "pen" ? "eraser" : "pen")) : undefined,
+                maximized: boardMax && boardOpen,
               }}
             />
           </div>
@@ -531,7 +564,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
           ) : null}
         </main>
 
-        {panel ? (
+        {panel && !boardMax ? (
           <aside className="w-72 shrink-0 overflow-y-auto border-l border-neutral-800 p-3 text-sm">
             {panel === "people" ? (
               <>
@@ -646,14 +679,14 @@ export default function MeetRoom({ classId }: { classId: string }) {
           </aside>
         ) : null}
 
-        {chatOpen ? (
+        {chatOpen && !boardMax ? (
           <aside className="flex w-80 shrink-0 select-text flex-col border-l border-neutral-800 bg-[var(--background)] text-[var(--foreground)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10">
             <CourseChat courseId={info.courseId} variant="panel" />
           </aside>
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2">
+      <footer className={`${boardMax ? "hidden" : "flex"} flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2`}>
         {discreet ? (
           <span className="text-xs text-neutral-400">Watching discreetly</span>
         ) : companion ? (
@@ -720,6 +753,29 @@ export default function MeetRoom({ classId }: { classId: string }) {
       </footer>
     </div>
   );
+}
+
+type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => void };
+type FullscreenDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+
+function enterFullscreen() {
+  const element = document.documentElement as FullscreenElement;
+  try {
+    if (element.requestFullscreen) void element.requestFullscreen({ navigationUI: "hide" }).catch(() => undefined);
+    else element.webkitRequestFullscreen?.();
+  } catch {
+    // Not allowed here (an iPhone, or an embedded page): the full board still fills the page.
+  }
+}
+
+function leaveFullscreen() {
+  const doc = document as FullscreenDocument;
+  try {
+    if (doc.fullscreenElement) void doc.exitFullscreen().catch(() => undefined);
+    else if (doc.webkitFullscreenElement) doc.webkitExitFullscreen?.();
+  } catch {
+    // Nothing to leave.
+  }
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

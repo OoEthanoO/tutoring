@@ -164,6 +164,8 @@ export type StageBoard = {
   tool?: "pen" | "eraser";
   onDraw?: (event: DrawEvent) => void;
   onToggleTool?: () => void;
+  /** Full board: this device shows only the board, as large as the screen allows. */
+  maximized?: boolean;
 };
 
 /**
@@ -172,7 +174,9 @@ export type StageBoard = {
  * the people in the room.
  */
 export function Stage({ media, board }: { media: RoomMedia; board: StageBoard }) {
-  const screen = media.screens[0] ?? null;
+  const maximized = board.open && board.maximized === true;
+  // A full board has the stage to itself: no shared screen beside it and no camera over the corner it is drawn in.
+  const screen = maximized ? null : (media.screens[0] ?? null);
   const showing = Boolean(screen) || board.open;
   return (
     <div className="relative flex h-full min-h-0 w-full items-center justify-center gap-3 overflow-hidden">
@@ -190,7 +194,9 @@ export function Stage({ media, board }: { media: RoomMedia; board: StageBoard })
             tool={board.tool}
             onDraw={board.onDraw}
             onToggleTool={board.onToggleTool}
-            className="max-h-full w-full max-w-[calc((100vh-11rem)*1.6)] bg-white shadow-lg rounded-lg"
+            className={`max-h-full w-full bg-white shadow-lg rounded-lg ${
+              maximized ? "max-w-[calc((100dvh-3.5rem)*1.6)]" : "max-w-[calc((100vh-11rem)*1.6)]"
+            }`}
           />
         </div>
       ) : null}
@@ -219,7 +225,7 @@ export function Stage({ media, board }: { media: RoomMedia; board: StageBoard })
             </div>
           ))}
         </div>
-      ) : (
+      ) : maximized ? null : (
         <div className="absolute bottom-2 right-2 flex gap-2">
           {media.cameras.map((camera) => (
             <div key={camera.key} className="relative overflow-hidden rounded-lg bg-neutral-800 shadow-lg ring-1 ring-white/20">
