@@ -26,6 +26,7 @@ import {
   type ChatMessagesResponse,
 } from "@/lib/courseChat";
 import { nudgeCourseRooms } from "@/lib/meetNudge";
+import { notifyChatMessage } from "@/lib/chatPushServer";
 import { isFounder, resolveAccountRole, type AccountRole } from "@/lib/roles";
 import { chunks, fetchAllRows, idChunkSize } from "@/lib/supabasePaging";
 
@@ -45,14 +46,17 @@ export const postSystemChatMessage = async (
 ): Promise<boolean> => {
   const text = String(body ?? "").trim().slice(0, maxChatMessageLength);
   if (!text) return false;
-  const { error } = await db
+  const { data, error } = await db
     .from("course_chat_messages")
-    .insert({ course_id: courseId, author_id: null, kind: "system", body: text });
+    .insert({ course_id: courseId, author_id: null, kind: "system", body: text })
+    .select("id")
+    .maybeSingle();
   if (error) {
     console.error("Course chat system message failed:", error.message);
     return false;
   }
   void nudgeCourseRooms(courseId, "chat");
+  void notifyChatMessage(db, { courseId, messageId: data?.id ?? null, authorId: null, body: text });
   return true;
 };
 
@@ -315,6 +319,7 @@ export const postChatMessage = async (
     .single();
   fail(error, "Chat post failed");
   void nudgeCourseRooms(courseId, "chat");
+  void notifyChatMessage(db, { courseId, messageId: (data as MessageRow).id, authorId: user.id, body: checked.body });
   // Whoever writes has seen the channel. Losing this only leaves a badge.
   await writeRead(db, courseId, user.id).catch(() => null);
   const [message] = await presentMessages(db, access.course, [data as MessageRow]);

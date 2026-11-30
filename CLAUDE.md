@@ -221,7 +221,10 @@ DNS is on Cloudflare, with a local updater for the home address. See
   refused for management, while impersonating, and for tutors with classes
   to come; rules in `src/lib/accountDeletion.ts`) and a public `/privacy`
   page, which must stay true to what the site collects. Apply
-  `20261201120000_chat_reports.sql` before deployment.
+  `20261201120000_chat_reports.sql` before deployment. Every chat message is
+  also pushed to members' phones once an APNs key is configured
+  (`push_devices`, `chat_blocks`, `src/lib/chatPush*.ts`, `src/lib/apns.ts`);
+  see `PUSH_NOTIFICATIONS.md` and apply `20261201130000_push_notifications.sql`.
 
 ## Conventions
 
