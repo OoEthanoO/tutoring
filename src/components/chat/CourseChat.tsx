@@ -359,6 +359,28 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
     }
   };
 
+  const report = async (message: ChatMessage) => {
+    if (busy) return;
+    const reason = window.prompt(
+      `Report this message from ${message.author.name} to YanLearn's management? Say why (for example bullying, something inappropriate, spam):`
+    );
+    if (reason === null) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(`/api/chat/${courseId}/messages/${message.id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      setNotice("Reported. YanLearn's management will look at it.");
+    } catch (error) {
+      setNotice(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const jumpTo = (messageId: string) => {
     const target = scrollerRef.current?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
     if (!target) {
@@ -418,6 +440,11 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         {mayDelete ? (
           <button type="button" className={actionButton} disabled={busy} onClick={() => void remove(message)}>
             Delete
+          </button>
+        ) : null}
+        {message.kind === "message" && message.author.id && message.author.id !== viewer.id ? (
+          <button type="button" className={actionButton} disabled={busy} onClick={() => void report(message)}>
+            Report
           </button>
         ) : null}
       </span>

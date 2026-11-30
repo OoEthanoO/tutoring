@@ -211,6 +211,18 @@ DNS is on Cloudflare, with a local updater for the home address. See
   both the course list and `api/courses/[courseId]/enroll`. Apply
   `20261130120000_course_coming_soon.sql` before deployment.
 
+- YanLearn app support (December 2026): the iOS/iPadOS app (`~/yanlearn-app`,
+  separate repo) uses the site's own API with the `session` cookie; native
+  requests have no Origin header, which `isAllowedRequestOrigin` accepts. For
+  the App Store the site has chat reports (`course_chat_reports`, rules in
+  `src/lib/chatReports.ts`, `api/chat/[courseId]/messages/[messageId]/report`,
+  Report in `CourseChat.tsx`; management hears in #management and by email),
+  self-service account deletion (`api/auth/delete-account`, password again;
+  refused for management, while impersonating, and for tutors with classes
+  to come; rules in `src/lib/accountDeletion.ts`) and a public `/privacy`
+  page, which must stay true to what the site collects. Apply
+  `20261201120000_chat_reports.sql` before deployment.
+
 ## Conventions
 
 - Live lists: there is no push channel (no Supabase Realtime on the

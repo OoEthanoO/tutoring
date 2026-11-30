@@ -187,6 +187,10 @@ export default function Footer() {
           </span>
         </a>
 
+        <a href="/privacy" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
+          Privacy
+        </a>
+
         {totalCommits !== null ? (
           <a
             href="/commits"

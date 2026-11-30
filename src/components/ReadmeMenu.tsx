@@ -131,6 +131,7 @@ export const readmeParts: Part[] = [
             <li>On the whiteboard, a quick tap with two fingers switches between the pen and the eraser.</li>
             <li>“Full board” (beside the page numbers) shows only the board and its pens on your device, as large as the screen allows, and hides the browser’s bars where the device lets it. Students still see the class as usual. A second device opens the board this way by itself; “Exit full board” brings the rest back.</li>
             <li>There is no separate meeting chat. The chat beside the class is the course’s chat, the same one under the Chat tab.</li>
+            <li>Anyone in a course’s chat can <strong>Report</strong> someone else’s message (on the website or in the YanLearn app). Management is told at once in #management and by email, and removes the message if it breaks the rules; you can also delete any message in your own course’s chat yourself.</li>
             <li>Breakout rooms, Zen mode and the list of who is present are buttons at the bottom of the class room.</li>
             <li>Every website class is recorded by the server. YanLearn Recorder is not used for these classes, and breakout rooms are not recorded.</li>
           </ul>

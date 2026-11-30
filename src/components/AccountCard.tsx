@@ -77,12 +77,12 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
       onClick={onClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`group flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm transition-all h-14 min-w-[200px] ${onClick ? "cursor-pointer hover:shadow-md hover:border-[var(--foreground)]" : ""
+      className={`group flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 shadow-sm transition-all h-14 min-w-[200px] ${onClick ? "cursor-pointer hover:shadow-md hover:border-[var(--foreground)]" : ""
         }`}
     >
       <div className="flex flex-col flex-1 pr-4 border-r border-[var(--border)] h-full justify-center min-w-0">
-        <p className="text-sm font-semibold leading-tight text-[var(--foreground)] truncate">{account.fullName}</p>
-        <div className="grid mt-0.5 text-xs leading-tight font-medium">
+        <p className="shrink-0 text-sm font-semibold leading-tight text-[var(--foreground)] truncate">{account.fullName}</p>
+        <div className="grid shrink-0 mt-0.5 text-xs leading-tight font-medium">
           <span style={{ gridArea: '1 / 1', opacity: isHovered ? 0 : 1, transition: 'opacity 0.2s' }} className="truncate text-[var(--muted)]">
             {account.email}
           </span>
