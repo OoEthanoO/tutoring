@@ -97,6 +97,7 @@ export async function loadCoreRows(adminClient: SupabaseClient): Promise<CoreRow
           .from("courses")
           .select("id, title, created_at, is_completed, completed_class_count, created_by")
           .is("deleted_at", null)
+          .eq("unlisted", false)
           .order("created_at", { ascending: true })
           .range(from, to)
       ),
@@ -137,7 +138,21 @@ export async function loadCoreRows(adminClient: SupabaseClient): Promise<CoreRow
       ),
     ]);
 
-  return { users, courses, classes, enrollments, attendance, withdrawals, donations };
+  // Unlisted courses (src/lib/unlistedCourses.ts), such as the App Store demo
+  // course, count nowhere: not their classes, enrolments or attendance either.
+  const { data: unlistedRows } = await adminClient.from("courses").select("id").eq("unlisted", true);
+  const unlisted = new Set((unlistedRows ?? []).map((row) => row.id as string));
+  const listed = <T extends { course_id: string }>(rows: T[]) => rows.filter((row) => !unlisted.has(row.course_id));
+
+  return {
+    users,
+    courses,
+    classes: listed(classes),
+    enrollments: listed(enrollments),
+    attendance: listed(attendance),
+    withdrawals,
+    donations,
+  };
 }
 
 export type CoreTotals = {

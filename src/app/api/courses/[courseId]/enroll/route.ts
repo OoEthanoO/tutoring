@@ -6,6 +6,7 @@ import { notifyFounders, sendEmail, sendDiscordMessageByChannelName, executivesC
 import { formatPaidFee, paidCourseBlocker } from "@/lib/paidCourses";
 import { loadPaidCourseTutors } from "@/lib/paidCoursesServer";
 import { COMING_SOON_ENROL_ERROR, isComingSoonCourse } from "@/lib/comingSoon";
+import { UNLISTED_ENROL_ERROR } from "@/lib/unlistedCourses";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -45,7 +46,7 @@ export async function POST(
 
   const { data: course, error: courseError } = await adminClient
     .from("courses")
-    .select("id, title, max_students, is_paid, paid_fee, is_completed, coming_soon, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, course_classes(starts_at), course_enrollments(count)")
+    .select("id, title, max_students, is_paid, paid_fee, is_completed, coming_soon, unlisted, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, course_classes(starts_at), course_enrollments(count)")
     .eq("id", courseId)
     .single();
 
@@ -54,6 +55,11 @@ export async function POST(
       { error: courseError?.message ?? "Course not found." },
       { status: 404 }
     );
+  }
+
+  // An unlisted course takes no enrolments from students (src/lib/unlistedCourses.ts).
+  if (course.unlisted === true) {
+    return NextResponse.json({ error: UNLISTED_ENROL_ERROR }, { status: 400 });
   }
 
   // A "Coming soon" course is listed but not open (src/lib/comingSoon.ts).

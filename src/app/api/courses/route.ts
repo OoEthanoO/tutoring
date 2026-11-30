@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isComingSoonCourse } from "@/lib/comingSoon";
+import { canSeeUnlistedCourse } from "@/lib/unlistedCourses";
 import { createClient } from "@supabase/supabase-js";
 import { canManageCourses, isExecutive, isFounder, isHighRankingChiefExecutive, resolveUserRole } from "@/lib/roles";
 import { getRequestUser } from "@/lib/authServer";
@@ -230,7 +231,7 @@ export async function GET(request: NextRequest) {
   let query = adminClient
     .from("courses")
     .select(
-      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, coming_soon, created_at, deleted_at, course_classes(id, title, starts_at, duration_hours, created_at), course_enrollments(count)"
+      "id, title, short_name, description, is_completed, completed_start_date, completed_end_date, completed_class_count, max_students, donation_fee, is_paid, paid_fee, grade_level, created_by, created_by_name, created_by_email, is_co_taught, co_tutor_id, co_tutor_name, co_tutor_email, recordings_enabled, coming_soon, unlisted, created_at, deleted_at, course_classes(id, title, starts_at, duration_hours, created_at), course_enrollments(count)"
     );
 
   if (trash) {
@@ -308,7 +309,13 @@ export async function GET(request: NextRequest) {
     (creatorUsers ?? []).map((row) => [row.id, row.strike_count ?? 0])
   );
 
-  const courses = data.map((course) => {
+  // An unlisted course is shown only to management, its tutors and its students.
+  const isManagement = user ? isFounder(resolveUserRole(user.email, user.role ?? null)) : false;
+  const visible = data.filter((course) =>
+    canSeeUnlistedCourse(course, { userId: user?.id ?? null, isManagement, enrolled: enrolledSet.has(course.id) })
+  );
+
+  const courses = visible.map((course) => {
     const request = requestByCourse.get(course.id);
     const enrolled = enrolledSet.has(course.id);
     const enrollmentStatus: string | null = enrolled
@@ -461,6 +468,7 @@ export async function PATCH(request: NextRequest) {
       recordingsEnabled?: boolean;
       meetingMethod?: string;
       comingSoon?: boolean;
+      unlisted?: boolean;
       restore?: boolean;
     }
     | null;
@@ -515,6 +523,8 @@ export async function PATCH(request: NextRequest) {
     typeof body.recordingsEnabled === "boolean" ? body.recordingsEnabled : undefined;
   const comingSoon =
     typeof body.comingSoon === "boolean" ? body.comingSoon : undefined;
+  const unlisted =
+    typeof body.unlisted === "boolean" ? body.unlisted : undefined;
   // Where the course's classes meet: the website or Discord (legacy).
   const meetingMethod =
     body.meetingMethod === "web" || body.meetingMethod === "discord" ? body.meetingMethod : undefined;
@@ -550,6 +560,7 @@ export async function PATCH(request: NextRequest) {
     recordingsEnabled === undefined &&
     meetingMethod === undefined &&
     comingSoon === undefined &&
+    unlisted === undefined &&
     body.restore !== true
   ) {
     return NextResponse.json(
@@ -587,6 +598,7 @@ export async function PATCH(request: NextRequest) {
     meeting_method?: "discord" | "web";
     meeting_method_changed_at?: string;
     coming_soon?: boolean;
+    unlisted?: boolean;
     deleted_at?: string | null;
   } = {};
   if (title !== undefined) {
@@ -609,6 +621,10 @@ export async function PATCH(request: NextRequest) {
     // Keeps the course under "Coming soon", closed to enrolment, even with
     // class dates (src/lib/comingSoon.ts).
     updatePayload.coming_soon = comingSoon;
+  }
+  if (unlisted !== undefined) {
+    // Hidden from the course list and closed to enrolment (src/lib/unlistedCourses.ts).
+    updatePayload.unlisted = unlisted;
   }
   if (description !== undefined) {
     updatePayload.description = description ? description : null;

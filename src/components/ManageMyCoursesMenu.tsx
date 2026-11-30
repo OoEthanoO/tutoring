@@ -56,6 +56,7 @@ type Course = {
   /** Where the classes meet: "web" (the website) or "discord" (legacy). */
   meeting_method?: string | null;
   coming_soon?: boolean | null;
+  unlisted?: boolean | null;
   created_by?: string | null;
   created_by_name?: string | null;
   created_by_email?: string | null;
@@ -152,6 +153,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
   const [editCourseGradeLevel, setEditCourseGradeLevel] = useState<string>("");
   const [editCourseMeetingMethod, setEditCourseMeetingMethod] = useState<MeetingMethod>("discord");
   const [editCourseComingSoon, setEditCourseComingSoon] = useState(false);
+  const [editCourseUnlisted, setEditCourseUnlisted] = useState(false);
   const [editCompletedStartDate, setEditCompletedStartDate] = useState("");
   const [editCompletedEndDate, setEditCompletedEndDate] = useState("");
   const [editCompletedClassCount, setEditCompletedClassCount] = useState("");
@@ -877,6 +879,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCourseGradeLevel(course.grade_level ? String(course.grade_level) : "");
     setEditCourseMeetingMethod(readMeetingMethod(course.meeting_method));
     setEditCourseComingSoon(course.coming_soon === true);
+    setEditCourseUnlisted(course.unlisted === true);
     setEditCompletedStartDate(course.completed_start_date ?? "");
     setEditCompletedEndDate(course.completed_end_date ?? "");
     setEditCompletedClassCount(course.completed_class_count ? String(course.completed_class_count) : "");
@@ -924,6 +927,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
     setEditCourseGradeLevel("");
     setEditCourseMeetingMethod("discord");
     setEditCourseComingSoon(false);
+    setEditCourseUnlisted(false);
     setEditCompletedStartDate("");
     setEditCompletedEndDate("");
     setEditCompletedClassCount("");
@@ -947,6 +951,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
       editCourseMeetingMethod !== readMeetingMethod(editedCourse?.meeting_method);
     // And "Coming soon": sent only when the trio changed the box.
     const comingSoonChanged = editCourseComingSoon !== (editedCourse?.coming_soon === true);
+    const unlistedChanged = editCourseUnlisted !== (editedCourse?.unlisted === true);
     // The same care for the paid setting: it is sent only when it was changed,
     // because the server checks the tutor's standing whenever it arrives.
     const paidChanged =
@@ -977,6 +982,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
         gradeLevel: isFounder(role) ? (editCourseGradeLevel ? Number(editCourseGradeLevel) : null) : undefined,
         meetingMethod: isFounder(role) && meetingMethodChanged ? editCourseMeetingMethod : undefined,
         comingSoon: isFounder(role) && comingSoonChanged ? editCourseComingSoon : undefined,
+        unlisted: isFounder(role) && unlistedChanged ? editCourseUnlisted : undefined,
         completedStartDate: isFounder(role) ? (editCompletedStartDate || null) : undefined,
         completedEndDate: isFounder(role) ? (editCompletedEndDate || null) : undefined,
         completedClassCount: isFounder(role) ? (editCompletedClassCount ? Number(editCompletedClassCount) : null) : undefined,
@@ -1607,6 +1613,32 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                               {editCourseComingSoon
                                 ? "Listed under Coming soon with its class dates, and nobody can enrol until you untick this."
                                 : "Open for enrolment once it has class dates. A course without class dates is always coming soon."}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                    {isFounder(role) ? (
+                      <div className="space-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                        <div className="flex items-start gap-3">
+                          <input
+                            id={`course-unlisted-${course.id}`}
+                            type="checkbox"
+                            checked={editCourseUnlisted}
+                            onChange={(event) => setEditCourseUnlisted(event.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0"
+                          />
+                          <div>
+                            <label
+                              htmlFor={`course-unlisted-${course.id}`}
+                              className="text-sm font-semibold text-[var(--foreground)]"
+                            >
+                              Unlisted
+                            </label>
+                            <p className="mt-1 text-xs text-[var(--muted)]">
+                              {editCourseUnlisted
+                                ? "Hidden from the course list and the impact numbers. Only management, its tutors and its students see it, and nobody can enrol; add students in Manage enrollments."
+                                : "Listed for everyone."}
                             </p>
                           </div>
                         </div>

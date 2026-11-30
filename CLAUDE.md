@@ -210,6 +210,13 @@ DNS is on Cloudflare, with a local updater for the home address. See
   The one rule is `isComingSoonCourse` in `src/lib/comingSoon.ts`, used by
   both the course list and `api/courses/[courseId]/enroll`. Apply
   `20261130120000_course_coming_soon.sql` before deployment.
+- Unlisted (December 2026): a course with `courses.unlisted`, ticked by the
+  trio in Manage courses, is left out of `GET /api/courses` for everyone but
+  management, its tutor and co-tutor, and its enrolled students; the enrol
+  route refuses it (management adds students in Manage enrollments), and the
+  impact numbers skip it with its classes, enrolments and attendance. Made
+  for the App Store review demo course. Rule: `src/lib/unlistedCourses.ts`;
+  apply `20261201140000_course_unlisted.sql` before deployment.
 
 - YanLearn app support (December 2026): the iOS/iPadOS app (`~/yanlearn-app`,
   separate repo) uses the site's own API with the `session` cookie; native
