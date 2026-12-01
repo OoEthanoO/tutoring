@@ -495,6 +495,16 @@ export const finishRecording = async (
   });
   if (ready?.length) {
     await db.from("class_recordings").update({ recording_ended_at: new Date().toISOString() }).eq("id", data.id);
+    // One "ready" message per class: a class recorded in several parts already
+    // announced the first one, and My enrollments lists them all.
+    const { data: readySibling } = await db
+      .from("class_recordings")
+      .select("id")
+      .eq("class_id", data.class_id)
+      .neq("id", data.id)
+      .eq("status", "ready")
+      .limit(1);
+    if (readySibling?.length) return;
     const { data: lesson } = await db.from("course_classes").select("title").eq("id", data.class_id).maybeSingle();
     await postSystemChatMessage(
       db,

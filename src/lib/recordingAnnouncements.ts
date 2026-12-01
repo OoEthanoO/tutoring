@@ -27,6 +27,27 @@ export const announceReadyRecording = async (
     return true;
   }
 
+  // A class can end up with several recordings (the recorder or the media server
+  // restarted, or everyone dropped out for a while), and each used to be announced:
+  // the course channel got the same "ready to view" message three times for one
+  // class (2026-11-29). One announcement per class is enough, since My classes lists
+  // every part; the later parts are marked announced without a message.
+  const { data: announcedSibling } = await adminClient
+    .from("class_recordings")
+    .select("id")
+    .eq("class_id", recording.class_id)
+    .neq("id", recording.id)
+    .not("discord_announced_at", "is", null)
+    .limit(1);
+  if (announcedSibling?.length) {
+    await adminClient
+      .from("class_recordings")
+      .update({ discord_announced_at: new Date().toISOString() })
+      .eq("id", recording.id)
+      .is("discord_announced_at", null);
+    return true;
+  }
+
   const { data: classRow } = await adminClient
     .from("course_classes")
     .select("title")
