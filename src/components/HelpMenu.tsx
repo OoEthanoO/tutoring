@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -123,6 +124,15 @@ export default function HelpMenu() {
                             checkEmail: bold(t("check your email for instructions on how to attend your classes")),
                             myClasses: bold(t("\"My classes\"")),
                             joinClass: bold(t("\"Join class\"")),
+                        })}
+                    </p>
+                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                        {fill(t("Before your first class, {testRoom} to check your microphone, speakers and camera."), {
+                            testRoom: (
+                                <Link href="/meet/test" className="font-semibold underline decoration-2 underline-offset-4">
+                                    {t("test your class room")}
+                                </Link>
+                            ),
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">

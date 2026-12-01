@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { classEndMs } from "@/lib/classTiming";
@@ -192,6 +193,18 @@ export default function MyClassesMenu() {
           </div>
         ) : null}
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3">
+        <p className="text-sm text-[var(--foreground)]">
+          {t("Try your microphone, speakers and camera before class in a practice room only you can join.")}
+        </p>
+        <Link
+          href="/meet/test"
+          className="shrink-0 rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
+        >
+          {t("Test your class room")}
+        </Link>
+      </div>
 
       {status.type === "error" ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">

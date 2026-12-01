@@ -87,6 +87,19 @@ into one room, and the pass says what that browser may send.
   class the server nudges the room so it refreshes at once. There is no
   separate meeting chat.
 
+## Practice room
+
+`/meet/test` (linked from My classes and Help) lets anyone signed in try the class
+room before a real class: whether the device reaches the media server, a microphone
+level bar, "Record 5 seconds" (plays back what the microphone sends, echo cancellation
+included), a test sound, the camera and screen sharing. Each account has its own room,
+`practice_<userId>` (`practiceRoomName` in `meetRules.ts`), so nobody meets anyone else;
+opening the page on a second device of the same account shows and plays the first, as
+a class would. The pass (`issuePracticeToken`, `api/meet/test`) lasts an hour, may
+send a camera, microphone and screen but never data, and the room closes a minute
+after the last device leaves and holds at most 4. Nothing touches the database: no
+session, attendance or recording.
+
 ## Recording
 
 Every website class is recorded, whatever `courses.recordings_enabled` says.

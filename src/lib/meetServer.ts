@@ -43,6 +43,11 @@ import {
   type PublishSource,
   canJoinDiscreetly,
   discreetPermissions,
+  practicePermissions,
+  practiceRoomEmptyTimeoutSeconds,
+  practiceRoomMaxParticipants,
+  practiceRoomName,
+  practiceTokenTtl,
 } from "@/lib/meetRules";
 import { buildRecordingStoragePath, markRecordingReady } from "@/lib/recordings";
 import { recordingsBucket } from "@/lib/recordingStorage";
@@ -293,6 +298,43 @@ export const issueJoinToken = async (
     await ensureRecording(access).catch((error) => console.error("Class recording did not start:", error));
   }
   return { url: livekitUrl(), token: await token.toJwt(), room, roomKey: number ? `b${number}` : "main", identity };
+};
+
+/**
+ * A pass into this account's own practice room (/meet/test). Nothing about it touches the
+ * database: no session, no attendance, no recording. The room is created first so it
+ * closes a minute after the last device leaves and never holds more than a few devices.
+ */
+export const issuePracticeToken = async (
+  user: SessionUser | null,
+  deviceId: string | null
+): Promise<JoinGrant> => {
+  if (!user) throw new MeetError("Sign in to try the class room.", 401);
+  if (!webMeetingsConfigured()) throw new MeetError("Classes on the website are not set up yet.", 503);
+  const room = practiceRoomName(user.id);
+  const identity = participantIdentity(user.id, deviceId);
+  const token = new AccessToken(livekitApiKey(), livekitApiSecret(), {
+    identity,
+    name: String(user.full_name ?? "").trim() || "You",
+    ttl: practiceTokenTtl,
+    metadata: JSON.stringify({ userId: user.id, practice: true }),
+  });
+  const rules = practicePermissions();
+  token.addGrant({
+    roomJoin: true,
+    room,
+    ...rules,
+    canPublishSources: rules.canPublishSources.map((source) => sourceOf[source]),
+  });
+  await roomService()
+    .createRoom({
+      name: room,
+      emptyTimeout: practiceRoomEmptyTimeoutSeconds,
+      departureTimeout: practiceRoomEmptyTimeoutSeconds,
+      maxParticipants: practiceRoomMaxParticipants,
+    })
+    .catch(() => undefined);
+  return { url: livekitUrl(), token: await token.toJwt(), room, roomKey: "main", identity };
 };
 
 // --- Recording -----------------------------------------------------------------------

@@ -1,0 +1,375 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Room, RoomEvent, Track } from "livekit-client";
+import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+/**
+ * /meet/test: a practice class room. Anyone signed in can check, before a real class,
+ * that this device reaches the media server and that the microphone, speakers, camera
+ * and screen sharing work. Each account has its own room (meetRules.ts), so opening this
+ * page on a second device shows and plays this one, as a class would. Nothing is recorded.
+ */
+
+const newDeviceId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+
+const button =
+  "rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
+const idle = `${button} bg-neutral-800 text-neutral-100 hover:bg-neutral-700`;
+const active = `${button} bg-emerald-600 text-white hover:bg-emerald-500`;
+const danger = `${button} bg-red-600 text-white hover:bg-red-500`;
+
+const recordSeconds = 5;
+const noBoard: StageBoard = { open: false, strokes: [], live: new Map(), liveVersion: 0 };
+
+type Status = "idle" | "connecting" | "connected" | "reconnecting";
+type Recording = "idle" | "recording" | "playing";
+
+/** A short two-note chime through the speakers. */
+const playChime = async () => {
+  const context = new AudioContext();
+  await context.resume().catch(() => undefined);
+  const notes = [
+    { frequency: 660, start: 0 },
+    { frequency: 880, start: 0.35 },
+  ];
+  for (const note of notes) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = note.frequency;
+    const at = context.currentTime + note.start;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.25, at + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(at);
+    oscillator.stop(at + 0.65);
+  }
+  window.setTimeout(() => void context.close().catch(() => undefined), 1500);
+};
+
+export default function PracticeRoom() {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [room, setRoom] = useState<Room | null>(null);
+  const [level, setLevel] = useState(0);
+  const [recording, setRecording] = useState<Recording>("idle");
+  const [deviceId] = useState(newDeviceId);
+  const roomRef = useRef<Room | null>(null);
+  const leaving = useRef(false);
+  const connectRef = useRef<() => Promise<void>>(async () => {});
+  const media = useRoomMedia(room);
+  const local = room?.localParticipant ?? null;
+  const micOn = local?.isMicrophoneEnabled ?? false;
+  const otherDevices = room ? room.remoteParticipants.size : 0;
+  // The last reading stays in `level` after the microphone is turned off; show nothing then.
+  const shownLevel = micOn ? level : 0;
+
+  const connect = useCallback(async () => {
+    setStatus((current) => (current === "connected" ? "reconnecting" : "connecting"));
+    try {
+      const response = await fetch("/api/meet/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device: deviceId }),
+      });
+      const data = (await response.json().catch(() => null)) as { url?: string; token?: string; error?: string } | null;
+      if (response.status === 401) {
+        setSignedOut(true);
+        setStatus("idle");
+        return;
+      }
+      if (!response.ok || !data?.url || !data.token) {
+        setError(data?.error ?? "Could not reach the class room. Trying again…");
+        setStatus("idle");
+        return;
+      }
+      const next = new Room({ adaptiveStream: { pixelDensity: "screen" }, dynacast: true });
+      next.on(RoomEvent.Disconnected, () => {
+        if (roomRef.current !== next || leaving.current) return;
+        setStatus("reconnecting");
+        window.setTimeout(() => void connectRef.current(), 1500);
+      });
+      await next.connect(data.url, data.token);
+      roomRef.current?.removeAllListeners();
+      await roomRef.current?.disconnect();
+      roomRef.current = next;
+      setRoom(next);
+      setStatus("connected");
+      setError("");
+      await next.startAudio().catch(() => undefined);
+    } catch {
+      setError("Could not reach the class room. Trying again…");
+      if (roomRef.current && !leaving.current) {
+        // Already in the room and the connection dropped: keep trying.
+        window.setTimeout(() => void connectRef.current(), 3000);
+      } else {
+        setStatus("idle");
+      }
+    }
+  }, [deviceId]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
+
+  useEffect(
+    () => () => {
+      leaving.current = true;
+      void roomRef.current?.disconnect();
+    },
+    []
+  );
+
+  // The microphone's loudness, for the bar under the controls.
+  const micTrack = local?.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null;
+  useEffect(() => {
+    if (!micOn || !micTrack) return;
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    context.createMediaStreamSource(new MediaStream([micTrack])).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    let frame = 0;
+    const tick = () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      // Root mean square, scaled so ordinary speech fills most of the bar.
+      setLevel(Math.min(1, Math.sqrt(sum / samples.length) * 6));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(frame);
+      void context.close().catch(() => undefined);
+    };
+  }, [micOn, micTrack]);
+
+  const attempt = async (action: () => Promise<unknown>, failure: string) => {
+    setNotice("");
+    try {
+      await action();
+    } catch (problem) {
+      const name = problem instanceof Error ? problem.name : "";
+      if (name === "NotAllowedError") {
+        setNotice(
+          isSafari()
+            ? t(
+                "{failure} Safari refused it for this site. If you chose “Never for this website”, quit Safari completely (Cmd+Q), reopen it and join again; Safari’s settings will not show the refusal.",
+                { failure }
+              )
+            : t(
+                "{failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.",
+                { failure }
+              )
+        );
+      } else if (name !== "AbortError") {
+        setNotice(name ? `${failure} (${name})` : failure);
+      }
+    }
+  };
+
+  const toggleMic = () =>
+    local &&
+    attempt(
+      () => local.setMicrophoneEnabled(!local.isMicrophoneEnabled),
+      t("Your microphone could not be turned on. Check that this site may use it.")
+    );
+  const toggleCamera = () =>
+    local &&
+    attempt(
+      () => local.setCameraEnabled(!local.isCameraEnabled),
+      t("Your camera could not be turned on. Check that this site may use it.")
+    );
+  const toggleScreen = () =>
+    local &&
+    attempt(
+      () => local.setScreenShareEnabled(!local.isScreenShareEnabled, { audio: true, contentHint: "detail" }),
+      t("Screen sharing did not start.")
+    );
+
+  /** Records a few seconds from the microphone, as the class would hear it, and plays them back. */
+  const recordAndPlay = () =>
+    local &&
+    attempt(async () => {
+      if (!local.isMicrophoneEnabled) await local.setMicrophoneEnabled(true);
+      const track = local.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack;
+      if (!track) throw new Error("NoMicrophone");
+      const recorder = new MediaRecorder(new MediaStream([track]));
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      const stopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+      setRecording("recording");
+      recorder.start();
+      window.setTimeout(() => recorder.state !== "inactive" && recorder.stop(), recordSeconds * 1000);
+      await stopped;
+      const url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+      const player = new Audio(url);
+      setRecording("playing");
+      await new Promise<void>((resolve) => {
+        player.onended = () => resolve();
+        player.onerror = () => resolve();
+        void player.play().catch(() => resolve());
+      });
+      URL.revokeObjectURL(url);
+    }, t("Your microphone could not be turned on. Check that this site may use it.")).finally(() =>
+      setRecording("idle")
+    );
+
+  const leave = async () => {
+    leaving.current = true;
+    await roomRef.current?.disconnect();
+    roomRef.current = null;
+    setRoom(null);
+    setStatus("idle");
+    leaving.current = false;
+  };
+
+  // --- Before joining -------------------------------------------------------------
+
+  if (!room) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center overflow-auto bg-neutral-950 p-6">
+        <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-neutral-900 p-6 text-neutral-100">
+          <p className="text-sm text-neutral-400">{t("Practice class room")}</p>
+          <h1 className="text-2xl font-semibold text-white">{t("Test your class room")}</h1>
+          <p className="text-sm text-neutral-300">
+            {t(
+              "Check before your class that this device can join, and that your microphone, speakers, camera and screen sharing work. This room is only yours: nobody else can join it, and nothing is recorded."
+            )}
+          </p>
+          {signedOut ? (
+            <p className="text-sm text-neutral-300">
+              {t("Sign in to try the class room.")}{" "}
+              <Link href="/login" className="font-semibold text-white underline">
+                {t("Sign in")}
+              </Link>
+            </p>
+          ) : (
+            <button type="button" className={active} onClick={() => void connect()} disabled={status !== "idle"}>
+              {status === "idle" ? t("Start the test") : t("Connecting…")}
+            </button>
+          )}
+          {error ? <p className="text-sm text-red-300">{t(error)}</p> : null}
+          <Link href="/?menu=my_classes" className="text-sm text-neutral-400 underline">
+            {t("Back to YanLearn")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // --- In the practice room -------------------------------------------------------
+
+  const checks: { done: boolean; text: string }[] = [
+    { done: status === "connected", text: t("This device reached the class server.") },
+    { done: false, text: t("Press Play test sound. If you hear two notes, your speakers or headphones work.") },
+    {
+      done: false,
+      text: t(
+        "Turn on your microphone and speak: the bar should move. Then press Record 5 seconds and listen to how you will sound in class."
+      ),
+    },
+    { done: false, text: t("Try your camera and Share screen if you will use them in class.") },
+    {
+      done: otherDevices > 0,
+      text: t(
+        "To see and hear this device as others would, open this page on a second device signed in to the same account."
+      ),
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-neutral-950 text-neutral-100">
+      <RoomAudio media={media} />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{t("Test your class room")}</p>
+          <p className="truncate text-xs text-neutral-400">{t("Only your own devices can join. Nothing is recorded.")}</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2 text-xs">
+          {status === "connected" ? (
+            <span className="rounded bg-emerald-500/20 px-2 py-1 text-emerald-200">{t("Connected")}</span>
+          ) : (
+            <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
+              {status === "reconnecting" ? t("Reconnecting…") : t("Connecting…")}
+            </span>
+          )}
+          {otherDevices > 0 ? (
+            <span className="rounded bg-neutral-800 px-2 py-1 text-neutral-300">
+              {t("Other devices here: {count}", { count: otherDevices })}
+            </span>
+          ) : null}
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <main className="min-h-0 flex-1 p-3">
+          <Stage media={media} board={noBoard} />
+        </main>
+        <aside className="w-full shrink-0 overflow-auto border-t border-neutral-800 p-4 lg:w-80 lg:border-l lg:border-t-0">
+          <p className="mb-3 text-sm font-semibold">{t("Checklist")}</p>
+          <ol className="space-y-3 text-sm text-neutral-300">
+            {checks.map((check, index) => (
+              <li key={index} className="flex gap-2">
+                <span className={check.done ? "text-emerald-400" : "text-neutral-500"}>{check.done ? "✓" : `${index + 1}.`}</span>
+                <span>{check.text}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 text-xs text-neutral-500">
+            {t(
+              "Using a laptop's own microphone and speakers? The class room removes echo, but headphones work best."
+            )}
+          </p>
+        </aside>
+      </div>
+      {notice ? <p className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{notice}</p> : null}
+      <footer className="flex flex-wrap items-center gap-2 border-t border-neutral-800 px-4 py-3">
+        <button type="button" className={micOn ? active : idle} onClick={toggleMic}>
+          {micOn ? t("Mute") : t("Unmute")}
+        </button>
+        <div
+          className="h-2 w-24 overflow-hidden rounded-full bg-neutral-800"
+          role="meter"
+          aria-label={t("Microphone level")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(shownLevel * 100)}
+        >
+          <div className="h-full bg-emerald-400 transition-[width] duration-75" style={{ width: `${Math.round(shownLevel * 100)}%` }} />
+        </div>
+        <button type="button" className={idle} onClick={() => void recordAndPlay()} disabled={recording !== "idle"}>
+          {recording === "recording"
+            ? t("Recording… speak now")
+            : recording === "playing"
+              ? t("Playing it back…")
+              : t("Record 5 seconds")}
+        </button>
+        <button type="button" className={idle} onClick={() => void playChime()}>
+          {t("Play test sound")}
+        </button>
+        <button type="button" className={local?.isCameraEnabled ? active : idle} onClick={toggleCamera}>
+          {local?.isCameraEnabled ? t("Stop camera") : t("Camera")}
+        </button>
+        <button type="button" className={local?.isScreenShareEnabled ? active : idle} onClick={toggleScreen}>
+          {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
+        </button>
+        <button type="button" className={`${danger} ml-auto`} onClick={() => void leave()}>
+          {t("Leave")}
+        </button>
+      </footer>
+    </div>
+  );
+}

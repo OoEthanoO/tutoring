@@ -110,3 +110,32 @@ export const readRoomKey = (value: unknown): { key: string; number: number | nul
 /** The data topic of the server's one-line "something changed, ask again" messages. */
 export const nudgeTopic = "yl";
 export type NudgeKind = "chat" | "state" | "board";
+
+// --- Practice room -------------------------------------------------------------------
+// /meet/test lets anyone signed in try the class room before a real class: whether this
+// device reaches the media server, the microphone, speakers, camera and screen sharing.
+// Each account has its own room, so nobody meets a stranger there; the same account on a
+// second device joins it too, which is how someone sees and hears themselves. Nothing is
+// recorded, no attendance is taken and nothing is written to the database.
+
+export const practiceRoomName = (userId: string) => `practice_${userId}`;
+
+/** A practice pass is short: long enough for a check, not a place to hold a class. */
+export const practiceTokenTtl = "1h";
+
+/** At most a few devices of one account. */
+export const practiceRoomMaxParticipants = 4;
+
+/** Close the practice room soon after the last device leaves. */
+export const practiceRoomEmptyTimeoutSeconds = 60;
+
+/**
+ * Everything a tutor may send in a class, so a student can try it too, except data:
+ * there is no whiteboard in the practice room.
+ */
+export const practicePermissions = (): MeetingPermissions => ({
+  canPublish: true,
+  canPublishSources: ["camera", "microphone", "screen_share", "screen_share_audio"],
+  canPublishData: false,
+  canSubscribe: true,
+});

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   identityUserId,
+  practicePermissions,
+  practiceRoomName,
   meetingPermissions,
   meetingWindow,
   participantIdentity,
@@ -97,5 +99,19 @@ describe("discreet visits", () => {
     expect(grant.canPublishSources).toEqual([]);
     expect(grant.canPublishData).toBe(false);
     expect(grant.canSubscribe).toBe(true);
+  });
+});
+
+describe("practice room", () => {
+  it("is one private room per account", () => {
+    expect(practiceRoomName("0b0c4e2a-1111-4222-8333-944455556666")).toBe("practice_0b0c4e2a-1111-4222-8333-944455556666");
+  });
+  it("lets anyone try a microphone, camera and screen, but never send data", () => {
+    expect(practicePermissions()).toEqual({
+      canPublish: true,
+      canPublishSources: ["camera", "microphone", "screen_share", "screen_share_audio"],
+      canPublishData: false,
+      canSubscribe: true,
+    });
   });
 });
