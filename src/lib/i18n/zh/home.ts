@@ -22,7 +22,7 @@ const zh: Record<string, string> = {
   "raised for SickKids": "为 SickKids 筹得",
   "tutors and team members": "导师和团队成员",
   "hours taught": "授课小时数",
-  "enrolments": "报名人次",
+  "enrollments": "报名人次",
   "Pick a course": "选择课程",
   "Browse the Courses tab by subject. Each card shows the tutor, the class times and the spots left.":
     "在“课程”页面按科目浏览。每张课程卡片都会显示导师、上课时间和剩余名额。",
@@ -41,8 +41,8 @@ const zh: Record<string, string> = {
   "About the program": "项目简介",
   "All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. Our classes are live online classes on the YanLearn website, with a requirement of a donation fee to enjoy 10 lessons per term.":
     "YanLearn 的导师都是在读的 IB/AP 高中生，在各自教授的科目上成绩优异。课程在 YanLearn 网站上在线直播，每学期 10 节课，报名需要捐款。",
-  "As of {date}, more than {hours} hours have been taught, and there have been more than {enrolments} enrolments in our program.":
-    "截至{date}，我们已授课超过 {hours} 小时，项目报名超过 {enrolments} 人次。",
+  "As of {date}, more than {hours} hours have been taught, and there have been more than {enrollments} enrollments in our program.":
+    "截至{date}，我们已授课超过 {hours} 小时，项目报名超过 {enrollments} 人次。",
   "The \"Coding for SickKids\" fundraising campaign initiated by Yan is operated by the SickKids Fundraising platform, where any donations are paid directly to hospitals.":
     "由 Yan 发起的“Coding for SickKids”筹款活动在多伦多病童医院（SickKids）的筹款平台上运营，所有捐款都直接汇给医院。",
   "Our team": "我们的团队",

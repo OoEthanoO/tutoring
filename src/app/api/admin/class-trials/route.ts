@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   // A trial guest is let into a Discord voice channel by Discord ID. A class on
   // the website needs a website account, which a trial guest does not have yet.
   if (usesWebMeetings(course)) {
-    return NextResponse.json({ error: "This class meets on the website, where a trial guest cannot join yet: trials need a Discord class. Ask the family to create a YanLearn account and enrol instead." }, { status: 400 });
+    return NextResponse.json({ error: "This class meets on the website, where a trial guest cannot join yet: trials need a Discord class. Ask the family to create a YanLearn account and enroll instead." }, { status: 400 });
   }
   const [{ data: first, error: firstError }, { data: tutor, error: tutorError }] = await Promise.all([
     db.from("course_classes").select("starts_at").eq("course_id", lesson.course_id).order("starts_at").limit(1).maybeSingle(),

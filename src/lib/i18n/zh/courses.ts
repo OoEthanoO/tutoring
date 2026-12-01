@@ -32,7 +32,7 @@ const zh: Record<string, string> = {
   "Running now": "正在进行",
   "Open for enrollment unless marked full": "可以报名（标明已满的除外）",
   "Coming soon": "即将开课",
-  "Enrolment opens later": "稍后开放报名",
+  "Enrollment opens later": "稍后开放报名",
   "Completed": "已结课",
   "Past courses, kept for reference": "以往课程，留作参考",
   "Unknown": "未知",
@@ -52,7 +52,7 @@ const zh: Record<string, string> = {
     "报名前，请仔细核对您所选课程的导师和上课时间。这是一门付费课程：费用直接付给导师，YanLearn 不会收取，因此如需退款，只能由导师办理。",
   "Before registering, please carefully check the course tutor and course time you select. Each course has a different donation link, and if you select the wrong one, your donation cannot be refunded.":
     "报名前，请仔细核对您所选课程的导师和上课时间。每门课程的捐款链接都不同，如果选错，捐款将无法退还。",
-  "This course is not open for enrolment yet. Check back once it opens.": "本课程尚未开放报名，请在开放后再来查看。",
+  "This course is not open for enrollment yet. Check back once it opens.": "本课程尚未开放报名，请在开放后再来查看。",
   "Donation Fee: ${amount}": "捐款金额：${amount}",
   "Course Fee: {fee}, paid directly to the tutor": "课程费用：{fee}，直接付给导师",
   "Classes": "上课安排",

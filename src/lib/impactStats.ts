@@ -139,7 +139,7 @@ export async function loadCoreRows(adminClient: SupabaseClient): Promise<CoreRow
     ]);
 
   // Unlisted courses (src/lib/unlistedCourses.ts), such as the App Store demo
-  // course, count nowhere: not their classes, enrolments or attendance either.
+  // course, count nowhere: not their classes, enrollments or attendance either.
   const { data: unlistedRows } = await adminClient.from("courses").select("id").eq("unlisted", true);
   const unlisted = new Set((unlistedRows ?? []).map((row) => row.id as string));
   const listed = <T extends { course_id: string }>(rows: T[]) => rows.filter((row) => !unlisted.has(row.course_id));

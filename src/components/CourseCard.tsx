@@ -157,7 +157,7 @@ export default function CourseCard({
   onOpen: () => void;
   /** For someone who may edit the course: where its edit form is. Adds an Edit link to the card. */
   editHref?: string;
-  /** Listed but not open for enrolment yet (src/lib/comingSoon.ts). */
+  /** Listed but not open for enrollment yet (src/lib/comingSoon.ts). */
   comingSoon?: boolean;
 }) {
   const { t, locale } = useI18n();

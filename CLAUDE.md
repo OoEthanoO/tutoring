@@ -204,7 +204,7 @@ DNS is on Cloudflare, with a local updater for the home address. See
   `20261128120000_web_meetings_and_chat.sql` before deployment.
 - Coming soon (November 2026): a course with no class dates, no tutor, or
   `courses.coming_soon` ticked by the trio in Manage courses is listed under
-  "Coming soon" and nobody can enrol in it; the enrol route refuses it too,
+  "Coming soon" and nobody can enroll in it; the enroll route refuses it too,
   and `GET /api/courses` sends no fee, donation, donation link or payment
   note for it, so no view shows a price.
   The one rule is `isComingSoonCourse` in `src/lib/comingSoon.ts`, used by
@@ -212,9 +212,9 @@ DNS is on Cloudflare, with a local updater for the home address. See
   `20261130120000_course_coming_soon.sql` before deployment.
 - Unlisted (December 2026): a course with `courses.unlisted`, ticked by the
   trio in Manage courses, is left out of `GET /api/courses` for everyone but
-  management, its tutor and co-tutor, and its enrolled students; the enrol
+  management, its tutor and co-tutor, and its enrolled students; the enroll
   route refuses it (management adds students in Manage enrollments), and the
-  impact numbers skip it with its classes, enrolments and attendance. Made
+  impact numbers skip it with its classes, enrollments and attendance. Made
   for the App Store review demo course. Rule: `src/lib/unlistedCourses.ts`;
   apply `20261201140000_course_unlisted.sql` before deployment.
 

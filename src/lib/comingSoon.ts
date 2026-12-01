@@ -1,12 +1,12 @@
 /**
  * "Coming soon" courses (November 2026): listed so families can see them,
- * but nobody can enrol yet. A course is coming soon when it is not completed
+ * but nobody can enroll yet. A course is coming soon when it is not completed
  * and any of these holds:
  * - management ticked "Coming soon" (`courses.coming_soon`), even though it
  *   already has class dates;
  * - it has no tutor (the account behind it is gone);
  * - it has no class dates yet.
- * The course list and the enrol route both use this, so the page and the
+ * The course list and the enroll route both use this, so the page and the
  * server never disagree.
  */
 export type ComingSoonCourse = {
@@ -29,4 +29,4 @@ export function isComingSoonCourse(course: ComingSoonCourse): boolean {
 }
 
 export const COMING_SOON_ENROL_ERROR =
-  "This course is coming soon. Enrolment opens once it is ready.";
+  "This course is coming soon. Enrollment opens once it is ready.";

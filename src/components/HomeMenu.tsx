@@ -59,7 +59,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
 
   // Rounded exactly as the Impact page rounds them.
   const hours = impact ? Math.round(impact.hoursTaught).toLocaleString() : null;
-  const enrolments = impact ? impact.enrollments.toLocaleString() : null;
+  const enrollments = impact ? impact.enrollments.toLocaleString() : null;
   const asOf = impact
     ? new Date(impact.generatedAt).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "America/Toronto" })
     : null;
@@ -72,7 +72,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
         ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: t("raised for SickKids") }] : []),
         ...(impact.tutors !== null ? [{ value: impact.tutors.toLocaleString(), label: t("tutors and team members") }] : []),
         { value: hours ?? "", label: t("hours taught") },
-        { value: enrolments ?? "", label: t("enrolments") },
+        { value: enrollments ?? "", label: t("enrollments") },
       ]
     : [];
 
@@ -164,10 +164,10 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
           <p className="text-sm text-[var(--muted)]">
             {t("All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. Our classes are live online classes on the YanLearn website, with a requirement of a donation fee to enjoy 10 lessons per term.")}{" "}
             {impact
-              ? t("As of {date}, more than {hours} hours have been taught, and there have been more than {enrolments} enrolments in our program.", {
+              ? t("As of {date}, more than {hours} hours have been taught, and there have been more than {enrollments} enrollments in our program.", {
                   date: asOf ?? "",
                   hours: hours ?? "",
-                  enrolments: enrolments ?? "",
+                  enrollments: enrollments ?? "",
                 })
               : null}
           </p>

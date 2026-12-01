@@ -1611,8 +1611,8 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                             </label>
                             <p className="mt-1 text-xs text-[var(--muted)]">
                               {editCourseComingSoon
-                                ? "Listed under Coming soon with its class dates, and nobody can enrol until you untick this."
-                                : "Open for enrolment once it has class dates. A course without class dates is always coming soon."}
+                                ? "Listed under Coming soon with its class dates, and nobody can enroll until you untick this."
+                                : "Open for enrollment once it has class dates. A course without class dates is always coming soon."}
                             </p>
                           </div>
                         </div>
@@ -1637,7 +1637,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
                             </label>
                             <p className="mt-1 text-xs text-[var(--muted)]">
                               {editCourseUnlisted
-                                ? "Hidden from the course list and the impact numbers. Only management, its tutors and its students see it, and nobody can enrol; add students in Manage enrollments."
+                                ? "Hidden from the course list and the impact numbers. Only management, its tutors and its students see it, and nobody can enroll; add students in Manage enrollments."
                                 : "Listed for everyone."}
                             </p>
                           </div>

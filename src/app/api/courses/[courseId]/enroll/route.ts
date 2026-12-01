@@ -57,7 +57,7 @@ export async function POST(
     );
   }
 
-  // An unlisted course takes no enrolments from students (src/lib/unlistedCourses.ts).
+  // An unlisted course takes no enrollments from students (src/lib/unlistedCourses.ts).
   if (course.unlisted === true) {
     return NextResponse.json({ error: UNLISTED_ENROL_ERROR }, { status: 400 });
   }

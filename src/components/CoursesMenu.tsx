@@ -391,7 +391,7 @@ export default function CoursesMenu() {
   );
 
   // "Coming soon": no class dates, no tutor, or held back by management
-  // (src/lib/comingSoon.ts). Listed, but nobody can enrol.
+  // (src/lib/comingSoon.ts). Listed, but nobody can enroll.
   const isComingSoon = useCallback((course: Course) => isComingSoonCourse(course), []);
 
   const isAvailableSectionCourse = useCallback(
@@ -685,7 +685,7 @@ export default function CoursesMenu() {
       ) : null}
 
       {!isLoadingCourses && shownUpcoming.length ? (
-        <CourseSection title={t("Coming soon")} count={shownUpcoming.length} hint={t("Enrolment opens later")}>
+        <CourseSection title={t("Coming soon")} count={shownUpcoming.length} hint={t("Enrollment opens later")}>
           {shownUpcoming.map((course) => (
             <CourseCard
               key={course.id}
@@ -830,7 +830,7 @@ export default function CoursesMenu() {
               {isSelectedComingSoon && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm text-[var(--foreground)]">
                   <p className="font-semibold">{t("Coming soon")}</p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">{t("This course is not open for enrolment yet. Check back once it opens.")}</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">{t("This course is not open for enrollment yet. Check back once it opens.")}</p>
                 </div>
               )}
 

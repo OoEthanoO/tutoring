@@ -618,12 +618,12 @@ export async function PATCH(request: NextRequest) {
     updatePayload.meeting_method_changed_at = new Date().toISOString();
   }
   if (comingSoon !== undefined) {
-    // Keeps the course under "Coming soon", closed to enrolment, even with
+    // Keeps the course under "Coming soon", closed to enrollment, even with
     // class dates (src/lib/comingSoon.ts).
     updatePayload.coming_soon = comingSoon;
   }
   if (unlisted !== undefined) {
-    // Hidden from the course list and closed to enrolment (src/lib/unlistedCourses.ts).
+    // Hidden from the course list and closed to enrollment (src/lib/unlistedCourses.ts).
     updatePayload.unlisted = unlisted;
   }
   if (description !== undefined) {

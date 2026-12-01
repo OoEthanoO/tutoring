@@ -3,7 +3,7 @@
  * `courses.unlisted`, ticked by the trio in Manage courses.
  * - The course list shows one only to management, its tutor and co-tutor, and
  *   its enrolled students (`GET /api/courses`).
- * - Nobody can enrol themselves or ask to; management adds students directly.
+ * - Nobody can enroll themselves or ask to; management adds students directly.
  * - The public impact numbers leave it out.
  */
 export type UnlistedCourse = {
@@ -22,4 +22,4 @@ export function canSeeUnlistedCourse(
   return course.created_by === viewer.userId || course.co_tutor_id === viewer.userId;
 }
 
-export const UNLISTED_ENROL_ERROR = "This course is not open for enrolment.";
+export const UNLISTED_ENROL_ERROR = "This course is not open for enrollment.";
