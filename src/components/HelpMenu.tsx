@@ -12,7 +12,7 @@ function fill(text: string, elements: Record<string, ReactNode>): ReactNode {
 }
 
 export default function HelpMenu() {
-    const { t, lang } = useI18n();
+    const { t } = useI18n();
     const bold = (text: string) => <span className="font-semibold text-[var(--foreground)]">{text}</span>;
     const [contactEmail, setContactEmail] = useState("yanlearnorg@gmail.com");
 
@@ -119,44 +119,16 @@ export default function HelpMenu() {
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        {fill(t("Once approved, {checkEmail}. You must also {connectDiscord} to participate — see the instructions below."), {
+                        {fill(t("Once approved, {checkEmail}. Classes take place live on the YanLearn website: when it is time, open {myClasses} and click {joinClass}."), {
                             checkEmail: bold(t("check your email for instructions on how to attend your classes")),
-                            connectDiscord: bold(t("connect to Discord")),
+                            myClasses: bold(t("\"My classes\"")),
+                            joinClass: bold(t("\"Join class\"")),
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
                         {fill(t("When a course ends, a short, optional feedback form appears at the top of {myEnrollments} for 30 days, and we send one email about it. Every question is optional. Your tutor sees your answers without your name; YanLearn's leadership sees your name, so we can follow up if something went wrong."), {
                             myEnrollments: bold(t("\"My enrollments\"")),
                         })}
-                    </p>
-                </div>
-
-                {/* Discord Section */}
-                <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-5">
-                    <header className="space-y-1">
-                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
-                            {t("Community")}
-                        </p>
-                        <h3 className="text-base font-semibold text-[var(--foreground)]">
-                            {t("Join our Discord")}
-                        </h3>
-                    </header>
-                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        {t("We use Discord for essential communication between tutors and students. To join:")}
-                    </p>
-                    <ol className="list-decimal list-outside text-sm text-[var(--foreground)] space-y-1 pl-5">
-                        <li>{fill(t("Click your {profileCard} (upper right)."), { profileCard: <span className="font-semibold">{t("Profile Card")}</span> })}</li>
-                        <li>{fill(t("Select {connectDiscord}."), { connectDiscord: <span className="font-semibold">{t("Connect Discord")}</span> })}</li>
-                        <li>{t("Follow the prompts to authorize and join.")}</li>
-                    </ol>
-                    {/* The Chinese version below is always shown; Chinese readers need only that one. */}
-                    {lang !== "zh" ? (
-                        <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                            If you opened YanLearn from inside WeChat (or another chat app), connecting does not work there. Tap <span className="font-semibold">···</span> at the top right, choose <span className="font-semibold">Open in Browser</span>, then sign in and connect in Safari or Chrome.
-                        </p>
-                    ) : null}
-                    <p lang="zh-Hans" className="text-sm text-[var(--foreground)] leading-relaxed">
-                        如果您是在微信（或其他聊天软件）里打开 YanLearn 的，在那里无法连接 Discord。请点击右上角的 ···，选择“在浏览器打开”，然后在 Safari 或 Chrome 中登录并连接。
                     </p>
                 </div>
 

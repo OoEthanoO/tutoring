@@ -30,7 +30,7 @@ const zh: Record<string, string> = {
   "Open the course's donation link (the donation goes straight to SickKids), then send the short application form. A paid course says so on its card.":
     "打开课程的捐款链接（捐款直接汇给多伦多病童医院（SickKids）），然后提交简短的申请表。付费课程会在课程卡片上注明。",
   "Join your classes": "参加课程",
-  "Classes are live on Discord. You get a reminder before each one.": "课程在 Discord 上直播进行。每节课开始前您都会收到提醒。",
+  "Classes are live on the YanLearn website. You get a reminder before each one.": "课程在 YanLearn 网站上直播进行。每节课开始前您都会收到提醒。",
   "Education for all": "人人享有教育",
   "Online classes for Grades 6 to 12, taught by high school students.": "面向 6 至 12 年级的在线课程，由高中生授课。",
   "Live classes in a variety of subjects. Course donations are paid directly to SickKids.":
@@ -39,8 +39,8 @@ const zh: Record<string, string> = {
   "Meet the team": "认识我们的团队",
   "How it works": "报名流程",
   "About the program": "项目简介",
-  "All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term.":
-    "YanLearn 的导师都是在读的 IB/AP 高中生，在各自教授的科目上成绩优异。我们通过 Discord 在线上课，每学期 10 节课，报名需要捐款。",
+  "All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. Our classes are live online classes on the YanLearn website, with a requirement of a donation fee to enjoy 10 lessons per term.":
+    "YanLearn 的导师都是在读的 IB/AP 高中生，在各自教授的科目上成绩优异。课程在 YanLearn 网站上在线直播，每学期 10 节课，报名需要捐款。",
   "As of {date}, more than {hours} hours have been taught, and there have been more than {enrolments} enrolments in our program.":
     "截至{date}，我们已授课超过 {hours} 小时，项目报名超过 {enrolments} 人次。",
   "The \"Coding for SickKids\" fundraising campaign initiated by Yan is operated by the SickKids Fundraising platform, where any donations are paid directly to hospitals.":
@@ -122,20 +122,14 @@ const zh: Record<string, string> = {
     "提交后，请前往{myEnrollments}。在创始人审核您的申请期间，报名状态会显示为{underReview}。申请通过或未通过时，您都会收到邮件通知。",
   "\"My enrollments\"": "“我的报名”",
   "\"Under Review\"": "“审核中”",
-  "Once approved, {checkEmail}. You must also {connectDiscord} to participate — see the instructions below.":
-    "申请通过后，{checkEmail}。您还必须{connectDiscord}才能上课，具体方法见下方说明。",
+  "Once approved, {checkEmail}. Classes take place live on the YanLearn website: when it is time, open {myClasses} and click {joinClass}.":
+    "申请通过后，{checkEmail}。课程在 YanLearn 网站上直播进行：到上课时间时，打开{myClasses}，点击{joinClass}。",
+  "\"My classes\"": "“我的课”",
+  "\"Join class\"": "“进入课堂”",
   "check your email for instructions on how to attend your classes": "请查看邮箱中关于如何上课的说明",
-  "connect to Discord": "连接 Discord",
   "When a course ends, a short, optional feedback form appears at the top of {myEnrollments} for 30 days, and we send one email about it. Every question is optional. Your tutor sees your answers without your name; YanLearn's leadership sees your name, so we can follow up if something went wrong.":
     "课程结束后，{myEnrollments}页面顶部会出现一份简短的反馈表，保留 30 天，我们也会就此发送一封邮件。反馈表可填可不填，每个问题都是选答。导师看到的答案不带您的姓名；YanLearn 的管理层能看到您的姓名，以便在出现问题时跟进。",
-  "Community": "社区",
-  "Join our Discord": "加入我们的 Discord",
-  "We use Discord for essential communication between tutors and students. To join:": "导师和学生之间的重要沟通都通过 Discord 进行。加入方法：",
-  "Click your {profileCard} (upper right).": "点击右上角的{profileCard}。",
-  "Profile Card": "个人资料卡片",
-  "Select {connectDiscord}.": "选择{connectDiscord}。",
   "Connect Discord": "连接 Discord",
-  "Follow the prompts to authorize and join.": "按照提示完成授权并加入。",
   "Still need help?": "还需要帮助？",
   "Email us at {email}": "请发邮件至 {email}",
 

@@ -89,7 +89,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
     },
     {
       title: t("Join your classes"),
-      text: t("Classes are live on Discord. You get a reminder before each one."),
+      text: t("Classes are live on the YanLearn website. You get a reminder before each one."),
       icon: (
         <>
           <rect x="3" y="6" width="13" height="12" rx="2.5" />
@@ -162,7 +162,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
             {t("YanLearn is a free online tutoring platform. Originally launched in July 2023 as Ethan's Coding Classroom, it has expanded to include multiple passionate tutors teaching a variety of subjects to students in grades 6-12.")}
           </p>
           <p className="text-sm text-[var(--muted)]">
-            {t("All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term.")}{" "}
+            {t("All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. Our classes are live online classes on the YanLearn website, with a requirement of a donation fee to enjoy 10 lessons per term.")}{" "}
             {impact
               ? t("As of {date}, more than {hours} hours have been taught, and there have been more than {enrolments} enrolments in our program.", {
                   date: asOf ?? "",
