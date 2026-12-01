@@ -7,6 +7,8 @@ import Footer from "@/components/Footer";
 import { getSessionUser } from "@/lib/authServer";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { getMaintenanceMode } from "@/lib/siteSettings";
+import LanguageToggle from "@/lib/i18n/LanguageToggle";
+import { getServerT } from "@/lib/i18n/server";
 
 export default async function Home() {
   const cookieStore = await cookies();
@@ -16,24 +18,25 @@ export default async function Home() {
   const isFounderUser = isFounder(role);
   const maintenanceEnabled = await getMaintenanceMode();
   const showMaintenance = maintenanceEnabled && !isFounderUser;
+  const t = await getServerT();
 
   if (showMaintenance) {
     return (
       <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
         <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col items-center justify-center gap-6 px-6 py-10 text-center">
-          <h1 className="text-2xl font-semibold">Website under maintenance</h1>
+          <h1 className="text-2xl font-semibold">{t("Website under maintenance")}</h1>
           <p className="max-w-xl text-sm text-[var(--muted)]">
-            The website is currently under maintenance. Please try again later.
+            {t("The website is currently under maintenance. Please try again later.")}
           </p>
           <div className="space-y-2">
             <p className="text-xs text-[var(--muted)]">
-              Founder access is still available.
+              {t("Founder access is still available.")}
             </p>
             <Link
               href="/login"
               className="inline-flex rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
             >
-              Founder sign in
+              {t("Founder sign in")}
             </Link>
           </div>
         </div>
@@ -64,6 +67,7 @@ export default async function Home() {
             YanLearn
           </h1>
           <div className="flex flex-wrap items-center gap-4">
+            <LanguageToggle />
             <AuthStatusActions />
           </div>
         </div>

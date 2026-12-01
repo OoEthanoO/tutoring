@@ -12,10 +12,12 @@ import {
 } from "@/lib/authClient";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import AccountCard from "@/components/AccountCard";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const discordServerInviteUrl = "https://discord.gg/yDMdWcs64R";
 
 export default function AuthStatusActions() {
+  const { t } = useI18n();
   const [isSignedIn, setIsSignedIn] = useState<boolean | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -225,7 +227,7 @@ export default function AuthStatusActions() {
     const saveName = async () => {
       const nextName = fullNameDraft.trim();
       if (!nextName) {
-        setNameStatus({ type: "error", message: "Name cannot be empty." });
+        setNameStatus({ type: "error", message: t("Name cannot be empty.") });
         return;
       }
 
@@ -244,13 +246,13 @@ export default function AuthStatusActions() {
           | null;
         setNameStatus({
           type: "error",
-          message: payload?.error ?? "Unable to update name.",
+          message: payload?.error ?? t("Unable to update name."),
         });
         setIsSavingName(false);
         return;
       }
 
-      setNameStatus({ type: "success", message: "Name updated." });
+      setNameStatus({ type: "success", message: t("Name updated.") });
       setTimeout(() => {
         setIsEditNameOpen(false);
         setIsSavingName(false);
@@ -277,12 +279,12 @@ export default function AuthStatusActions() {
             | null;
           // Reverting without saying why reads as the click doing nothing.
           setReminderEmailsOn(!next);
-          setReminderEmailsError(payload?.error ?? `Could not save (HTTP ${response.status}).`);
+          setReminderEmailsError(payload?.error ?? t("Could not save (HTTP {status}).", { status: response.status }));
         }
       } catch (error) {
         setReminderEmailsOn(!next);
         setReminderEmailsError(
-          error instanceof Error ? error.message : "Could not reach the server."
+          error instanceof Error ? error.message : t("Could not reach the server.")
         );
       } finally {
         setIsSavingReminderEmails(false);
@@ -319,13 +321,13 @@ export default function AuthStatusActions() {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
         setLegalNameStatus({
           type: "error",
-          message: payload?.error ?? "Unable to update legal name.",
+          message: payload?.error ?? t("Unable to update legal name."),
         });
         setIsSavingLegalName(false);
         return;
       }
 
-      setLegalNameStatus({ type: "success", message: "Legal name updated." });
+      setLegalNameStatus({ type: "success", message: t("Legal name updated.") });
       setTimeout(() => {
         setIsEditLegalNameOpen(false);
         setIsSavingLegalName(false);
@@ -399,13 +401,13 @@ export default function AuthStatusActions() {
           | null;
         setDiscordStatus({
           type: "error",
-          message: payload?.error ?? "Unable to disconnect Discord account.",
+          message: payload?.error ?? t("Unable to disconnect Discord account."),
         });
         setIsDisconnectingDiscord(false);
         return;
       }
 
-      setDiscordStatus({ type: "success", message: "Discord account disconnected." });
+      setDiscordStatus({ type: "success", message: t("Discord account disconnected.") });
       setIsDisconnectingDiscord(false);
       setIsMenuOpen(false);
       broadcastAuthChange();
@@ -423,7 +425,7 @@ export default function AuthStatusActions() {
                 disabled={isStoppingImpersonation}
                 className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {isStoppingImpersonation ? "Stopping..." : "Stop impersonating"}
+                {isStoppingImpersonation ? t("Stopping...") : t("Stop impersonating")}
               </button>
             ) : null}
             <button
@@ -431,7 +433,7 @@ export default function AuthStatusActions() {
               onClick={openNameEditor}
               className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)]"
             >
-              Edit name
+              {t("Edit name")}
             </button>
             {isUserExecutive ? (
               <button
@@ -439,7 +441,7 @@ export default function AuthStatusActions() {
                 onClick={openLegalNameEditor}
                 className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)]"
               >
-                Edit legal name
+                {t("Edit legal name")}
               </button>
             ) : null}
             {canToggleReminderEmails ? (
@@ -447,17 +449,17 @@ export default function AuthStatusActions() {
                 type="button"
                 onClick={toggleReminderEmails}
                 disabled={isSavingReminderEmails}
-                title="The 24-hour, 1-hour and 15-minute reminder emails for classes you teach. Your students always receive theirs."
+                title={t("The 24-hour, 1-hour and 15-minute reminder emails for classes you teach. Your students always receive theirs.")}
                 className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                <span className="whitespace-nowrap">Reminder emails</span>
+                <span className="whitespace-nowrap">{t("Reminder emails")}</span>
                 <span
                   className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${reminderEmailsOn
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                     : "border-[var(--border)] text-[var(--muted)]"
                     }`}
                 >
-                  {isSavingReminderEmails ? "..." : reminderEmailsOn ? "On" : "Off"}
+                  {isSavingReminderEmails ? "..." : reminderEmailsOn ? t("On") : t("Off")}
                 </span>
               </button>
             ) : null}
@@ -473,7 +475,7 @@ export default function AuthStatusActions() {
                 disabled={isDisconnectingDiscord}
                 className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {isDisconnectingDiscord ? "Disconnecting..." : "Disconnect Discord"}
+                {isDisconnectingDiscord ? t("Disconnecting...") : t("Disconnect Discord")}
               </button>
             ) : isDiscordRetired ? null : (
               <button
@@ -485,7 +487,7 @@ export default function AuthStatusActions() {
                   : "text-[var(--foreground)] hover:bg-[var(--border)]"
                   } ${isCheckingEnrollment ? "opacity-50 cursor-not-allowed" : ""}`}
               >
-                {isCheckingEnrollment ? "Checking..." : "Connect Discord"}
+                {isCheckingEnrollment ? t("Checking...") : t("Connect Discord")}
               </button>
             )}
             {isDiscordRetired ? null : (
@@ -517,7 +519,7 @@ export default function AuthStatusActions() {
                   : "cursor-not-allowed text-[var(--muted)] opacity-50"
                   }`}
               >
-                Join Discord Server
+                {t("Join Discord Server")}
               </button>
             </div>
             )}
@@ -527,7 +529,7 @@ export default function AuthStatusActions() {
               disabled={isSigningOut}
               className="w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSigningOut ? "Signing out..." : "Sign out"}
+              {isSigningOut ? t("Signing out...") : t("Sign out")}
             </button>
           </div>
         ) : null}
@@ -559,14 +561,13 @@ export default function AuthStatusActions() {
             <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Confirm
+                  {t("Confirm")}
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--foreground)]">
-                  Disconnect Discord?
+                  {t("Disconnect Discord?")}
                 </h3>
                 <p className="text-sm text-[var(--muted)]">
-                  If you disconnect, you will be kicked from the YanLearn Discord
-                  server.
+                  {t("If you disconnect, you will be kicked from the YanLearn Discord server.")}
                 </p>
               </div>
               <div className="flex justify-end gap-2">
@@ -576,7 +577,7 @@ export default function AuthStatusActions() {
                   disabled={isDisconnectingDiscord}
                   className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -587,7 +588,7 @@ export default function AuthStatusActions() {
                     : "border-red-500 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                     }`}
                 >
-                  {isDisconnectingDiscord ? "Disconnecting..." : "Disconnect"}
+                  {isDisconnectingDiscord ? t("Disconnecting...") : t("Disconnect")}
                 </button>
               </div>
             </div>
@@ -657,13 +658,13 @@ export default function AuthStatusActions() {
             <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Confirm
+                  {t("Confirm")}
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--foreground)]">
-                  Connect to Discord?
+                  {t("Connect to Discord?")}
                 </h3>
                 <p className="text-sm text-[var(--muted)]">
-                  You are not currently enrolled in any courses. Do you still want to connect to Discord?
+                  {t("You are not currently enrolled in any courses. Do you still want to connect to Discord?")}
                 </p>
               </div>
               <div className="flex justify-end gap-2">
@@ -672,14 +673,14 @@ export default function AuthStatusActions() {
                   onClick={() => setIsConnectConfirmOpen(false)}
                   className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={proceedWithDiscordConnection}
                   className="rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
                 >
-                  Connect Anyway
+                  {t("Connect Anyway")}
                 </button>
               </div>
             </div>
@@ -705,10 +706,10 @@ export default function AuthStatusActions() {
             <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Account
+                  {t("Account")}
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--foreground)]">
-                  Update your name
+                  {t("Update your name")}
                 </h3>
               </div>
               <input
@@ -734,7 +735,7 @@ export default function AuthStatusActions() {
                   onClick={closeNameEditor}
                   className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -745,7 +746,7 @@ export default function AuthStatusActions() {
                     : "text-[var(--foreground)] hover:bg-[var(--border)]"
                     }`}
                 >
-                  {isSavingName ? "Saving..." : "Save"}
+                  {isSavingName ? t("Saving...") : t("Save")}
                 </button>
               </div>
             </div>
@@ -771,17 +772,17 @@ export default function AuthStatusActions() {
             <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Account
+                  {t("Account")}
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--foreground)]">
-                  Update your legal name
+                  {t("Update your legal name")}
                 </h3>
               </div>
               <input
                 type="text"
                 value={legalNameDraft}
                 onChange={(event) => setLegalNameDraft(event.target.value)}
-                placeholder="Optional"
+                placeholder={t("Optional")}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
               />
               {legalNameStatus.type !== "idle" ? (
@@ -801,7 +802,7 @@ export default function AuthStatusActions() {
                   onClick={closeLegalNameEditor}
                   className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -812,7 +813,7 @@ export default function AuthStatusActions() {
                     : "text-[var(--foreground)] hover:bg-[var(--border)]"
                     }`}
                 >
-                  {isSavingLegalName ? "Saving..." : "Save"}
+                  {isSavingLegalName ? t("Saving...") : t("Save")}
                 </button>
               </div>
             </div>
@@ -827,12 +828,13 @@ export default function AuthStatusActions() {
       href="/login"
       className="rounded border border-[var(--border)] px-3 py-2 text-sm transition hover:border-[var(--foreground)]"
     >
-      Sign in
+      {t("Sign in")}
     </Link>
   );
 }
 
 export function AuthStatusLink() {
+  const { t } = useI18n();
   const [isSignedIn, setIsSignedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -852,7 +854,7 @@ export function AuthStatusLink() {
 
   return (
     <Link href="/login" className="transition hover:text-[#1b140f]">
-      Login
+      {t("Login")}
     </Link>
   );
 }

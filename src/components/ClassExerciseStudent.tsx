@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, type ExerciseState } from "@/lib/classExercises";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const card = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7";
 const code = "whitespace-pre-wrap break-words font-mono text-sm leading-relaxed [tab-size:4]";
@@ -10,6 +11,7 @@ const button = "rounded-full border border-[var(--border)] px-5 py-2 text-sm fon
 type LoadFailure = { kind: "signin" | "enrollment" | "missing" | "connection"; message: string };
 
 export default function ClassExerciseStudent({ classId }: { classId: string }) {
+  const { t, locale } = useI18n();
   const [data, setData] = useState<ExerciseState | null>(null);
   const [error, setError] = useState("");
   const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
@@ -104,48 +106,48 @@ export default function ClassExerciseStudent({ classId }: { classId: string }) {
   };
 
   return <main className="mx-auto min-h-screen max-w-4xl space-y-6 px-5 py-8 pb-24 text-[var(--foreground)]">
-    <nav className="flex items-center justify-between"><Link href="/" className="text-lg font-semibold">YanLearn</Link><span className="text-sm text-[var(--muted)]">Class exercises</span></nav>
+    <nav className="flex items-center justify-between"><Link href="/" className="text-lg font-semibold">YanLearn</Link><span className="text-sm text-[var(--muted)]">{t("Class exercises")}</span></nav>
     <header className="space-y-2">
-      <h1 className="text-2xl font-semibold">{data?.courseTitle || "In-class exercises"}</h1>
-      {data && <p className="text-[var(--muted)]">{data.classTitle} · {new Date(data.startsAt).toLocaleDateString()}</p>}
-      <p className="text-sm text-[var(--muted)]">Keep this page open for every question. Your answers are private to you and your tutors.</p>
+      <h1 className="text-2xl font-semibold">{data?.courseTitle || t("In-class exercises")}</h1>
+      {data && <p className="text-[var(--muted)]">{data.classTitle} · {new Date(data.startsAt).toLocaleDateString(locale)}</p>}
+      <p className="text-sm text-[var(--muted)]">{t("Keep this page open for every question. Your answers are private to you and your tutors.")}</p>
     </header>
     {loadFailure && <div role="status" className={card}>
       {loadFailure.kind === "signin" ? <>
-        <p>Sign in to answer this class&apos;s exercises.</p>
-        <Link className={`${button} mt-4 inline-block`} href={`/login?next=${encodeURIComponent(`/class-exercises/${classId}`)}`}>Sign in to YanLearn</Link>
+        <p>{t("Sign in to answer this class's exercises.")}</p>
+        <Link className={`${button} mt-4 inline-block`} href={`/login?next=${encodeURIComponent(`/class-exercises/${classId}`)}`}>{t("Sign in to YanLearn")}</Link>
       </> : loadFailure.kind === "enrollment" ? <>
-        <p>This YanLearn account does not have an approved enrollment in this course.</p>
-        <p className="mt-2 text-sm text-[var(--muted)]">Check My enrollments. If you enrolled using another account, return to YanLearn, sign out, and sign in with that account&apos;s email. Then reopen this class link. Being in the Discord channel does not give another website account access.</p>
-        <p className="mt-2 text-sm text-[var(--muted)]">If your enrollment is approved on this account, ask your tutor or YanLearn staff for help.</p>
-        <Link className={`${button} mt-4 inline-block`} href="/?menu=enrolled_courses">My enrollments</Link>
+        <p>{t("This YanLearn account does not have an approved enrollment in this course.")}</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">{t("Check My enrollments. If you enrolled using another account, return to YanLearn, sign out, and sign in with that account's email. Then reopen this class link. Being in the Discord channel does not give another website account access.")}</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">{t("If your enrollment is approved on this account, ask your tutor or YanLearn staff for help.")}</p>
+        <Link className={`${button} mt-4 inline-block`} href="/?menu=enrolled_courses">{t("My enrollments")}</Link>
       </> : loadFailure.kind === "missing" ? <>
-        <p>This class exercise link is unavailable.</p>
-        <p className="mt-2 text-sm text-[var(--muted)]">Ask your tutor for the link to the current class.</p>
+        <p>{t("This class exercise link is unavailable.")}</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">{t("Ask your tutor for the link to the current class.")}</p>
       </> : <>
-        <p>{loadFailure.message}</p>
-        <p className="mt-2 text-sm text-[var(--muted)]">Submissions are disabled until the connection is restored. Your unsent answer stays here.</p>
+        <p>{t(loadFailure.message)}</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">{t("Submissions are disabled until the connection is restored. Your unsent answer stays here.")}</p>
       </>}
     </div>}
-    {!data && !loadFailure && <p role="status">Loading class…</p>}
-    {data && !question && <section className={card}><h2 className="text-lg font-semibold">Waiting for your tutor</h2><p className="mt-2 text-[var(--muted)]">The first question will appear here when your tutor shares it.</p></section>}
+    {!data && !loadFailure && <p role="status">{t("Loading class…")}</p>}
+    {data && !question && <section className={card}><h2 className="text-lg font-semibold">{t("Waiting for your tutor")}</h2><p className="mt-2 text-[var(--muted)]">{t("The first question will appear here when your tutor shares it.")}</p></section>}
     {question && <section className={`${card} space-y-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 aria-live="polite" className="text-lg font-semibold">Question {question.number}</h2>
-        <span role="timer" aria-label={open ? `${remaining} seconds remaining` : "Submissions closed"} className="rounded-full border border-[var(--border)] px-4 py-2 font-mono text-lg tabular-nums">
-          {open ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} left` : "Submissions closed"}
+        <h2 aria-live="polite" className="text-lg font-semibold">{t("Question {number}", { number: question.number })}</h2>
+        <span role="timer" aria-label={open ? t("{seconds} seconds remaining", { seconds: remaining }) : t("Submissions closed")} className="rounded-full border border-[var(--border)] px-4 py-2 font-mono text-lg tabular-nums">
+          {open ? t("{time} left", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` }) : t("Submissions closed")}
         </span>
       </div>
       <pre className={code}>{question.prompt}</pre>
-      {!open && <p className="text-sm text-[var(--muted)]">This question is frozen. Your tutor can still mark answers and give feedback.</p>}
-      {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">Tutor preview. Enrolled students can submit here; manage responses in Recorder.</p>}
+      {!open && <p className="text-sm text-[var(--muted)]">{t("This question is frozen. Your tutor can still mark answers and give feedback.")}</p>}
+      {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">{t("Tutor preview. Enrolled students can submit here; manage responses in Recorder.")}</p>}
       {latest && <div aria-live="polite" className="space-y-2 rounded-xl bg-[var(--surface-muted)] p-4">
-        <p className="font-semibold">{latest.status === "correct" ? "Correct — you’re done!" : latest.status === "incorrect" ? "Incorrect — review your tutor’s feedback" : "Answer received — waiting for feedback"}</p>
+        <p className="font-semibold">{latest.status === "correct" ? t("Correct — you’re done!") : latest.status === "incorrect" ? t("Incorrect — review your tutor’s feedback") : t("Answer received — waiting for feedback")}</p>
         {latest.feedback && <pre className={code}>{latest.feedback}</pre>}
-        {latest.status === "incorrect" && <p className="text-sm text-[var(--muted)]">{open ? "You can revise your answer and resubmit before the timer ends." : "The timer has ended. No more submissions are allowed for this question."}</p>}
+        {latest.status === "incorrect" && <p className="text-sm text-[var(--muted)]">{open ? t("You can revise your answer and resubmit before the timer ends.") : t("The timer has ended. No more submissions are allowed for this question.")}</p>}
       </div>}
       {data?.canSubmit && <form className="space-y-3" onSubmit={submit}>
-        <label className="block font-semibold" htmlFor="exercise-answer">Your answer</label>
+        <label className="block font-semibold" htmlFor="exercise-answer">{t("Your answer")}</label>
         <textarea id="exercise-answer" rows={10} maxLength={30000} spellCheck={false} autoCapitalize="off" autoCorrect="off"
           className={`${code} w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 disabled:opacity-60`}
           value={canSubmit ? answer : (drafts[question.id] ?? latest?.answer ?? answer)} disabled={!canSubmit || busy}
@@ -158,17 +160,21 @@ export default function ClassExerciseStudent({ classId }: { classId: string }) {
             setAnswer(input.value.slice(0, start) + "    " + input.value.slice(input.selectionEnd));
             requestAnimationFrame(() => input.setSelectionRange(start + 4, start + 4));
           }} />
-        <p className="text-xs text-[var(--muted)]">Line breaks and indentation are preserved. Tab inserts four spaces; Shift+Tab moves to the previous control.</p>
-        <button className={button} disabled={!canSubmit || busy || !answer.trim()}>{busy ? "Submitting…" : latest ? "Resubmit answer" : "Submit answer"}</button>
-        {error && !loadFailure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <p className="text-xs text-[var(--muted)]">{t("Line breaks and indentation are preserved. Tab inserts four spaces; Shift+Tab moves to the previous control.")}</p>
+        <button className={button} disabled={!canSubmit || busy || !answer.trim()}>{busy ? t("Submitting…") : latest ? t("Resubmit answer") : t("Submit answer")}</button>
+        {error && !loadFailure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
       </form>}
     </section>}
-    {!!data?.submissions.length && <section className="space-y-3"><h2 className="text-lg font-semibold">Your answers & feedback</h2>
+    {!!data?.submissions.length && <section className="space-y-3"><h2 className="text-lg font-semibold">{t("Your answers & feedback")}</h2>
       {[...data.submissions].reverse().map(submission => <details key={submission.id} className={card}>
-        <summary className="cursor-pointer font-medium">Question {data.questions.find(q => q.id === submission.question_id)?.number} · Attempt {submission.attempt} · {submission.status}</summary>
+        <summary className="cursor-pointer font-medium">{t("Question {number} · Attempt {attempt} · {status}", {
+          number: data.questions.find(q => q.id === submission.question_id)?.number ?? "",
+          attempt: submission.attempt,
+          status: submission.status === "correct" ? t("correct") : submission.status === "incorrect" ? t("incorrect") : t("pending"),
+        })}</summary>
         <pre className={`${code} mt-4 text-[var(--muted)]`}>{data.questions.find(q => q.id === submission.question_id)?.prompt}</pre>
         <pre className={`${code} mt-4`}>{submission.answer}</pre>
-        {submission.feedback && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="mb-2 font-semibold">Tutor feedback</p><pre className={code}>{submission.feedback}</pre></div>}
+        {submission.feedback && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="mb-2 font-semibold">{t("Tutor feedback")}</p><pre className={code}>{submission.feedback}</pre></div>}
       </details>)}
     </section>}
   </main>;

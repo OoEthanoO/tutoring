@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+/** Renders translated text with {name} placeholders replaced by elements, in the translation's word order. */
+function fill(text: string, elements: Record<string, ReactNode>): ReactNode {
+    return text.split(/(\{\w+\})/).map((part, index) => {
+        const name = /^\{(\w+)\}$/.exec(part)?.[1];
+        return <Fragment key={index}>{name && name in elements ? elements[name] : part}</Fragment>;
+    });
+}
 
 export default function HelpMenu() {
+    const { t, lang } = useI18n();
+    const bold = (text: string) => <span className="font-semibold text-[var(--foreground)]">{text}</span>;
     const [contactEmail, setContactEmail] = useState("yanlearnorg@gmail.com");
 
     useEffect(() => {
@@ -17,16 +28,16 @@ export default function HelpMenu() {
         <section className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
             <header className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                    Support
+                    {t("Support")}
                 </p>
                 <h2 className="text-lg font-semibold text-[var(--foreground)]">
-                    How to enroll in a course
+                    {t("How to enroll in a course")}
                 </h2>
             </header>
 
             <div className="space-y-3">
                 <p className="text-sm font-semibold text-[var(--foreground)]">
-                    Video Walkthrough
+                    {t("Video Walkthrough")}
                 </p>
                 <div className="overflow-hidden rounded-xl border border-[var(--border)]">
                     <video
@@ -37,7 +48,7 @@ export default function HelpMenu() {
                     >
                         <source src="/images/help/enroll-walkthrough.mp4" type="video/mp4" />
                         <source src="/images/help/enroll-walkthrough.mov" type="video/quicktime" />
-                        Your browser does not support the video tag.
+                        {t("Your browser does not support the video tag.")}
                     </video>
                 </div>
             </div>
@@ -46,12 +57,14 @@ export default function HelpMenu() {
                 {/* Step 1 */}
                 <div className="space-y-3">
                     <p className="text-sm font-semibold text-[var(--foreground)]">
-                        Step 1: Create an Account
+                        {t("Step 1: Create an Account")}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        Click <span className="font-semibold text-[var(--foreground)]">&quot;Sign in&quot;</span> in the upper right corner to register a new account or use an existing one.
+                        {fill(t("Click {signIn} in the upper right corner to register a new account or use an existing one."), {
+                            signIn: bold(t("\"Sign in\"")),
+                        })}
                         <span className="block mt-2 text-xs text-[var(--muted)] italic">
-                            Note: If a parent is registering for multiple children, please use separate accounts for each child. Each student must have their own account.
+                            {t("Note: If a parent is registering for multiple children, please use separate accounts for each child. Each student must have their own account.")}
                         </span>
                     </p>
                 </div>
@@ -59,26 +72,37 @@ export default function HelpMenu() {
                 {/* Step 2 */}
                 <div className="space-y-3">
                     <p className="text-sm font-semibold text-[var(--foreground)]">
-                        Step 2: Choose and Enroll
+                        {t("Step 2: Choose and Enroll")}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        Open the <span className="font-semibold text-[var(--foreground)]">&quot;Courses&quot;</span> tab. You can search, or filter by subject and by courses with spots available. Click on the course card you are interested in. This will open the course details page where you can review the tutor, schedule, and course details.
+                        {fill(t("Open the {courses} tab. You can search, or filter by subject and by courses with spots available. Click on the course card you are interested in. This will open the course details page where you can review the tutor, schedule, and course details."), {
+                            courses: bold(t("\"Courses\"")),
+                        })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        Inside the course details page, follow these steps:
+                        {t("Inside the course details page, follow these steps:")}
                     </p>
                     <ul className="list-disc list-outside text-sm text-[var(--foreground)] space-y-2 pl-5">
                         <li>
-                            If the course requires a donation, click <span className="font-semibold text-[var(--foreground)]">&quot;Open Donation Link&quot;</span> to make your course donation.
+                            {fill(t("If the course requires a donation, click {button} to make your course donation."), {
+                                button: bold(t("\"Open Donation Link\"")),
+                            })}
                         </li>
                         <li>
-                            If it is a <span className="font-semibold text-[var(--foreground)]">paid course</span>, there is no donation. Send the course fee directly to the tutor using the payment details shown, then tick <span className="font-semibold text-[var(--foreground)]">&quot;I have sent the payment to the tutor&quot;</span>. The fee goes to the tutor, not to YanLearn and not to SickKids, and the tutor confirms that it arrived before your request is reviewed.
+                            {fill(t("If it is a {paidCourse}, there is no donation. Send the course fee directly to the tutor using the payment details shown, then tick {checkbox}. The fee goes to the tutor, not to YanLearn and not to SickKids, and the tutor confirms that it arrived before your request is reviewed."), {
+                                paidCourse: bold(t("paid course")),
+                                checkbox: bold(t("\"I have sent the payment to the tutor\"")),
+                            })}
                         </li>
                         <li>
-                            Fill out the <span className="font-semibold text-[var(--foreground)]">Student Application Form</span> embedded below.
+                            {fill(t("Fill out the {form} embedded below."), {
+                                form: bold(t("Student Application Form")),
+                            })}
                         </li>
                         <li>
-                            Once all steps are complete, click <span className="font-semibold text-[var(--foreground)]">&quot;Submit Enrollment Request&quot;</span>.
+                            {fill(t("Once all steps are complete, click {button}."), {
+                                button: bold(t("\"Submit Enrollment Request\"")),
+                            })}
                         </li>
                     </ul>
                 </div>
@@ -86,16 +110,24 @@ export default function HelpMenu() {
                 {/* Step 3 */}
                 <div className="space-y-3">
                     <p className="text-sm font-semibold text-[var(--foreground)]">
-                        Step 3: Track Status
+                        {t("Step 3: Track Status")}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        After submitting, navigate to <span className="font-semibold text-[var(--foreground)]">&quot;My enrollments&quot;</span>. Your registration will show as <span className="font-semibold text-amber-600">&quot;Under Review&quot;</span> while our founder reviews your application. You will receive an email notification upon approval or rejection.
+                        {fill(t("After submitting, navigate to {myEnrollments}. Your registration will show as {underReview} while our founder reviews your application. You will receive an email notification upon approval or rejection."), {
+                            myEnrollments: bold(t("\"My enrollments\"")),
+                            underReview: <span className="font-semibold text-amber-600">{t("\"Under Review\"")}</span>,
+                        })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        Once approved, <span className="font-semibold text-[var(--foreground)]">check your email for instructions on how to attend your classes</span>. You must also <span className="font-semibold text-[var(--foreground)]">connect to Discord</span> to participate — see the instructions below.
+                        {fill(t("Once approved, {checkEmail}. You must also {connectDiscord} to participate — see the instructions below."), {
+                            checkEmail: bold(t("check your email for instructions on how to attend your classes")),
+                            connectDiscord: bold(t("connect to Discord")),
+                        })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        When a course ends, a short, optional feedback form appears at the top of <span className="font-semibold text-[var(--foreground)]">&quot;My enrollments&quot;</span> for 30 days, and we send one email about it. Every question is optional. Your tutor sees your answers without your name; YanLearn&apos;s leadership sees your name, so we can follow up if something went wrong.
+                        {fill(t("When a course ends, a short, optional feedback form appears at the top of {myEnrollments} for 30 days, and we send one email about it. Every question is optional. Your tutor sees your answers without your name; YanLearn's leadership sees your name, so we can follow up if something went wrong."), {
+                            myEnrollments: bold(t("\"My enrollments\"")),
+                        })}
                     </p>
                 </div>
 
@@ -103,23 +135,26 @@ export default function HelpMenu() {
                 <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-5">
                     <header className="space-y-1">
                         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--muted)]">
-                            Community
+                            {t("Community")}
                         </p>
                         <h3 className="text-base font-semibold text-[var(--foreground)]">
-                            Join our Discord
+                            {t("Join our Discord")}
                         </h3>
                     </header>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        We use Discord for essential communication between tutors and students. To join:
+                        {t("We use Discord for essential communication between tutors and students. To join:")}
                     </p>
                     <ol className="list-decimal list-outside text-sm text-[var(--foreground)] space-y-1 pl-5">
-                        <li>Click your <span className="font-semibold">Profile Card</span> (upper right).</li>
-                        <li>Select <span className="font-semibold">Connect Discord</span>.</li>
-                        <li>Follow the prompts to authorize and join.</li>
+                        <li>{fill(t("Click your {profileCard} (upper right)."), { profileCard: <span className="font-semibold">{t("Profile Card")}</span> })}</li>
+                        <li>{fill(t("Select {connectDiscord}."), { connectDiscord: <span className="font-semibold">{t("Connect Discord")}</span> })}</li>
+                        <li>{t("Follow the prompts to authorize and join.")}</li>
                     </ol>
-                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        If you opened YanLearn from inside WeChat (or another chat app), connecting does not work there. Tap <span className="font-semibold">···</span> at the top right, choose <span className="font-semibold">Open in Browser</span>, then sign in and connect in Safari or Chrome.
-                    </p>
+                    {/* The Chinese version below is always shown; Chinese readers need only that one. */}
+                    {lang !== "zh" ? (
+                        <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                            If you opened YanLearn from inside WeChat (or another chat app), connecting does not work there. Tap <span className="font-semibold">···</span> at the top right, choose <span className="font-semibold">Open in Browser</span>, then sign in and connect in Safari or Chrome.
+                        </p>
+                    ) : null}
                     <p lang="zh-Hans" className="text-sm text-[var(--foreground)] leading-relaxed">
                         如果您是在微信（或其他聊天软件）里打开 YanLearn 的，在那里无法连接 Discord。请点击右上角的 ···，选择“在浏览器打开”，然后在 Safari 或 Chrome 中登录并连接。
                     </p>
@@ -127,16 +162,19 @@ export default function HelpMenu() {
 
                 <div className="space-y-3 pt-4 border-t border-[var(--border)]">
                     <p className="text-sm font-semibold text-[var(--foreground)]">
-                        Still need help?
+                        {t("Still need help?")}
                     </p>
                     <p className="text-sm text-[var(--foreground)]">
-                        Email us at{" "}
-                        <a
-                            href={`mailto:${contactEmail}`}
-                            className="font-semibold text-[var(--foreground)] underline decoration-2 decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--foreground)] transition-all"
-                        >
-                            {contactEmail}
-                        </a>
+                        {fill(t("Email us at {email}"), {
+                            email: (
+                                <a
+                                    href={`mailto:${contactEmail}`}
+                                    className="font-semibold text-[var(--foreground)] underline decoration-2 decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--foreground)] transition-all"
+                                >
+                                    {contactEmail}
+                                </a>
+                            ),
+                        })}
                     </p>
                 </div>
             </div>

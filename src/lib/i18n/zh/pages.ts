@@ -1,0 +1,60 @@
+// Standalone pages (privacy policy).
+const zh: Record<string, string> = {
+  // /privacy
+  "Privacy - YanLearn": "隐私政策 - YanLearn",
+  "What YanLearn collects, why, who sees it, and how to delete it.": "YanLearn 收集哪些信息、为什么收集、谁能看到，以及如何删除。",
+  "Back to YanLearn": "返回 YanLearn",
+  "Privacy": "隐私政策",
+  "Last updated {date}": "最后更新：{date}",
+  "YanLearn is a student-run tutoring organization. This page explains what we collect on this website and in the YanLearn app, why, who can see it, and how to have it deleted. Many of our students are under 18; if you are a parent or guardian, you can ask us anything below on your child's behalf.":
+    "YanLearn 是一个由学生运营的辅导组织。本页说明我们在本网站和 YanLearn 应用中收集哪些信息、为什么收集、谁能看到，以及如何申请删除。我们的许多学生未满 18 岁；如果您是家长或监护人，可以代表您的孩子就以下任何内容向我们提出询问或要求。",
+  "What we collect": "我们收集的信息",
+  "Your account:": "您的账户：",
+  "your name, email address and password (stored only as a one-way hash, so nobody can read it), and, if you give them, your grade and school.":
+    "您的姓名、邮箱和密码（密码只以单向哈希的形式保存，任何人都无法读取），以及您填写的年级和学校（如有）。",
+  "Course applications:": "课程申请：",
+  "what you fill in when you apply for a course, such as the student's name and a parent or guardian's name and phone number.":
+    "您申请课程时填写的内容，例如学生姓名，以及家长或监护人的姓名和电话号码。",
+  "Discord:": "Discord：",
+  "if you connect a Discord account, its user ID and username, so the right people get into the right class channels.":
+    "如果您连接了 Discord 账户，我们会保存它的用户 ID 和用户名，以便让对应的人进入对应的课程频道。",
+  "Classes:": "课程：",
+  "which courses you are in, attendance, and service hours for tutors. Classes held in the website's class rooms are recorded (audio, shared screens, the whiteboard and the tutor's camera) so the course's students can watch them again.":
+    "您参加了哪些课程、出勤记录，以及导师的服务时长。在网站在线课堂中进行的课程会被录像（包括音频、共享屏幕、白板和导师的摄像头画面），以便该课程的学生回看。",
+  "Messages:": "消息：",
+  "what you write in course chats, and any message you report to us.": "您在课程聊天中发送的内容，以及您向我们举报的任何消息。",
+  "Feedback:": "反馈：",
+  "the optional feedback form at the end of a course.": "课程结束时可选填写的反馈表。",
+  "Emails we send:": "我们发送的邮件：",
+  "a log of each email (who it went to, its subject, and whether it was delivered).": "每封邮件的记录（发给了谁、邮件主题，以及是否成功送达）。",
+  "We do not use advertising, analytics or tracking tools, on the website or in the app, and we never sell or rent anyone's information.":
+    "无论是网站还是应用，我们都不使用任何广告、数据分析或追踪工具，也绝不出售或出租任何人的信息。",
+  "Why we use it": "我们为什么使用这些信息",
+  "Only to run YanLearn: to let you into your courses and classes, send class reminders and updates, keep course chats safe, record tutors' volunteer hours, and improve our courses from your feedback.":
+    "仅用于运营 YanLearn：让您进入自己的课程和课堂、发送上课提醒和通知、维护课程聊天的安全、记录导师的志愿服务时长，并根据您的反馈改进课程。",
+  "Who can see it": "谁能看到这些信息",
+  "The tutors of a course see the names of its students, its chat, and its attendance.": "课程的导师能看到该课程学生的姓名、课程聊天和出勤记录。",
+  "Other students in a course see your name and what you write in its chat, and hear and see you in class if you speak or share.":
+    "同一课程的其他学生能看到您的姓名和您在课程聊天中发送的内容；如果您在课上发言或共享内容，他们也能听到、看到您。",
+  "YanLearn's management (our founder, CEO and COO) can see accounts, applications and reports, to run the organization and keep it safe.":
+    "YanLearn 的管理层（我们的创始人、首席执行官和首席运营官）能看到账户、申请和举报，以便运营组织并保障安全。",
+  "A few services help us run the site: an email delivery service sends our emails, a storage service holds class recordings, and Discord, if you use it, carries Discord classes. They receive only what they need to do that.":
+    "我们借助几项服务来运营网站：一家邮件发送服务为我们发送邮件，一家存储服务保存课程录像；如果您使用 Discord，Discord 会承载在 Discord 上进行的课程。这些服务只会收到完成各自工作所需的信息。",
+  "Money": "钱款",
+  "YanLearn never handles money or payment details. Donations go straight to SickKids through its own fundraising page, and a paid course's fee goes straight to its tutor.":
+    "YanLearn 从不经手任何钱款或付款信息。捐款通过多伦多病童医院（SickKids）自己的筹款页面直接汇给 SickKids，付费课程的费用则直接付给该课程的导师。",
+  "How long we keep it": "我们保存多久",
+  "Class recordings are deleted 7 days after the class. Everything else is kept while your account exists.":
+    "课程录像会在上课 7 天后删除。其他信息在您的账户存在期间一直保存。",
+  "Deleting your account": "删除账户",
+  "You can delete your account yourself in the YanLearn app (Account, then Delete Account), or ask us at {email}. Deleting it removes your account, applications, enrollments, attendance and other account data. Messages you wrote in course chats stay in those chats as \"Former member\", so other people's replies still make sense; ask us if you want them removed too.":
+    "您可以在 YanLearn 应用中自行删除账户（依次点击“Account”和“Delete Account”），也可以发邮件至 {email} 请我们删除。删除后，您的账户、申请、报名、出勤记录及其他账户数据都会被移除。您在课程聊天中发送的消息会以“Former member”（前成员）的名义保留在聊天中，以免他人的回复失去上下文；如果您希望这些消息也被删除，请告诉我们。",
+  "The YanLearn app": "YanLearn 应用",
+  "The app uses the same account and shows the same courses, chats and classes as the website. It keeps you signed in on your device, remembers people you block on that device, and sets class reminders on the device itself. It asks for the microphone (to speak in class) and the camera (for tutors) only when you use them.":
+    "应用使用与网站相同的账户，显示相同的课程、聊天和课堂。它会在您的设备上保持登录状态，在该设备上记住您屏蔽的人，并直接在设备上设置上课提醒。只有在您使用时，它才会请求麦克风权限（用于课上发言）和摄像头权限（供导师使用）。",
+  "Questions": "问题咨询",
+  "Email {email} with any question about your information, or to see, correct or delete it. If this page changes, the date at the top changes too.":
+    "如果您对自己的信息有任何疑问，或希望查看、更正或删除这些信息，请发邮件至 {email}。本页内容如有变更，顶部的日期也会随之更新。",
+};
+
+export default zh;

@@ -30,17 +30,22 @@ export const metadata: Metadata = {
 };
 
 import { NotificationProvider } from "@/components/Notification";
+import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { getServerLang } from "@/lib/i18n/server";
+import { langLocale } from "@/lib/i18n/lang";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getServerLang();
   return (
-    <html lang="en">
+    <html lang={langLocale(lang)}>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <I18nProvider initialLang={lang}>
         <NotificationProvider>
           <Suspense fallback={null}>
             <InAppBrowserBanner />
@@ -49,6 +54,7 @@ export default function RootLayout({
           </Suspense>
           {children}
         </NotificationProvider>
+        </I18nProvider>
       </body>
     </html>
   );

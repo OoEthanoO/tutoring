@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type NotificationType = "success" | "error" | "info";
 
@@ -26,6 +27,7 @@ export function useNotification() {
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const { t } = useI18n();
 
   const showNotification = useCallback((message: string, type: NotificationType = "info") => {
     const id = Math.random().toString(36).substring(2, 9);
@@ -65,6 +67,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             <p className="text-sm font-medium">{n.message}</p>
             <button
               onClick={() => setNotifications((prev) => prev.filter((notif) => notif.id !== n.id))}
+              aria-label={t("Dismiss")}
               className="ml-auto p-1 rounded-full hover:bg-black/5 transition"
             >
               <svg className="w-4 h-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">

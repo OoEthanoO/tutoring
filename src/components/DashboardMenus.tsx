@@ -18,6 +18,7 @@ import ManageMyCoursesMenu from "@/components/ManageMyCoursesMenu";
 import RolesManagerMenu from "@/components/RolesManagerMenu";
 import MyClassesMenu from "@/components/MyClassesMenu";
 import ChatMenu from "@/components/chat/ChatMenu";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { chatUnreadEvent } from "@/lib/courseChat";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import HelpMenu from "@/components/HelpMenu";
@@ -127,6 +128,7 @@ export default function DashboardMenus() {
     completed: boolean;
   } | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -247,7 +249,7 @@ export default function DashboardMenus() {
       }
 
       if (role === "student") {
-        alert("Events and forms are only accessible to executives and tutors.");
+        alert(t("Events and forms are only accessible to executives and tutors."));
         router.replace("/");
         return;
       }
@@ -261,7 +263,7 @@ export default function DashboardMenus() {
             const event = events.find((e) => e.id === deepLinkedEventId);
 
             if (!event) {
-              alert("Event not found or you don't have permission to view it.");
+              alert(t("Event not found or you don't have permission to view it."));
               router.replace("/");
               return;
             }
@@ -293,7 +295,7 @@ export default function DashboardMenus() {
             const form = forms.find((f) => f.id === deepLinkedFormId);
 
             if (!form) {
-              alert("Form not found or you don't have permission to view it.");
+              alert(t("Form not found or you don't have permission to view it."));
               router.replace("/");
               return;
             }
@@ -318,7 +320,7 @@ export default function DashboardMenus() {
     };
 
     handleDeepLink();
-  }, [deepLinkedEventId, deepLinkedFormId, isAuthResolved, role, router, navigateToMenu]);
+  }, [deepLinkedEventId, deepLinkedFormId, isAuthResolved, role, router, navigateToMenu, t]);
 
   // Only meaningful while an executive is signed in; derived so no reset is needed.
   const hasPendingRSVP = !!role && isExecutive(role) && fetchedPendingRSVP;
@@ -438,69 +440,69 @@ export default function DashboardMenus() {
     // Analytics sits here rather than under Admin: the dashboard is public, so
     // signed-out visitors get it too.
     const explore: MenuItem[] = [
-      { key: "all_courses_table", label: "Courses table" },
-      { key: "our_team", label: "Our team" },
-      { key: "impact", label: "Impact" },
-      { key: "analytics", label: "Analytics" },
-      { key: "sponsors", label: "For Sponsors" },
+      { key: "all_courses_table", label: t("Courses table") },
+      { key: "our_team", label: t("Our team") },
+      { key: "impact", label: t("Impact") },
+      { key: "analytics", label: t("Analytics") },
+      { key: "sponsors", label: t("For Sponsors") },
     ];
 
     const teaching: MenuItem[] = [];
     if (role && canManageCourses(role)) {
       // The trio's list holds every course and is where a course is edited, so
       // for them it is not "My courses". Tutors see only their own.
-      teaching.push({ key: "manage_courses", label: isFounder(role) ? "Manage courses" : "My courses" });
+      teaching.push({ key: "manage_courses", label: isFounder(role) ? t("Manage courses") : t("My courses") });
       // Single unified requests page (founders will have approve/reject controls)
-      teaching.push({ key: "manage_course_requests", label: "Course requests" });
+      teaching.push({ key: "manage_course_requests", label: t("Course requests") });
     }
     if (isExecutive(role)) {
       // The tutor handbook; it replaced the Discord #readme channel.
-      teaching.push({ key: "readme", label: "Readme" });
-      teaching.push({ key: "events", label: "Events" });
+      teaching.push({ key: "readme", label: t("Readme") });
+      teaching.push({ key: "events", label: t("Events") });
     }
     if (isFounder(role) || (isExecutive(role) && (hasForms || active === "forms"))) {
-      teaching.push({ key: "forms", label: "Forms" });
+      teaching.push({ key: "forms", label: t("Forms") });
     }
 
     const admin: MenuItem[] = [];
     if (isFounder(role)) {
-      admin.push({ key: "tutor_recruitment", label: "Tutor recruitment" });
-      admin.push({ key: "founder_tools", label: "Manage accounts" });
-      admin.push({ key: "manage_enrollments", label: "Manage enrollments" });
-      admin.push({ key: "course_feedback", label: "Course feedback" });
+      admin.push({ key: "tutor_recruitment", label: t("Tutor recruitment") });
+      admin.push({ key: "founder_tools", label: t("Manage accounts") });
+      admin.push({ key: "manage_enrollments", label: t("Manage enrollments") });
+      admin.push({ key: "course_feedback", label: t("Course feedback") });
     }
     if (role && isHighRankingChiefExecutive(role)) {
-      admin.push({ key: "emails", label: "Emails" });
-      admin.push({ key: "withdrawals", label: "Withdraw hours" });
-      admin.push({ key: "site_settings", label: "Site Settings" });
+      admin.push({ key: "emails", label: t("Emails") });
+      admin.push({ key: "withdrawals", label: t("Withdraw hours") });
+      admin.push({ key: "site_settings", label: t("Site Settings") });
     }
     if (isFounder(role)) {
-      admin.push({ key: "roles_manager", label: "Roles" });
+      admin.push({ key: "roles_manager", label: t("Roles") });
     }
     // Founders/high-level roles should always see trash if there is something in it
     if (trashCount > 0 && (!isExecutive(role) || isFounder(role))) {
-      admin.push({ key: "trash", label: "Trash" });
+      admin.push({ key: "trash", label: t("Trash") });
     }
 
     const entries: NavEntry[] = [
-      { type: "item", item: { key: "home", label: "Home" } },
-      { type: "item", item: { key: "all_courses", label: "Courses" } },
+      { type: "item", item: { key: "home", label: t("Home") } },
+      { type: "item", item: { key: "all_courses", label: t("Courses") } },
     ];
     if (role) {
-      entries.push({ type: "item", item: { key: "my_classes", label: "My classes" } });
-      entries.push({ type: "item", item: { key: "chat", label: "Chat" } });
-      entries.push({ type: "item", item: { key: "enrolled_courses", label: "My enrollments" } });
+      entries.push({ type: "item", item: { key: "my_classes", label: t("My classes") } });
+      entries.push({ type: "item", item: { key: "chat", label: t("Chat") } });
+      entries.push({ type: "item", item: { key: "enrolled_courses", label: t("My enrollments") } });
     }
-    entries.push({ type: "group", key: "explore", label: "Explore", items: explore });
+    entries.push({ type: "group", key: "explore", label: t("Explore"), items: explore });
     if (teaching.length > 0) {
-      entries.push({ type: "group", key: "teaching", label: "Teaching", items: teaching });
+      entries.push({ type: "group", key: "teaching", label: t("Teaching"), items: teaching });
     }
     if (admin.length > 0) {
-      entries.push({ type: "group", key: "admin", label: "Admin", items: admin });
+      entries.push({ type: "group", key: "admin", label: t("Admin"), items: admin });
     }
-    entries.push({ type: "item", item: { key: "help", label: "Help" } });
+    entries.push({ type: "item", item: { key: "help", label: t("Help") } });
     return entries;
-  }, [role, hasForms, trashCount, active]);
+  }, [role, hasForms, trashCount, active, t]);
 
   const menus = useMemo<MenuItem[]>(
     () => navEntries.flatMap((entry) => (entry.type === "item" ? [entry.item] : entry.items)),
@@ -528,10 +530,10 @@ export default function DashboardMenus() {
                 </span>
                 <div className="space-y-0.5">
                   <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                    Mandatory Action Required
+                    {t("Mandatory Action Required")}
                   </p>
                   <p className="text-xs text-amber-900/90 dark:text-amber-100/90">
-                    Your executive onboarding is incomplete. Please submit the Tutor Consent & Honor Agreement form.
+                    {t("Your executive onboarding is incomplete. Please submit the Tutor Consent & Honor Agreement form.")}
                   </p>
                 </div>
               </div>
@@ -540,7 +542,7 @@ export default function DashboardMenus() {
                 onClick={() => setIsFormOpen(true)}
                 className="self-start rounded-full bg-amber-500 hover:bg-amber-400 px-4 py-1.5 text-xs font-bold text-black transition-all sm:self-auto shadow-md"
               >
-                Complete Onboarding
+                {t("Complete Onboarding")}
               </button>
             </div>
           </div>
@@ -583,7 +585,7 @@ export default function DashboardMenus() {
                   {singleItem.label}
                   {singleItem.key === "chat" && hasChatUnread ? (
                     <span
-                      aria-label="Unread messages"
+                      aria-label={t("Unread messages")}
                       className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-600 align-middle"
                     />
                   ) : null}

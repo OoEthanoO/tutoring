@@ -4,9 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { broadcastAuthChange } from "@/lib/authClient";
 import { exerciseReturnTo } from "@/lib/classExercises";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import LanguageToggle from "@/lib/i18n/LanguageToggle";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -18,7 +21,7 @@ export default function OnboardingPage() {
     setStatus("");
 
     if (!fullName.trim()) {
-      setError("Please enter your full name.");
+      setError(t("Please enter your full name."));
       return;
     }
 
@@ -33,13 +36,13 @@ export default function OnboardingPage() {
       const payload = (await response.json().catch(() => null)) as
         | { error?: string }
         | null;
-      setError(payload?.error ?? "Unable to update profile.");
+      setError(payload?.error ?? t("Unable to update profile."));
       setIsSubmitting(false);
       return;
     }
 
     broadcastAuthChange();
-    setStatus("Thanks! Your profile is updated.");
+    setStatus(t("Thanks! Your profile is updated."));
     setIsSubmitting(false);
     router.replace(exerciseReturnTo(new URLSearchParams(window.location.search).get("next")));
   };
@@ -47,27 +50,29 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-16">
+        <div className="flex justify-end">
+          <LanguageToggle />
+        </div>
         <section className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-            Profile update
+            {t("Profile update")}
           </p>
           <h1 className="text-3xl font-semibold text-[var(--foreground)]">
-            Add your full name
+            {t("Add your full name")}
           </h1>
           <p className="text-sm text-[var(--muted)]">
-            We added this field recently. Please update your profile to
-            continue.
+            {t("We added this field recently. Please update your profile to continue.")}
           </p>
         </section>
         <div className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8">
           <form className="space-y-4" onSubmit={onSubmit}>
             <div>
               <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                Full name
+                {t("Full name")}
               </label>
               <input
                 type="text"
-                placeholder="Alex Johnson"
+                placeholder={t("Alex Johnson")}
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
@@ -89,7 +94,7 @@ export default function OnboardingPage() {
               disabled={isSubmitting}
             className="w-full rounded-full border border-[var(--foreground)] px-6 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSubmitting ? "Saving..." : "Save and continue"}
+              {isSubmitting ? t("Saving...") : t("Save and continue")}
             </button>
           </form>
         </div>

@@ -6,6 +6,7 @@ import CourseChat from "@/components/chat/CourseChat";
 import { chatUnreadEvent, unreadLabel, type ChatChannel } from "@/lib/courseChat";
 import { isUuid } from "@/lib/courseAccess";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /**
  * The Chat page: the viewer's course channels on the left, the open one on
@@ -19,16 +20,17 @@ const roleLabel: Record<ChatChannel["role"], string> = {
   student: "Enrolled",
 };
 
-const shortTime = (value: string) => {
+const shortTime = (value: string, locale: string) => {
   const then = new Date(value);
   const now = new Date();
   const sameDay = then.toDateString() === now.toDateString();
   return sameDay
-    ? then.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : then.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    ? then.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })
+    : then.toLocaleDateString(locale, { month: "short", day: "numeric" });
 };
 
 export default function ChatMenu() {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -76,30 +78,31 @@ export default function ChatMenu() {
   return (
     <section className="space-y-4">
       <header>
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">Chat</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Chat")}</h2>
         <p className="text-sm text-[var(--muted)]">
-          One channel for each of your courses, shared by its tutors and students. The same chat appears beside the class
-          when it meets.
+          {t(
+            "One channel for each of your courses, shared by its tutors and students. The same chat appears beside the class when it meets."
+          )}
         </p>
       </header>
 
       {error && channels === null ? (
         <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-          {error}
+          {t(error)}
         </p>
       ) : null}
 
       <div className="grid h-[calc(100dvh-13rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[18rem_minmax(0,1fr)]">
         <nav
-          aria-label="Course channels"
+          aria-label={t("Course channels")}
           className={`min-h-0 overflow-y-auto border-[var(--border)] md:block md:border-r ${selectedId ? "hidden" : "block"}`}
         >
           {channels === null && !error ? (
-            <p className="px-4 py-6 text-sm text-[var(--muted)]">Loading your courses…</p>
+            <p className="px-4 py-6 text-sm text-[var(--muted)]">{t("Loading your courses…")}</p>
           ) : null}
           {channels !== null && channels.length === 0 ? (
             <p className="px-4 py-6 text-sm text-[var(--muted)]">
-              You have no course chats yet. Enroll in a course and its chat appears here.
+              {t("You have no course chats yet. Enroll in a course and its chat appears here.")}
             </p>
           ) : null}
           <ul>
@@ -126,19 +129,19 @@ export default function ChatMenu() {
                       </span>
                       {unread > 0 ? (
                         <span
-                          aria-label={`${unreadLabel(unread)} unread`}
+                          aria-label={t("{count} unread", { count: unreadLabel(unread) })}
                           className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-bold leading-none text-white"
                         >
                           {unreadLabel(unread)}
                         </span>
                       ) : channel.lastMessage ? (
-                        <span className="shrink-0 text-xs text-[var(--muted)]">{shortTime(channel.lastMessage.createdAt)}</span>
+                        <span className="shrink-0 text-xs text-[var(--muted)]">{shortTime(channel.lastMessage.createdAt, locale)}</span>
                       ) : null}
                     </span>
                     <span className="truncate text-xs text-[var(--muted)]">
                       {channel.lastMessage
                         ? `${channel.lastMessage.authorName}: ${channel.lastMessage.preview}`
-                        : "No messages yet"}
+                        : t("No messages yet")}
                     </span>
                   </button>
                 </li>
@@ -156,11 +159,11 @@ export default function ChatMenu() {
                   onClick={() => open(null)}
                   className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] md:hidden"
                 >
-                  ← Courses
+                  ← {t("Courses")}
                 </button>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{selected?.title ?? "Course chat"}</p>
-                  {selected ? <p className="text-xs text-[var(--muted)]">{roleLabel[selected.role]}</p> : null}
+                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{selected?.title ?? t("Course chat")}</p>
+                  {selected ? <p className="text-xs text-[var(--muted)]">{t(roleLabel[selected.role])}</p> : null}
                 </div>
               </div>
               <div className="min-h-0 flex-1">
@@ -168,7 +171,7 @@ export default function ChatMenu() {
               </div>
             </>
           ) : (
-            <p className="m-auto px-6 text-center text-sm text-[var(--muted)]">Choose a course to open its chat.</p>
+            <p className="m-auto px-6 text-center text-sm text-[var(--muted)]">{t("Choose a course to open its chat.")}</p>
           )}
         </div>
       </div>

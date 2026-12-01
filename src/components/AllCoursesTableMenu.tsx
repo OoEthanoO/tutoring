@@ -5,11 +5,18 @@ import { useNotification } from "./Notification";
 import { classEndMs } from "@/lib/classTiming";
 import { formatPaidFee } from "@/lib/paidCourses";
 import { isComingSoonCourse, type ComingSoonCourse } from "@/lib/comingSoon";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { TranslateVars } from "@/lib/i18n/lang";
+
+type Translate = (english: string, vars?: TranslateVars) => string;
 
 // A "Coming soon" course shows no fee or donation until it opens.
-function priceCell(course: ComingSoonCourse & { is_paid?: boolean; paid_fee?: number | null; donation_fee?: number | null }): string {
+function priceCell(
+  course: ComingSoonCourse & { is_paid?: boolean; paid_fee?: number | null; donation_fee?: number | null },
+  t: Translate,
+): string {
   if (isComingSoonCourse(course)) return "";
-  return course.is_paid ? `Fee ${formatPaidFee(course.paid_fee)}` : `$${course.donation_fee || 0}`;
+  return course.is_paid ? t("Fee {fee}", { fee: formatPaidFee(course.paid_fee) }) : `$${course.donation_fee || 0}`;
 }
 import { classesNotYetTaught, courseTableStatus, type CourseTableStatus } from "@/lib/courseTable";
 
@@ -49,8 +56,13 @@ interface ScheduleData {
 }
 
 const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+// Column headings, in DAYS_OF_WEEK order.
+const DAY_HEADINGS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const formatTime = (date: Date): string => {
+const formatTime = (date: Date, locale: string): string => {
+  if (locale !== "en-US") {
+    return date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  }
   const hours = date.getHours();
   const minutes = date.getMinutes();
   const ampm = hours >= 12 ? "PM" : "AM";
@@ -60,9 +72,9 @@ const formatTime = (date: Date): string => {
   return `${displayHours}:${displayMinutes} ${ampm}`;
 };
 
-const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
+const getScheduleData = (classes: CourseClass[] | undefined, locale: string, t: Translate): ScheduleData => {
   if (!classes || classes.length === 0) {
-    return { byDay: {}, isIrregular: false, summary: "No classes", specialDates: [] };
+    return { byDay: {}, isIrregular: false, summary: t("No classes"), specialDates: [] };
   }
 
   // First, identify which dates are special (on outlier days)
@@ -76,7 +88,7 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
       const jsDay = date.getDay();
       const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
       const dayName = DAYS_OF_WEEK[dayIndex];
-      const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const dateStr = date.toLocaleDateString(locale, { month: "short", day: "numeric" });
       
       dayFrequency.set(dayName, (dayFrequency.get(dayName) || 0) + 1);
       if (!datesByDay.has(dayName)) {
@@ -106,7 +118,7 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
   // Group classes by day of week, but exclude special dates
   classes.forEach((cls) => {
     const date = new Date(cls.starts_at);
-    const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const dateStr = date.toLocaleDateString(locale, { month: "short", day: "numeric" });
     
     // Skip special dates - they'll only appear in Special Dates column
     if (specialDateSet.has(dateStr)) {
@@ -118,9 +130,9 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
     const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
     const dayName = DAYS_OF_WEEK[dayIndex];
 
-    const start = formatTime(date);
+    const start = formatTime(date, locale);
     const endDate = new Date(classEndMs(date.getTime(), cls.duration_hours));
-    const end = formatTime(endDate);
+    const end = formatTime(endDate, locale);
     const timeRange = `${start}-${end}`;
 
     if (!classMap.has(dayName)) {
@@ -152,11 +164,11 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
 
     sortedClasses.forEach((cls) => {
       const date = new Date(cls.starts_at);
-      const dateStr = date.toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
+      const dateStr = date.toLocaleDateString(locale, { month: "numeric", day: "numeric" });
 
-      const start = formatTime(date);
+      const start = formatTime(date, locale);
       const endDate = new Date(classEndMs(date.getTime(), cls.duration_hours));
-      const end = formatTime(endDate);
+      const end = formatTime(endDate, locale);
 
       if (!byDate.has(dateStr)) {
         byDate.set(dateStr, []);
@@ -175,7 +187,12 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
     const timeStrings = Array.from(uniqueTimeSet.values());
     const dateStrings = Array.from(byDate.keys());
 
-    summary = `${timeStrings.join(", ")} — ${classes.length} classes, ${Math.round(totalHours)} hours. ${dateStrings.join(", ")}`;
+    summary = t("{times} — {count} classes, {hours} hours. {dates}", {
+      times: timeStrings.join(", "),
+      count: classes.length,
+      hours: Math.round(totalHours),
+      dates: dateStrings.join(", "),
+    });
   }
 
   // Convert sets to sorted arrays
@@ -190,8 +207,8 @@ const getScheduleData = (classes: CourseClass[] | undefined): ScheduleData => {
   return { byDay, isIrregular, summary, specialDates };
 };
 
-const formatScheduleCell = (classes: CourseClass[] | undefined) => {
-  const schedule = getScheduleData(classes);
+const formatScheduleCell = (classes: CourseClass[] | undefined, locale: string, t: Translate) => {
+  const schedule = getScheduleData(classes, locale, t);
   return schedule;
 };
 
@@ -206,6 +223,7 @@ const getCourseGradeNumber = (title: string | null | undefined): number | null =
 };
 
 export default function AllCoursesTableMenu() {
+  const { t, locale } = useI18n();
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { showNotification } = useNotification();
@@ -249,7 +267,7 @@ export default function AllCoursesTableMenu() {
 
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(payload?.error ?? "Failed to fetch courses");
+          throw new Error(payload?.error ?? t("Failed to fetch courses"));
         }
 
         const payload = (await response.json()) as { courses?: Course[] };
@@ -257,17 +275,17 @@ export default function AllCoursesTableMenu() {
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         console.error("Error fetching courses:", errorMessage);
-        showNotification(`Failed to load courses: ${errorMessage}`, "error");
+        showNotification(t("Failed to load courses: {error}", { error: errorMessage }), "error");
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCourses();
-  }, [showNotification]);
+  }, [showNotification, t]);
 
   if (isLoading) {
-    return <div className="py-8 text-center text-[var(--muted)]">Loading courses...</div>;
+    return <div className="py-8 text-center text-[var(--muted)]">{t("Loading courses...")}</div>;
   }
 
   return (
@@ -290,27 +308,23 @@ export default function AllCoursesTableMenu() {
         </colgroup>
         <thead>
           <tr className="border-b border-[var(--border)] bg-[var(--background-secondary)]">
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Course</th>
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Tutor</th>
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Classes</th>
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Donation / Fee</th>
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Period</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Mon</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Tue</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Wed</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Thu</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Fri</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Sat</th>
-            <th className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">Sun</th>
-            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">Special</th>
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Course")}</th>
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Tutor")}</th>
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Classes")}</th>
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Donation / Fee")}</th>
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Period")}</th>
+            {DAY_HEADINGS.map((day) => (
+              <th key={day} className="border border-[var(--border)] px-1 py-1 text-center font-semibold leading-tight whitespace-nowrap">{t(day)}</th>
+            ))}
+            <th className="border border-[var(--border)] px-2 py-1 text-center font-semibold leading-tight">{t("Special")}</th>
           </tr>
         </thead>
         <tbody>
           {visibleCourses.map((course) => {
-            const schedule = formatScheduleCell(course.remainingClasses);
+            const schedule = formatScheduleCell(course.remainingClasses, locale, t);
             const classCount = course.completed_class_count ?? course.remainingClasses.length;
             // Period of the classes still to come when there are any, otherwise the completed_* fields
-            let periodLabel = "N/A";
+            let periodLabel = t("N/A");
             const cls = course.remainingClasses;
             if (cls.length > 0) {
               const starts = cls
@@ -318,12 +332,12 @@ export default function AllCoursesTableMenu() {
                 .filter(Number.isFinite)
                 .sort((a, b) => a - b);
               if (starts.length > 0) {
-                const first = new Date(starts[0]).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-                const last = new Date(starts[starts.length - 1]).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                const first = new Date(starts[0]).toLocaleDateString(locale, { month: "short", day: "numeric" });
+                const last = new Date(starts[starts.length - 1]).toLocaleDateString(locale, { month: "short", day: "numeric" });
                 periodLabel = `${first} - ${last}`;
               }
             } else if (course.completed_start_date && course.completed_end_date) {
-              periodLabel = `${new Date(course.completed_start_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} - ${new Date(course.completed_end_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+              periodLabel = `${new Date(course.completed_start_date).toLocaleDateString(locale, { month: "short", day: "numeric" })} - ${new Date(course.completed_end_date).toLocaleDateString(locale, { month: "short", day: "numeric" })}`;
             }
 
             // Determine if we should use expanded or compact view
@@ -331,13 +345,13 @@ export default function AllCoursesTableMenu() {
               // Irregular schedule - collapse columns 6-13 into one
               return (
                 <tr key={course.id} className="border-b border-[var(--border)] hover:bg-[var(--background-secondary)]">
-                  <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.tableStatus === "ongoing" ? `${course.title} (ongoing)` : course.title}>
+                  <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.tableStatus === "ongoing" ? t("{title} (ongoing)", { title: course.title }) : course.title}>
                     {course.title}
-                    {course.tableStatus === "ongoing" ? <span className="ml-1 text-[var(--muted)]">· Ongoing</span> : null}
+                    {course.tableStatus === "ongoing" ? <span className="ml-1 text-[var(--muted)]">· {t("Ongoing")}</span> : null}
                   </td>
-                  <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || "N/A"}</td>
+                  <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || t("N/A")}</td>
                   <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{classCount}</td>
-                  <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course)}</td>
+                  <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course, t)}</td>
                   <td className="border border-[var(--border)] px-2 py-1 text-xs leading-tight text-center whitespace-nowrap">{periodLabel}</td>
                   <td
                     colSpan={8}
@@ -352,13 +366,13 @@ export default function AllCoursesTableMenu() {
             // Regular schedule - show by day
             return (
               <tr key={course.id} className="border-b border-[var(--border)] hover:bg-[var(--background-secondary)]">
-                <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.tableStatus === "ongoing" ? `${course.title} (ongoing)` : course.title}>
+                <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.tableStatus === "ongoing" ? t("{title} (ongoing)", { title: course.title }) : course.title}>
                     {course.title}
-                    {course.tableStatus === "ongoing" ? <span className="ml-1 text-[var(--muted)]">· Ongoing</span> : null}
+                    {course.tableStatus === "ongoing" ? <span className="ml-1 text-[var(--muted)]">· {t("Ongoing")}</span> : null}
                   </td>
-                <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || "N/A"}</td>
+                <td className="border border-[var(--border)] px-2 py-1 truncate leading-tight text-center whitespace-nowrap" title={course.created_by_name || ""}>{course.created_by_name || t("N/A")}</td>
                 <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{classCount}</td>
-                <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course)}</td>
+                <td className="border border-[var(--border)] px-2 py-1 text-center leading-tight">{priceCell(course, t)}</td>
                 <td className="border border-[var(--border)] px-2 py-1 text-xs leading-tight text-center whitespace-nowrap">{periodLabel}</td>
                 {DAYS_OF_WEEK.map((day) => (
                   <td key={day} className="border border-[var(--border)] px-1 py-1 text-xs leading-tight whitespace-nowrap text-center">
@@ -373,7 +387,7 @@ export default function AllCoursesTableMenu() {
       </table>
 
       {visibleCourses.length === 0 && (
-        <div className="py-8 text-center text-[var(--muted)]">No upcoming or ongoing courses</div>
+        <div className="py-8 text-center text-[var(--muted)]">{t("No upcoming or ongoing courses")}</div>
       )}
     </div>
   );

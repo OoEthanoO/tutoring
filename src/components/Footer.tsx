@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { setHasUnsavedData, hasAnyUnsavedData } from "@/lib/unsavedData";
 import { readStorage, writeStorage } from "@/lib/browserStorage";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function Footer() {
+  const { t } = useI18n();
   const [isCreditHovered, setIsCreditHovered] = useState(false);
   const [isFeedbackHovered, setIsFeedbackHovered] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
@@ -63,7 +65,7 @@ export default function Footer() {
     if (hasAnyUnsavedData()) {
       setFeedbackStatus({
         type: "error",
-        message: "You have unsaved work. Finish that first, then reload when ready.",
+        message: t("You have unsaved work. Finish that first, then reload when ready."),
       });
       return;
     }
@@ -120,19 +122,19 @@ export default function Footer() {
         | null;
 
       if (!response.ok) {
-        throw new Error(payload?.error ?? "Unable to send feedback.");
+        throw new Error(payload?.error ?? t("Unable to send feedback."));
       }
 
       setMessage("");
       setFeedbackStatus({
         type: "success",
-        message: "Thanks. Your feedback has been sent.",
+        message: t("Thanks. Your feedback has been sent."),
       });
     } catch (error) {
       setFeedbackStatus({
         type: "error",
         message:
-          error instanceof Error ? error.message : "Unable to send feedback.",
+          error instanceof Error ? error.message : t("Unable to send feedback."),
       });
     } finally {
       setIsSubmittingFeedback(false);
@@ -146,9 +148,9 @@ export default function Footer() {
         <div className="fixed bottom-20 left-1/2 z-[100] w-[min(92vw,34rem)] -translate-x-1/2 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 shadow-xl backdrop-blur-md">
           <div className="flex flex-row items-center justify-between gap-3">
             <div className="text-left">
-              <p className="text-sm font-semibold text-[var(--foreground)]">A newer version is available</p>
+              <p className="text-sm font-semibold text-[var(--foreground)]">{t("A newer version is available")}</p>
               <p className="text-xs text-[var(--muted)]">
-                You can reload now, or keep working and reload later when it is convenient.
+                {t("You can reload now, or keep working and reload later when it is convenient.")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -157,14 +159,14 @@ export default function Footer() {
                 onClick={handleDismissUpdate}
                 className="inline-flex h-8 items-center rounded-full border border-[var(--border)] px-3 text-xs font-medium leading-none text-[var(--foreground)] transition hover:bg-[var(--border)] whitespace-nowrap"
               >
-                Not now
+                {t("Not now")}
               </button>
               <button
                 type="button"
                 onClick={handleReloadNow}
                 className="inline-flex h-8 items-center rounded-full bg-[var(--foreground)] px-3 text-xs font-semibold leading-none text-[var(--background)] transition hover:opacity-90 whitespace-nowrap"
               >
-                Reload
+                {t("Reload")}
               </button>
             </div>
           </div>
@@ -183,12 +185,12 @@ export default function Footer() {
           onBlur={() => setIsCreditHovered(false)}
         >
           <span style={{ color: isCreditHovered ? "#3b82f6" : "var(--muted)" }}>
-            Made with ❤️ by Yan Xu
+            {t("Made with ❤️ by Yan Xu")}
           </span>
         </a>
 
         <a href="/privacy" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
-          Privacy
+          {t("Privacy")}
         </a>
 
         {totalCommits !== null ? (
@@ -201,11 +203,11 @@ export default function Footer() {
             onBlur={() => setIsCommitHovered(false)}
           >
             <span style={{ color: isCommitHovered ? "#3b82f6" : "var(--muted)" }}>
-              Commit {totalCommits}
+              {t("Commit {count}", { count: totalCommits })}
             </span>
           </a>
         ) : (
-          <span>Loading...</span>
+          <span>{t("Loading...")}</span>
         )}
 
         <a
@@ -219,7 +221,7 @@ export default function Footer() {
           onBlur={() => setIsSourceHovered(false)}
         >
           <span style={{ color: isSourceHovered ? "#3b82f6" : "var(--muted)" }}>
-            Source Code
+            {t("Source Code")}
           </span>
         </a>
 
@@ -241,7 +243,7 @@ export default function Footer() {
                 color: isFeedbackHovered ? "#3b82f6" : "var(--muted)",
               }}
             >
-              Send Feedback
+              {t("Send Feedback")}
             </span>
           </button>
         ) : null}
@@ -274,14 +276,14 @@ export default function Footer() {
             backgroundClip: "text",
           }}
         >
-          WeChat: helloqujing
+          {t("WeChat: {id}", { id: "helloqujing" })}
         </span>
 
         <a
           href="mailto:yanlearnorg@gmail.com"
           className="font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
         >
-          Email: yanlearnorg@gmail.com
+          {t("Email: {email}", { email: "yanlearnorg@gmail.com" })}
         </a>
         </div>
       </footer>
@@ -305,20 +307,20 @@ export default function Footer() {
           <div className="w-full max-w-lg space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-left" onClick={(e) => e.stopPropagation()}>
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                Feedback
+                {t("Feedback")}
               </p>
               <h3 className="text-lg font-semibold text-[var(--foreground)]">
-                Send feedback
+                {t("Send feedback")}
               </h3>
             </div>
             <form className="space-y-4" onSubmit={onSubmitFeedback}>
               <div>
-                <label className="text-xs text-[var(--muted)]">Message</label>
+                <label className="text-xs text-[var(--muted)]">{t("Message")}</label>
                 <textarea
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   className="mt-2 min-h-32 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
-                  placeholder="Write your feedback..."
+                  placeholder={t("Write your feedback...")}
                   required
                   minLength={10}
                   maxLength={2000}
@@ -341,14 +343,14 @@ export default function Footer() {
                   className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                   onClick={() => setIsFeedbackOpen(false)}
                 >
-                  Close
+                  {t("Close")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingFeedback}
                   className="rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {isSubmittingFeedback ? "Sending..." : "Send"}
+                  {isSubmittingFeedback ? t("Sending...") : t("Send")}
                 </button>
               </div>
             </form>

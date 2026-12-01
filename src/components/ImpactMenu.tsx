@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type ImpactData = {
   generatedAt: string;
@@ -50,6 +51,7 @@ function ImpactTile({
  * shares its computation with the founder analytics dashboard.
  */
 export default function ImpactMenu() {
+  const { t } = useI18n();
   const [data, setData] = useState<ImpactData | null>(null);
   const [error, setError] = useState("");
 
@@ -69,57 +71,56 @@ export default function ImpactMenu() {
     <section className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
       <header className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-          Impact
+          {t("Impact")}
         </p>
         <h2 className="text-lg font-semibold text-[var(--foreground)]">
-          Our impact, in numbers
+          {t("Our impact, in numbers")}
         </h2>
         <p className="text-sm text-[var(--muted)]">
-          YanLearn is a youth-led nonprofit providing free peer tutoring. These numbers update
-          automatically as our programs run.
+          {t("YanLearn is a youth-led nonprofit providing free peer tutoring. These numbers update automatically as our programs run.")}
         </p>
       </header>
 
-      {error ? <p className="text-sm text-red-500">{error}</p> : null}
+      {error ? <p className="text-sm text-red-500">{t("Unable to load impact stats right now. Please try again later.")}</p> : null}
       {!error && !data ? (
-        <p className="text-sm text-[var(--muted)]">Loading impact stats...</p>
+        <p className="text-sm text-[var(--muted)]">{t("Loading impact stats...")}</p>
       ) : null}
 
       {data ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <ImpactTile
-              label="Hours of free tutoring"
+              label={t("Hours of free tutoring")}
               value={Math.round(data.hoursTaught).toLocaleString()}
-              detail={`across ${data.classesTaught.toLocaleString()} classes`}
+              detail={t("across {count} classes", { count: data.classesTaught.toLocaleString() })}
             />
             <ImpactTile
-              label="Student enrollments"
+              label={t("Student enrollments")}
               value={data.enrollments.toLocaleString()}
-              detail="every course seat filled, including pre-platform programs"
+              detail={t("every course seat filled, including pre-platform programs")}
             />
             <ImpactTile
-              label="Courses run"
+              label={t("Courses run")}
               value={data.courses.total.toLocaleString()}
-              detail={`${data.courses.completed.toLocaleString()} completed`}
+              detail={t("{count} completed", { count: data.courses.completed.toLocaleString() })}
             />
             <ImpactTile
-              label="Students on the platform"
+              label={t("Students on the platform")}
               value={data.students.toLocaleString()}
             />
             <ImpactTile
-              label="Volunteer tutors"
+              label={t("Volunteer tutors")}
               value={data.tutors.toLocaleString()}
             />
             <ImpactTile
-              label="Raised for charity"
+              label={t("Raised for charity")}
               value={data.raised !== null ? `$${data.raised.toLocaleString()}` : "—"}
-              detail="Coding for SickKids campaign"
+              detail={t("Coding for SickKids campaign")}
               accent
             />
           </div>
           <p className="text-xs text-[var(--muted)]">
-            Includes programs run before this platform launched. Figures refresh hourly.
+            {t("Includes programs run before this platform launched. Figures refresh hourly.")}
           </p>
         </>
       ) : null}

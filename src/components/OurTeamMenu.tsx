@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface TeamMember {
   id: string;
@@ -64,6 +65,7 @@ const standardRoleLabels = new Set([
 ]);
 
 export default function OurTeamMenu() {
+  const { t } = useI18n();
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -156,11 +158,11 @@ export default function OurTeamMenu() {
   ).sort(([a], [b]) => a.localeCompare(b));
 
   const roleLabels: { [key: string]: string } = {
-    founder: "Founders",
-    ceo: "CEO",
-    coo: "COO",
-    chief_executive: "Chief Executives",
-    executive: "Executives",
+    founder: t("Founders"),
+    ceo: t("CEO"),
+    coo: t("COO"),
+    chief_executive: t("Chief Executives"),
+    executive: t("Executives"),
   };
 
   const images = [
@@ -171,28 +173,28 @@ export default function OurTeamMenu() {
   ];
 
   if (isLoading) {
-    return <div className="py-8 text-center text-[var(--muted)]">Loading team...</div>;
+    return <div className="py-8 text-center text-[var(--muted)]">{t("Loading team...")}</div>;
   }
 
   return (
     <section className="space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
       {/* Mission Section */}
       <section className="space-y-1">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">Our Mission</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Our Mission")}</h2>
         <div className="space-y-2 text-sm text-[var(--foreground)]">
           <p>
-            YanLearn is a platform built by high school students, for students. We bring together talented high schoolers across the Toronto area and give them a stage to share their academic strengths — providing high-quality extracurricular tutoring and mentorship to younger students in grades 6-12.
+            {t("YanLearn is a platform built by high school students, for students. We bring together talented high schoolers across the Toronto area and give them a stage to share their academic strengths — providing high-quality extracurricular tutoring and mentorship to younger students in grades 6-12.")}
           </p>
-          <p className="font-semibold">Students Helping Students</p>
+          <p className="font-semibold">{t("Students Helping Students")}</p>
           <p>
-            We believe every student who needs academic support should be able to access it without financial pressure. On our platform, students help students — and together, they give back to the community. All proceeds are donated to SickKids Hospital through our &quot;Coding for SickKids&quot; fundraising campaign, turning academic value into tangible support for sick kids&apos; healthcare in our community.
+            {t("We believe every student who needs academic support should be able to access it without financial pressure. On our platform, students help students — and together, they give back to the community. All proceeds are donated to SickKids Hospital through our \"Coding for SickKids\" fundraising campaign, turning academic value into tangible support for sick kids' healthcare in our community.")}
           </p>
         </div>
       </section>
 
       {/* Team Section */}
       <section className="space-y-1">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">Our Team</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Our Team")}</h2>
         <div className="space-y-2">
           <div className="flex items-start gap-6 flex-wrap lg:flex-nowrap">
             {groupedMembers.founder.length > 0 && (
@@ -285,7 +287,7 @@ export default function OurTeamMenu() {
 
       {/* Images Gallery: grouped by event/date */}
       <section className="space-y-1">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">May 4th, 2026: SickKids Foundation Hospital</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("May 4th, 2026: SickKids Foundation Hospital")}</h2>
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 md:grid-cols-4">
           {images.map((image, idx) => (
             <div
@@ -301,14 +303,14 @@ export default function OurTeamMenu() {
               <div className="relative">
                 <img
                   src={`/images/thumbs/${image}`}
-                  alt={`SickKids moment ${idx + 1}`}
+                  alt={t("SickKids moment {number}", { number: idx + 1 })}
                   loading="lazy"
                   decoding="async"
                   className="h-40 w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] group-hover:brightness-95"
                 />
                 <div className="pointer-events-none absolute inset-0 flex items-end justify-end bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                   <span className="m-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-black shadow-sm">
-                    Click to enlarge
+                    {t("Click to enlarge")}
                   </span>
                 </div>
               </div>
@@ -334,7 +336,7 @@ export default function OurTeamMenu() {
           >
             <div className="relative max-h-full max-w-full" onClick={(e) => e.stopPropagation()}>
               <button
-                aria-label="Close"
+                aria-label={t("Close")}
                 onClick={() => setSelectedImage(null)}
                 className="absolute -right-2 -top-2 z-60 rounded-full bg-black/70 p-2 text-white shadow-lg transition-colors hover:bg-black"
               >
@@ -342,7 +344,7 @@ export default function OurTeamMenu() {
               </button>
               <img
                 src={`/images/${selectedImage}`}
-                alt="Enlarged team moment"
+                alt={t("Enlarged team moment")}
                 className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl"
               />
             </div>

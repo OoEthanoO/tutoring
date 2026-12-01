@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 // The Discord OAuth callback redirects to /?discord=<code> when connecting
 // fails (success redirects to the server invite instead), so every code here
@@ -32,14 +33,16 @@ export default function DiscordConnectBanner() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useI18n();
 
   const code = searchParams.get("discord");
   if (!code) {
     return null;
   }
 
-  const message =
-    messagesByCode[code] ?? "Discord connection failed. Please try again.";
+  const message = t(
+    messagesByCode[code] ?? "Discord connection failed. Please try again.",
+  );
 
   const handleDismiss = () => {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -53,14 +56,14 @@ export default function DiscordConnectBanner() {
       <div className="bg-[var(--surface-muted)] px-4 py-3 text-[var(--foreground)] sm:flex sm:items-center sm:justify-center sm:px-6 lg:px-8">
         <div className="flex w-full max-w-7xl items-center justify-between gap-4">
           <p className="text-sm font-medium">
-            <strong>Discord is no longer needed:</strong> {message}
+            <strong>{t("Discord is no longer needed:")}</strong> {message}
           </p>
           <button
             type="button"
             className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold transition hover:bg-[var(--border)]"
             onClick={handleDismiss}
           >
-            Dismiss
+            {t("Dismiss")}
           </button>
         </div>
       </div>
@@ -71,13 +74,13 @@ export default function DiscordConnectBanner() {
     <div className="bg-red-600 px-4 py-3 text-white sm:flex sm:items-center sm:justify-center sm:px-6 lg:px-8">
       <div className="flex w-full max-w-7xl items-center justify-between gap-4">
         <p className="text-sm font-medium">
-          <strong>Discord connection failed:</strong> {message}
+          <strong>{t("Discord connection failed:")}</strong> {message}
         </p>
         <button
           type="button"
           className="-m-1.5 flex flex-none items-center justify-center p-1.5 rounded-full hover:bg-red-500 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white"
           onClick={handleDismiss}
-          aria-label="Dismiss"
+          aria-label={t("Dismiss")}
         >
           <svg
             className="h-5 w-5 text-white"

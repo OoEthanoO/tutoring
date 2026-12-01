@@ -10,6 +10,7 @@ import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { nudgeTopic } from "@/lib/meetRules";
 import { boardColours, boardWidths, maxBoardPages } from "@/lib/whiteboard";
 import { maxBreakoutRooms } from "@/lib/breakoutRooms";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /**
  * A class that meets on the website. Everyone hears the class, sees what the
@@ -46,8 +47,10 @@ type Info = {
 type Status = "idle" | "connecting" | "connected" | "reconnecting";
 
 const decoder = new TextDecoder();
-const roomLabel = (key: string) => (key === "main" ? "Main room" : `Room ${key.slice(1)}`);
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+type T = ReturnType<typeof useI18n>["t"];
+const roomLabel = (key: string, t: T) => (key === "main" ? t("Main room") : t("Room {number}", { number: key.slice(1) }));
+const clock = (iso: string, locale: string) =>
+  new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 const newDeviceId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
@@ -58,6 +61,7 @@ const active = `${button} bg-emerald-600 text-white hover:bg-emerald-500`;
 const danger = `${button} bg-red-600 text-white hover:bg-red-500`;
 
 export default function MeetRoom({ classId }: { classId: string }) {
+  const { t, locale } = useI18n();
   const [info, setInfo] = useState<Info | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -280,8 +284,14 @@ export default function MeetRoom({ classId }: { classId: string }) {
         // settings show nothing saved (seen on 2026-11-28), so its users get that advice.
         setNotice(
           isSafari()
-            ? `${failure} Safari refused it for this site. If you chose “Never for this website”, quit Safari completely (Cmd+Q), reopen it and join again; Safari’s settings will not show the refusal.`
-            : `${failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.`
+            ? t(
+                "{failure} Safari refused it for this site. If you chose “Never for this website”, quit Safari completely (Cmd+Q), reopen it and join again; Safari’s settings will not show the refusal.",
+                { failure }
+              )
+            : t(
+                "{failure} The browser refused it for this site. Allow it in the browser's settings for learn.ethanyanxu.com (and, on a Mac, in System Settings → Privacy & Security), then reload this page.",
+                { failure }
+              )
         );
       } else if (name === "AbortError") {
         setNotice("");
@@ -295,13 +305,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
     local &&
     attempt(
       () => local.setMicrophoneEnabled(!local.isMicrophoneEnabled),
-      "Your microphone could not be turned on. Check that this site may use it."
+      t("Your microphone could not be turned on. Check that this site may use it.")
     );
   const toggleCamera = () =>
     local &&
     attempt(
       () => local.setCameraEnabled(!local.isCameraEnabled),
-      "Your camera could not be turned on. Check that this site may use it."
+      t("Your camera could not be turned on. Check that this site may use it.")
     );
   const toggleScreen = () =>
     local &&
@@ -317,7 +327,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
           resolution: isSafari() ? { width: 0, height: 0 } : { width: 1920, height: 1080, frameRate: 15 },
           contentHint: "detail",
         }),
-      "Screen sharing did not start."
+      t("Screen sharing did not start.")
     );
 
   const post = async (path: string, body: unknown, failure: string) => {
@@ -341,13 +351,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
   };
 
   const breakout = async (body: Record<string, unknown>) => {
-    const data = await post(`${base}/breakout`, { ...body, room: wantedRoom.current }, "Breakout rooms did not answer.");
+    const data = await post(`${base}/breakout`, { ...body, room: wantedRoom.current }, t("Breakout rooms did not answer."));
     if (data) setInfo((current) => (current ? { ...current, ...data } : current));
   };
 
   const toggleZen = async () => {
     if (!info) return;
-    const data = await post(`/api/courses/${info.courseId}/zen-mode`, { enabled: !info.zen }, "Could not change Zen mode.");
+    const data = await post(`/api/courses/${info.courseId}/zen-mode`, { enabled: !info.zen }, t("Could not change Zen mode."));
     if (data) setInfo((current) => (current ? { ...current, zen: data.enabled } : current));
   };
 
@@ -362,7 +372,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
   if (!info) {
     return (
       <Shell>
-        <p className="text-sm text-neutral-300">{error || "Loading your class…"}</p>
+        <p className="text-sm text-neutral-300">{error ? t(error) : t("Loading your class…")}</p>
         {error ? <HomeLink /> : null}
       </Shell>
     );
@@ -375,19 +385,25 @@ export default function MeetRoom({ classId }: { classId: string }) {
         <h1 className="text-2xl font-semibold text-white">{info.classTitle}</h1>
         {info.window === "early" ? (
           <p className="text-sm text-neutral-300">
-            Class starts at {clock(info.startsAt)}. The room opens for you at {clock(info.opensAt ?? info.startsAt)}; this
-            page will let you in then.
+            {t("Class starts at {start}. The room opens for you at {opens}; this page will let you in then.", {
+              start: clock(info.startsAt, locale),
+              opens: clock(info.opensAt ?? info.startsAt, locale),
+            })}
           </p>
         ) : info.window === "closed" ? (
-          <p className="text-sm text-neutral-300">This class has ended. Its recording will appear in My enrollments.</p>
+          <p className="text-sm text-neutral-300">
+            {t("This class has ended. Its recording will appear in My enrollments.")}
+          </p>
         ) : (
           <>
             <p className="text-sm text-neutral-300">
               {info.staff
-                ? "You can share your screen, turn on your camera and write on the whiteboard. The class is recorded."
+                ? t("You can share your screen, turn on your camera and write on the whiteboard. The class is recorded.")
                 : info.zen
-                  ? "This class is in Zen mode: you will hear and see the class, and your microphone stays off. Use the chat to ask questions. The class is recorded."
-                  : "You will hear and see the class and can turn on your microphone to speak. The class is recorded."}
+                  ? t(
+                      "This class is in Zen mode: you will hear and see the class, and your microphone stays off. Use the chat to ask questions. The class is recorded."
+                    )
+                  : t("You will hear and see the class and can turn on your microphone to speak. The class is recorded.")}
             </p>
             {info.staff ? (
               <label className="flex items-start gap-2 text-sm text-neutral-200">
@@ -398,8 +414,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
                   onChange={(event) => setCompanion(event.target.checked)}
                 />
                 <span>
-                  This is my second device (for example a tablet for the whiteboard). It joins with no sound and no
-                  microphone, so it does not echo.
+                  {t(
+                    "This is my second device (for example a tablet for the whiteboard). It joins with no sound and no microphone, so it does not echo."
+                  )}
                 </span>
               </label>
             ) : null}
@@ -412,17 +429,18 @@ export default function MeetRoom({ classId }: { classId: string }) {
                   onChange={(event) => setDiscreet(event.target.checked)}
                 />
                 <span>
-                  Join discreetly: no one in the class can see that you are here. You can watch and listen, but not
-                  speak, present or draw. A message in the chat would still show your name.
+                  {t(
+                    "Join discreetly: no one in the class can see that you are here. You can watch and listen, but not speak, present or draw. A message in the chat would still show your name."
+                  )}
                 </span>
               </label>
             ) : null}
             <button type="button" className={active} onClick={join}>
-              {discreet ? "Join discreetly" : "Join class"}
+              {discreet ? t("Join discreetly") : t("Join class")}
             </button>
           </>
         )}
-        {error ? <p className="text-sm text-red-300">{error}</p> : null}
+        {error ? <p className="text-sm text-red-300">{t(error)}</p> : null}
         <HomeLink />
       </Shell>
     );
@@ -444,23 +462,25 @@ export default function MeetRoom({ classId }: { classId: string }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{info.classTitle}</p>
           <p className="truncate text-xs text-neutral-400">
-            {info.courseTitle} · {roomLabel(roomKey)}
+            {info.courseTitle} · {roomLabel(roomKey, t)}
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           {status !== "connected" ? (
             <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
-              {status === "reconnecting" ? "Reconnecting…" : "Connecting…"}
+              {status === "reconnecting" ? t("Reconnecting…") : t("Connecting…")}
             </span>
           ) : null}
           {discreet ? (
-            <span className="rounded bg-sky-500/20 px-2 py-1 text-sky-200">Discreet: no one else can see you are here</span>
+            <span className="rounded bg-sky-500/20 px-2 py-1 text-sky-200">
+              {t("Discreet: no one else can see you are here")}
+            </span>
           ) : null}
-          {info.zen ? <span className="rounded bg-indigo-500/20 px-2 py-1 text-indigo-200">Zen mode</span> : null}
+          {info.zen ? <span className="rounded bg-indigo-500/20 px-2 py-1 text-indigo-200">{t("Zen mode")}</span> : null}
           {info.recording ? (
-            <span className="rounded bg-red-500/20 px-2 py-1 text-red-200">● Recording</span>
+            <span className="rounded bg-red-500/20 px-2 py-1 text-red-200">● {t("Recording")}</span>
           ) : info.staff && roomKey === "main" ? (
-            <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">Not recording yet</span>
+            <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">{t("Not recording yet")}</span>
           ) : null}
         </div>
       </header>
@@ -473,7 +493,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 <button
                   key={value}
                   type="button"
-                  aria-label={`Pen colour ${value}`}
+                  aria-label={t("Pen colour {value}", { value })}
                   onClick={() => {
                     setColour(value);
                     setTool("pen");
@@ -492,33 +512,33 @@ export default function MeetRoom({ classId }: { classId: string }) {
                   }}
                   className={width === value && tool === "pen" ? active : idle}
                 >
-                  {value === boardWidths[0] ? "Fine" : value === boardWidths[1] ? "Medium" : "Thick"}
+                  {value === boardWidths[0] ? t("Fine") : value === boardWidths[1] ? t("Medium") : t("Thick")}
                 </button>
               ))}
               <button type="button" className={tool === "eraser" ? active : idle} onClick={() => setTool("eraser")}>
-                Eraser
+                {t("Eraser")}
               </button>
               <button type="button" className={idle} onClick={board.undo}>
-                Undo
+                {t("Undo")}
               </button>
               <button
                 type="button"
                 className={idle}
                 onClick={() => {
-                  if (window.confirm("Clear this page for everyone?")) board.clearPage();
+                  if (window.confirm(t("Clear this page for everyone?"))) board.clearPage();
                 }}
               >
-                Clear page
+                {t("Clear page")}
               </button>
               <span className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
                   className={boardMax ? active : idle}
                   aria-pressed={boardMax}
-                  title={boardMax ? "Show the rest of the class again" : "Show only the board, as large as this screen allows"}
+                  title={boardMax ? t("Show the rest of the class again") : t("Show only the board, as large as this screen allows")}
                   onClick={toggleBoardMax}
                 >
-                  {boardMax ? "Exit full board" : "Full board"}
+                  {boardMax ? t("Exit full board") : t("Full board")}
                 </button>
                 <button
                   type="button"
@@ -529,7 +549,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                   ‹
                 </button>
                 <span>
-                  Page {board.state.page + 1} of {board.state.pageCount}
+                  {t("Page {page} of {count}", { page: board.state.page + 1, count: board.state.pageCount })}
                 </span>
                 <button
                   type="button"
@@ -537,7 +557,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                   disabled={board.state.page + 1 >= maxBoardPages}
                   onClick={() => board.goToPage(board.state.page + 1)}
                 >
-                  {board.state.page + 1 >= board.state.pageCount ? "New page" : "›"}
+                  {board.state.page + 1 >= board.state.pageCount ? t("New page") : "›"}
                 </button>
               </span>
             </div>
@@ -559,7 +579,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
           </div>
           {notice || board.saveError || error ? (
             <p className="mt-2 rounded bg-amber-500/15 px-3 py-2 text-sm text-amber-100">
-              {notice || board.saveError || error}
+              {notice || t(board.saveError || error)}
             </p>
           ) : null}
         </main>
@@ -568,7 +588,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
           <aside className="w-72 shrink-0 overflow-y-auto border-l border-neutral-800 p-3 text-sm">
             {panel === "people" ? (
               <>
-                <p className="mb-2 font-semibold">In this room ({media.people.length})</p>
+                <p className="mb-2 font-semibold">{t("In this room ({count})", { count: media.people.length })}</p>
                 <ul className="space-y-1">
                   {media.people.map((person) => (
                     <li key={person.userId} className="flex items-center gap-2">
@@ -577,10 +597,16 @@ export default function MeetRoom({ classId }: { classId: string }) {
                       />
                       <span className="min-w-0 flex-1 truncate">
                         {person.name}
-                        {person.isLocal ? " (you)" : ""}
+                        {person.isLocal ? t(" (you)") : ""}
                       </span>
                       <span className="text-xs text-neutral-400">
-                        {person.staff ? (person.devices > 1 ? `Tutor · ${person.devices} devices` : "Tutor") : person.micOn ? "Mic on" : ""}
+                        {person.staff
+                          ? person.devices > 1
+                            ? t("Tutor · {count} devices", { count: person.devices })
+                            : t("Tutor")
+                          : person.micOn
+                            ? t("Mic on")
+                            : ""}
                       </span>
                     </li>
                   ))}
@@ -588,11 +614,11 @@ export default function MeetRoom({ classId }: { classId: string }) {
               </>
             ) : (
               <>
-                <p className="mb-2 font-semibold">Breakout rooms</p>
+                <p className="mb-2 font-semibold">{t("Breakout rooms")}</p>
                 {rooms.length === 0 ? (
                   <div className="space-y-2">
                     <label className="flex items-center gap-2">
-                      Rooms
+                      {t("Rooms")}
                       <input
                         type="number"
                         min={1}
@@ -611,11 +637,12 @@ export default function MeetRoom({ classId }: { classId: string }) {
                         await breakout({ action: "split" });
                       }}
                     >
-                      Open rooms and split the class
+                      {t("Open rooms and split the class")}
                     </button>
                     <p className="text-xs text-neutral-400">
-                      Students who are here are dealt evenly into the rooms. You can move anyone afterwards. Breakout
-                      rooms are not recorded.
+                      {t(
+                        "Students who are here are dealt evenly into the rooms. You can move anyone afterwards. Breakout rooms are not recorded."
+                      )}
                     </p>
                   </div>
                 ) : (
@@ -629,7 +656,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
                           className={key === roomKey ? active : idle}
                           onClick={() => visit(key)}
                         >
-                          {key === roomKey ? `In ${roomLabel(key)}` : `Visit ${roomLabel(key)}`}
+                          {key === roomKey
+                            ? t("In {room}", { room: roomLabel(key, t) })
+                            : t("Visit {room}", { room: roomLabel(key, t) })}
                         </button>
                       ))}
                     </div>
@@ -638,11 +667,11 @@ export default function MeetRoom({ classId }: { classId: string }) {
                         <li key={student.userId} className="flex items-center gap-2">
                           <span
                             className={`h-2 w-2 shrink-0 rounded-full ${student.connectedIn ? "bg-emerald-400" : "bg-neutral-700"}`}
-                            title={student.connectedIn ? "In the class" : "Not in the class"}
+                            title={student.connectedIn ? t("In the class") : t("Not in the class")}
                           />
                           <span className="min-w-0 flex-1 truncate">{student.name}</span>
                           <select
-                            aria-label={`Room for ${student.name}`}
+                            aria-label={t("Room for {name}", { name: student.name })}
                             className="rounded bg-neutral-800 px-1 py-1 text-xs"
                             disabled={busy}
                             value={student.assigned ?? "main"}
@@ -654,10 +683,10 @@ export default function MeetRoom({ classId }: { classId: string }) {
                               })
                             }
                           >
-                            <option value="main">Main</option>
+                            <option value="main">{t("Main")}</option>
                             {rooms.map((number) => (
                               <option key={number} value={number}>
-                                Room {number}
+                                {t("Room {number}", { number })}
                               </option>
                             ))}
                           </select>
@@ -666,10 +695,10 @@ export default function MeetRoom({ classId }: { classId: string }) {
                     </ul>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={idle} disabled={busy} onClick={() => void breakout({ action: "split" })}>
-                        Shuffle
+                        {t("Shuffle")}
                       </button>
                       <button type="button" className={danger} disabled={busy} onClick={() => void breakout({ action: "close" })}>
-                        Close rooms
+                        {t("Close rooms")}
                       </button>
                     </div>
                   </div>
@@ -688,18 +717,18 @@ export default function MeetRoom({ classId }: { classId: string }) {
 
       <footer className={`${boardMax ? "hidden" : "flex"} flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2`}>
         {discreet ? (
-          <span className="text-xs text-neutral-400">Watching discreetly</span>
+          <span className="text-xs text-neutral-400">{t("Watching discreetly")}</span>
         ) : companion ? (
-          <span className="text-xs text-neutral-400">Second device: no sound</span>
+          <span className="text-xs text-neutral-400">{t("Second device: no sound")}</span>
         ) : (
           <button
             type="button"
             className={local?.isMicrophoneEnabled ? active : idle}
             disabled={!canSpeak || status !== "connected"}
-            title={canSpeak ? undefined : "Zen mode: microphones are off. Use the chat."}
+            title={canSpeak ? undefined : t("Zen mode: microphones are off. Use the chat.")}
             onClick={() => void toggleMic()}
           >
-            {!canSpeak ? "Microphone off (Zen mode)" : local?.isMicrophoneEnabled ? "Mute" : "Unmute"}
+            {!canSpeak ? t("Microphone off (Zen mode)") : local?.isMicrophoneEnabled ? t("Mute") : t("Unmute")}
           </button>
         )}
         {staff ? (
@@ -711,7 +740,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 disabled={status !== "connected"}
                 onClick={() => void toggleCamera()}
               >
-                {local?.isCameraEnabled ? "Stop camera" : "Camera"}
+                {local?.isCameraEnabled ? t("Stop camera") : t("Camera")}
               </button>
             ) : null}
             <button
@@ -720,20 +749,20 @@ export default function MeetRoom({ classId }: { classId: string }) {
               disabled={status !== "connected"}
               onClick={() => void toggleScreen()}
             >
-              {local?.isScreenShareEnabled ? "Stop sharing" : "Share screen"}
+              {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
             </button>
             <button type="button" className={boardOpen ? active : idle} onClick={() => board.setOpen(!boardOpen)}>
-              {boardOpen ? "Close whiteboard" : "Whiteboard"}
+              {boardOpen ? t("Close whiteboard") : t("Whiteboard")}
             </button>
             <button
               type="button"
               className={panel === "rooms" ? active : idle}
               onClick={() => setPanel(panel === "rooms" ? null : "rooms")}
             >
-              Breakout rooms
+              {t("Breakout rooms")}
             </button>
             <button type="button" className={info.zen ? active : idle} disabled={busy} onClick={() => void toggleZen()}>
-              {info.zen ? "Zen mode on" : "Zen mode"}
+              {info.zen ? t("Zen mode on") : t("Zen mode")}
             </button>
           </>
         ) : null}
@@ -742,13 +771,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
           className={panel === "people" ? active : idle}
           onClick={() => setPanel(panel === "people" ? null : "people")}
         >
-          People ({media.people.length})
+          {t("People ({count})", { count: media.people.length })}
         </button>
         <button type="button" className={chatOpen ? active : idle} onClick={() => setChatOpen(!chatOpen)}>
-          Chat
+          {t("Chat")}
         </button>
         <button type="button" className={danger} onClick={leave}>
-          Leave
+          {t("Leave")}
         </button>
       </footer>
     </div>
@@ -787,9 +816,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function HomeLink() {
+  const { t } = useI18n();
   return (
     <Link href="/?menu=my_classes" className="text-sm text-neutral-400 underline">
-      Back to YanLearn
+      {t("Back to YanLearn")}
     </Link>
   );
 }

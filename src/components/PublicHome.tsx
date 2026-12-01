@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getCurrentUser, onAuthChange } from "@/lib/authClient";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function PublicHome() {
+  const { t } = useI18n();
   const [isSignedIn, setIsSignedIn] = useState<boolean | null>(null);
   const [tutors, setTutors] = useState<{ name: string; generation: string | null; role: string }[]>([]);
   const [raised, setRaised] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export default function PublicHome() {
     >
       <header className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-          Home
+          {t("Home")}
         </p>
         <h2 className="text-lg font-semibold text-[var(--foreground)]">
           YanLearn
@@ -66,56 +68,54 @@ export default function PublicHome() {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-[var(--foreground)]">
-          About the Program
+          {t("About the Program")}
         </h3>
         <p className="text-sm text-[var(--muted)]">
-          YanLearn is a free online tutoring platform. Originally launched in July
-          2023 as Ethan&apos;s Coding Classroom, it has expanded to include multiple
-          passionate tutors teaching a variety of subjects to students in grades
-          6-12.
+          {t("YanLearn is a free online tutoring platform. Originally launched in July 2023 as Ethan's Coding Classroom, it has expanded to include multiple passionate tutors teaching a variety of subjects to students in grades 6-12.")}
         </p>
         <p className="text-sm text-[var(--muted)]">
-          In addition, The &quot;Coding for SickKids&quot; fundraising campaign
-          initiated by Yan is operated by the SickKids Fundraise platform
-          where any donations are paid directly to hospitals. Everyone is
-          welcomed to donate to help sick kids in need.
+          {t("In addition, The \"Coding for SickKids\" fundraising campaign initiated by Yan is operated by the SickKids Fundraise platform where any donations are paid directly to hospitals. Everyone is welcomed to donate to help sick kids in need.")}
         </p>
       </div>
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-[var(--foreground)]">
-          About the Founder
+          {t("About the Founder")}
         </h3>
         <p className="text-sm text-[var(--muted)]">
-          Yan Xu, Toronto Highschooler, programming and computer science
-          enthusiast, 6 years of coding experience, fluent in Java, C++, and
-          Python. Exam score of 5 on AP Computer Science Applied and excellent
-          results in CCC. As of January 2026, more than 280 classes have been
-          taught and more than 230 people have participated in the program.
+          {t("Yan Xu, Toronto Highschooler, programming and computer science enthusiast, 6 years of coding experience, fluent in Java, C++, and Python. Exam score of 5 on AP Computer Science Applied and excellent results in CCC. As of January 2026, more than 280 classes have been taught and more than 230 people have participated in the program.")}
         </p>
       </div>
       {raised !== null ? (
         <p className="text-sm font-semibold text-[var(--foreground)]">
-          <a
-            href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            Coding for SickKids
-          </a>{" "}
-          has raised ${raised.toLocaleString()}
+          {t("{campaign} has raised {amount}", { amount: "$" + raised.toLocaleString() })
+            .split("{campaign}")
+            .map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 ? (
+                  <a
+                    href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    {t("Coding for SickKids")}
+                  </a>
+                ) : null}
+                {part}
+              </Fragment>
+            ))}
         </p>
       ) : null}
       {tutors.length ? (
         <div className="space-y-4">
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-[var(--foreground)]">
-              Our Core Team
+              {t("Our Core Team")}
             </h3>
             <div className="flex flex-wrap gap-2 transition-all duration-300">
               {tutors
-                .filter((t) => !t.generation || t.role === "founder")
+                .filter((tutor) => !tutor.generation || tutor.role === "founder")
                 .map((tutor, index) => {
                   const displayName = tutor.name.replace(/\bExecutive\b/gi, "EXEC");
                   return (
@@ -130,13 +130,13 @@ export default function PublicHome() {
             </div>
           </div>
           
-          {Array.from(new Set(tutors.map(t => t.generation).filter(Boolean))).sort().reverse().map((generation) => {
-            const genTutors = tutors.filter((t) => t.generation === generation);
+          {Array.from(new Set(tutors.map((tutor) => tutor.generation).filter(Boolean))).sort().reverse().map((generation) => {
+            const genTutors = tutors.filter((tutor) => tutor.generation === generation);
             if (!genTutors.length) return null;
             return (
               <div key={generation} className="space-y-2">
                 <h3 className="text-sm font-semibold text-[var(--foreground)]">
-                  {generation} Executives
+                  {t("{generation} Executives", { generation: String(generation) })}
                 </h3>
                 <div className="flex flex-wrap gap-2 transition-all duration-300">
                   {genTutors.map((tutor, index) => {
@@ -159,10 +159,10 @@ export default function PublicHome() {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-[var(--foreground)]">
-          Letter of Support
+          {t("Letter of Support")}
         </h3>
         <p className="text-sm text-[var(--muted)]">
-          You can view our Letter of Support from SickKids Foundation below.
+          {t("You can view our Letter of Support from SickKids Foundation below.")}
         </p>
         <div className="mt-4 w-full h-[600px] rounded border border-[var(--border)] overflow-hidden">
           <object

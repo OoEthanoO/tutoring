@@ -4,6 +4,8 @@ import { useState, type FormEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { broadcastAuthChange } from "@/lib/authClient";
 import { setHasUnsavedData } from "@/lib/unsavedData";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import LanguageToggle from "@/lib/i18n/LanguageToggle";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -19,6 +21,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signupConfirmStep, setSignupConfirmStep] = useState<0 | 1 | 2>(0);
   const router = useRouter();
+  const { t } = useI18n();
 
   useEffect(() => {
     const hasUnsavedAuth =
@@ -46,16 +49,16 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
         const payload = (await response.json().catch(() => null)) as
           | { error?: string }
           | null;
-        throw new Error(payload?.error ?? "Unable to sign up.");
+        throw new Error(payload?.error ?? t("Unable to sign up."));
       }
 
       setStatus(
-        "Check your inbox to confirm your email. You can sign in after verification. There might be a delay between clicking create account and the verification email getting sent."
+        t("Check your inbox to confirm your email. You can sign in after verification. There might be a delay between clicking create account and the verification email getting sent.")
       );
       setSignupConfirmStep(0);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Something went wrong.";
+        err instanceof Error ? err.message : t("Something went wrong.");
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -80,15 +83,15 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
           const payload = (await response.json().catch(() => null)) as
             | { error?: string }
             | null;
-          throw new Error(payload?.error ?? "Unable to send reset link.");
+          throw new Error(payload?.error ?? t("Unable to send reset link."));
         }
 
         setStatus(
-          "If an account with that email exists, a password reset link has been sent. Please check your inbox."
+          t("If an account with that email exists, a password reset link has been sent. Please check your inbox.")
         );
       } else if (mode === "signup") {
         if (!fullName.trim()) {
-          throw new Error("Full name is required for sign up.");
+          throw new Error(t("Full name is required for sign up."));
         }
         setSignupConfirmStep(1);
         setIsSubmitting(false);
@@ -104,7 +107,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
           const payload = (await response.json().catch(() => null)) as
             | { error?: string }
             | null;
-          throw new Error(payload?.error ?? "Unable to sign in.");
+          throw new Error(payload?.error ?? t("Unable to sign in."));
         }
 
         const payload = (await response.json()) as {
@@ -123,7 +126,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Something went wrong.";
+        err instanceof Error ? err.message : t("Something went wrong.");
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -135,11 +138,11 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
       {signupConfirmStep > 0 && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl">
-            <h2 className="text-lg font-semibold mb-4">Confirm Details</h2>
+            <h2 className="text-lg font-semibold mb-4">{t("Confirm Details")}</h2>
             {signupConfirmStep === 1 ? (
-              <p className="mb-6 text-sm">Are you using the child&apos;s full name?</p>
+              <p className="mb-6 text-sm">{t("Are you using the child's full name?")}</p>
             ) : (
-              <p className="mb-6 text-sm">Are you using the child&apos;s email address?</p>
+              <p className="mb-6 text-sm">{t("Are you using the child's email address?")}</p>
             )}
             <div className="flex gap-3 justify-end">
               <button
@@ -147,7 +150,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                 onClick={() => setSignupConfirmStep(0)}
                 className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-semibold transition hover:bg-[var(--surface-muted)]"
               >
-                No
+                {t("No")}
               </button>
               <button
                 type="button"
@@ -161,32 +164,32 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                 }}
                 className="rounded-full bg-[var(--foreground)] text-[var(--background)] px-4 py-2 text-sm font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {isSubmitting ? "Working..." : "Yes"}
+                {isSubmitting ? t("Working...") : t("Yes")}
               </button>
             </div>
           </div>
         </div>
       )}
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-10">
-        <h1 className="text-xl font-semibold">Sign in</h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-xl font-semibold">{t("Sign in")}</h1>
+          <LanguageToggle />
+        </div>
 
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-400">
-          <p className="font-semibold">Notice:</p>
+          <p className="font-semibold">{t("Notice:")}</p>
           <p className="mt-1">
             {mode === "signup" ? (
               <>
-                Please use <strong>the child&apos;s personal email</strong> (e.g., Gmail, Outlook, iCloud) instead of a school email. School filters often block our verification and automated notification emails.
+                {t("Please use")} <strong>{t("the child's personal email")}</strong> {t("(e.g., Gmail, Outlook, iCloud) instead of a school email. School filters often block our verification and automated notification emails.")}
                 <br />
                 <br />
-                Please also make sure to use <strong>the child&apos;s full name</strong>.
+                {t("Please also make sure to use")} <strong>{t("the child's full name")}</strong>{t(".")}
                 <br />
                 <br />
               </>
             ) : null}
-            Please do not create multiple accounts. Only use one account to
-            manage your courses and settings. This is to ensure you can easily
-            keep track of your enrollments and Discord access. If you have already
-            created an account, please log in to your previous account.
+            {t("Please do not create multiple accounts. Only use one account to manage your courses and settings. This is to ensure you can easily keep track of your enrollments and Discord access. If you have already created an account, please log in to your previous account.")}
           </p>
         </div>
 
@@ -199,7 +202,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
               : "border-[var(--border)]"
               }`}
           >
-            Sign in
+            {t("Sign in")}
           </button>
           {!maintenanceEnabled ? (
             <button
@@ -210,14 +213,14 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                 : "border-[var(--border)]"
                 }`}
             >
-              Sign up
+              {t("Sign up")}
             </button>
           ) : null}
         </div>
 
         <form className="space-y-4" onSubmit={onSubmit}>
           <div>
-            <label className="text-xs text-[var(--muted)]">Email</label>
+            <label className="text-xs text-[var(--muted)]">{t("Email")}</label>
             <input
               type="email"
               placeholder="you@example.com"
@@ -229,10 +232,10 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
           </div>
           {mode === "signup" ? (
             <div>
-              <label className="text-xs text-[var(--muted)]">Full name</label>
+              <label className="text-xs text-[var(--muted)]">{t("Full name")}</label>
               <input
                 type="text"
-                placeholder="Alex Johnson"
+                placeholder={t("Alex Johnson")}
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
                 className="mt-2 w-full rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm outline-none focus:border-[var(--foreground)]"
@@ -242,7 +245,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
           ) : null}
           {mode !== "forgot" ? (
             <div>
-              <label className="text-xs text-[var(--muted)]">Password</label>
+              <label className="text-xs text-[var(--muted)]">{t("Password")}</label>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -262,7 +265,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                   }}
                   className="mt-1 text-xs text-[var(--muted)] underline transition hover:text-[var(--foreground)]"
                 >
-                  Forgot password?
+                  {t("Forgot password?")}
                 </button>
               ) : null}
             </div>
@@ -276,7 +279,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                     type="button"
                     onClick={async () => {
                       if (!email) {
-                        setError("Please enter your email above to resend verification.");
+                        setError(t("Please enter your email above to resend verification."));
                         return;
                       }
                       setResendSending(true);
@@ -289,12 +292,12 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                         });
                         if (response.ok) {
                           setResendSent(true);
-                          setStatus("Verification email resent. Check your inbox.");
+                          setStatus(t("Verification email resent. Check your inbox."));
                         } else {
-                          setError("Unable to resend verification. Please try again later.");
+                          setError(t("Unable to resend verification. Please try again later."));
                         }
                       } catch {
-                        setError("Unable to resend verification. Please try again later.");
+                        setError(t("Unable to resend verification. Please try again later."));
                       } finally {
                         setResendSending(false);
                       }
@@ -302,7 +305,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
                     disabled={resendSending || resendSent}
                     className="ml-2 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold"
                   >
-                    {resendSending ? "Sending..." : resendSent ? "Sent" : "Resend verification email"}
+                    {resendSending ? t("Sending...") : resendSent ? t("Sent") : t("Resend verification email")}
                   </button>
                 </div>
               ) : null}
@@ -319,12 +322,12 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
             className="w-full rounded border border-[var(--foreground)] px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-70"
           >
             {isSubmitting
-              ? "Working..."
+              ? t("Working...")
               : mode === "forgot"
-                ? "Send reset link"
+                ? t("Send reset link")
                 : mode === "signup"
-                  ? "Create account"
-                  : "Sign in"}
+                  ? t("Create account")
+                  : t("Sign in")}
           </button>
           {mode === "forgot" ? (
             <button
@@ -336,7 +339,7 @@ export default function LoginPageClient({ maintenanceEnabled = false, returnTo =
               }}
               className="w-full text-xs text-[var(--muted)] underline transition hover:text-[var(--foreground)]"
             >
-              Back to sign in
+              {t("Back to sign in")}
             </button>
           ) : null}
         </form>

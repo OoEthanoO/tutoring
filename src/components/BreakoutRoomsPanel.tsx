@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /**
  * A tutor's breakout rooms for one running class, on its My classes card.
@@ -29,6 +30,7 @@ const quietButton =
 const names = (list: string[]) => (list.length ? list.join(", ") : "—");
 
 export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<BreakoutState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
   };
 
   const closeRooms = () => {
-    if (window.confirm("Bring everyone back to the class channel and delete the breakout rooms?")) {
+    if (window.confirm(t("Bring everyone back to the class channel and delete the breakout rooms?"))) {
       void act("Closing rooms...", { action: "close" });
     }
   };
@@ -93,7 +95,7 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
     return (
       <div>
         <button type="button" className={quietButton} onClick={() => setOpen(true)}>
-          Breakout rooms
+          {t("Breakout rooms")}
         </button>
       </div>
     );
@@ -106,23 +108,23 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
     <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-          Breakout rooms
+          {t("Breakout rooms")}
         </p>
         <div className="flex gap-2">
           <button type="button" className={quietButton} onClick={() => void load()} disabled={Boolean(busy)}>
-            Refresh
+            {t("Refresh")}
           </button>
           <button type="button" className={quietButton} onClick={() => setOpen(false)}>
-            Hide
+            {t("Hide")}
           </button>
         </div>
       </div>
 
-      {busy ? <p className="text-xs text-[var(--muted)]">{busy}</p> : null}
-      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+      {busy ? <p className="text-xs text-[var(--muted)]">{t(busy)}</p> : null}
+      {error ? <p className="text-xs text-red-600 dark:text-red-400">{t(error)}</p> : null}
       {problems.length > 0 ? (
         <div className="space-y-1 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-[var(--foreground)]">
-          <p className="font-semibold">Some people could not be moved:</p>
+          <p className="font-semibold">{t("Some people could not be moved:")}</p>
           {problems.map((problem) => (
             <p key={problem}>{problem}</p>
           ))}
@@ -131,8 +133,9 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
 
       {state && !state.canOpen && rooms.length === 0 ? (
         <p className="text-xs text-[var(--muted)]">
-          Breakout rooms open once the class voice channel is up and students are let in, 5 minutes
-          before the start.
+          {t(
+            "Breakout rooms open once the class voice channel is up and students are let in, 5 minutes before the start."
+          )}
         </p>
       ) : null}
 
@@ -141,7 +144,7 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
           {roomsLeft > 0 && state.canOpen ? (
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 text-xs text-[var(--foreground)]">
-                Open
+                {t("Open")}
                 <input
                   type="number"
                   min={1}
@@ -150,11 +153,11 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
                   onChange={(event) => setCount(event.target.value)}
                   className="w-16 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)]"
                 />
-                {rooms.length ? "more rooms" : "rooms"}
+                {rooms.length ? t("more rooms") : t("rooms")}
               </label>
               <label className="flex items-center gap-2 text-xs text-[var(--foreground)]">
                 <input type="checkbox" checked={split} onChange={(event) => setSplit(event.target.checked)} />
-                Split the students into them
+                {t("Split the students into them")}
               </label>
               <button
                 type="button"
@@ -162,7 +165,7 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
                 disabled={Boolean(busy)}
                 onClick={() => void act("Opening rooms...", { action: "open", count: Number(count), split })}
               >
-                Open
+                {t("Open")}
               </button>
             </div>
           ) : null}
@@ -173,11 +176,11 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
                 {rooms.map((room) => (
                   <li key={room.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-[var(--foreground)]">
-                      <span className="font-semibold">Room {room.number}</span>
+                      <span className="font-semibold">{t("Room {number}", { number: room.number })}</span>
                       <span className="text-[var(--muted)]"> · {names(room.students)}</span>
                     </span>
                     <a className={quietButton} href={room.url} target="_blank" rel="noreferrer">
-                      Join in Discord
+                      {t("Join in Discord")}
                     </a>
                   </li>
                 ))}
@@ -189,10 +192,10 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
                   disabled={Boolean(busy)}
                   onClick={() => void act("Splitting students...", { action: "split" })}
                 >
-                  Split students again
+                  {t("Split students again")}
                 </button>
                 <button type="button" className={button} disabled={Boolean(busy)} onClick={closeRooms}>
-                  Bring everyone back
+                  {t("Bring everyone back")}
                 </button>
               </div>
             </>
@@ -200,25 +203,30 @@ export default function BreakoutRoomsPanel({ classId }: { classId: string }) {
 
           <div className="space-y-0.5 text-xs text-[var(--muted)]">
             <p>
-              In the class channel: {names(state.inMainRoom)}
+              {t("In the class channel: {names}", { names: names(state.inMainRoom) })}
               {state.liveChannelUrl ? (
                 <>
                   {" "}
                   <a className="underline" href={state.liveChannelUrl} target="_blank" rel="noreferrer">
-                    open
+                    {t("open")}
                   </a>
                 </>
               ) : null}
             </p>
-            {state.notInCall.length ? <p>Not in the call: {names(state.notInCall)}</p> : null}
-            {state.unknown.length ? <p>Discord did not say where these students are: {names(state.unknown)}</p> : null}
+            {state.notInCall.length ? <p>{t("Not in the call: {names}", { names: names(state.notInCall) })}</p> : null}
+            {state.unknown.length ? <p>{t("Discord did not say where these students are: {names}", { names: names(state.unknown) })}</p> : null}
             {state.withoutDiscord ? (
               <p>
-                {state.withoutDiscord} enrolled student{state.withoutDiscord === 1 ? " has" : "s have"} no Discord
-                account linked, so cannot be placed in a room.
+                {state.withoutDiscord === 1
+                  ? t("{count} enrolled student has no Discord account linked, so cannot be placed in a room.", {
+                      count: state.withoutDiscord,
+                    })
+                  : t("{count} enrolled students have no Discord account linked, so cannot be placed in a room.", {
+                      count: state.withoutDiscord,
+                    })}
               </p>
             ) : null}
-            <p>Students can also move between rooms themselves; Refresh to see where everyone is.</p>
+            <p>{t("Students can also move between rooms themselves; Refresh to see where everyone is.")}</p>
           </div>
         </>
       ) : null}

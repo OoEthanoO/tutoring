@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+type T = ReturnType<typeof useI18n>["t"];
 
 type RecordingSummary = {
   id: string;
@@ -16,29 +19,33 @@ type RecordingSummary = {
   viewerRole: "tutor" | "student";
 };
 
-const formatDuration = (seconds: number | null) => {
+const formatDuration = (seconds: number | null, t: T) => {
   if (!seconds || seconds <= 0) {
     return "";
   }
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
+  return hours > 0 ? t("{hours}h {minutes}m", { hours, minutes }) : t("{minutes} min", { minutes });
 };
 
-const formatExpiry = (expiresAt: string | null, nowMs: number) => {
+const formatExpiry = (expiresAt: string | null, nowMs: number, t: T) => {
   if (!expiresAt) {
     return "";
   }
   const remainingMs = new Date(expiresAt).getTime() - nowMs;
   if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
-    return "Expired";
+    return t("Expired");
   }
   const days = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
   const hours = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
   if (days > 0) {
-    return `Available for ${days} more ${days === 1 ? "day" : "days"}`;
+    return days === 1
+      ? t("Available for {days} more day", { days })
+      : t("Available for {days} more days", { days });
   }
-  return `Available for ${Math.max(hours, 1)} more ${hours === 1 ? "hour" : "hours"}`;
+  return hours === 1
+    ? t("Available for {hours} more hour", { hours: Math.max(hours, 1) })
+    : t("Available for {hours} more hours", { hours: Math.max(hours, 1) });
 };
 
 /**
@@ -48,6 +55,7 @@ const formatExpiry = (expiresAt: string | null, nowMs: number) => {
  * serve to anything but a media element.
  */
 function RecordingPlayer({ recording, onClose }: { recording: RecordingSummary; onClose: () => void }) {
+  const { t, locale } = useI18n();
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -104,7 +112,7 @@ function RecordingPlayer({ recording, onClose }: { recording: RecordingSummary; 
             <p className="text-xs text-white/70">
               {recording.classTitle}
               {recording.classStartsAt
-                ? ` • ${new Date(recording.classStartsAt).toLocaleDateString(undefined, {
+                ? ` • ${new Date(recording.classStartsAt).toLocaleDateString(locale, {
                     month: "short",
                     day: "numeric",
                     year: "numeric",
@@ -114,14 +122,14 @@ function RecordingPlayer({ recording, onClose }: { recording: RecordingSummary; 
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("Close")}
             onClick={onClose}
             className="rounded-full bg-white/10 px-3 py-1 text-sm text-white hover:bg-white/20"
           >
             ✕
           </button>
         </div>
-        {error ? <p className="text-sm text-red-400">{error}</p> : null}
+        {error ? <p className="text-sm text-red-400">{t(error)}</p> : null}
         {streamUrl ? (
           <video
             key={streamUrl}
@@ -138,12 +146,13 @@ function RecordingPlayer({ recording, onClose }: { recording: RecordingSummary; 
           />
         ) : !error ? (
           <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-black text-sm text-white/70">
-            Opening recording...
+            {t("Opening recording...")}
           </div>
         ) : null}
         <p className="text-xs text-white/60">
-          Recordings are for enrolled students only and are deleted 7 days after the class. Please do
-          not record or share them.
+          {t(
+            "Recordings are for enrolled students only and are deleted 7 days after the class. Please do not record or share them."
+          )}
         </p>
       </div>
     </div>
@@ -155,6 +164,7 @@ function RecordingPlayer({ recording, onClose }: { recording: RecordingSummary; 
  * a student, their own courses as a tutor). Rendered inside My classes.
  */
 export default function ClassRecordings({ userId }: { userId: string }) {
+  const { t, locale } = useI18n();
   const [loaded, setLoaded] = useState<{ forUserId: string | null; list: RecordingSummary[] }>({
     forUserId: null,
     list: [],
@@ -191,10 +201,10 @@ export default function ClassRecordings({ userId }: { userId: string }) {
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-        Class recordings
+        {t("Class recordings")}
       </p>
       <p className="text-xs text-[var(--muted)]">
-        Recorded with YanLearn Recorder. Each recording is available for 7 days after the class.
+        {t("Recorded with YanLearn Recorder. Each recording is available for 7 days after the class.")}
       </p>
       <div className="space-y-2">
         {recordings.map((recording) => (
@@ -209,7 +219,7 @@ export default function ClassRecordings({ userId }: { userId: string }) {
                 {recording.classStartsAt ? (
                   <>
                     <span className="mx-1">•</span>
-                    {new Date(recording.classStartsAt).toLocaleDateString(undefined, {
+                    {new Date(recording.classStartsAt).toLocaleDateString(locale, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
@@ -219,18 +229,18 @@ export default function ClassRecordings({ userId }: { userId: string }) {
                 {recording.durationSeconds ? (
                   <>
                     <span className="mx-1">•</span>
-                    {formatDuration(recording.durationSeconds)}
+                    {formatDuration(recording.durationSeconds, t)}
                   </>
                 ) : null}
               </p>
-              <p className="text-xs text-[var(--muted)]">{formatExpiry(recording.expiresAt, nowMs)}</p>
+              <p className="text-xs text-[var(--muted)]">{formatExpiry(recording.expiresAt, nowMs, t)}</p>
             </div>
             <button
               type="button"
               onClick={() => setSelected(recording)}
               className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
             >
-              Watch
+              {t("Watch")}
             </button>
           </div>
         ))}

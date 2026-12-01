@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentUser } from "@/lib/authClient";
 import { isExecutive, isFounder, resolveUserRole, type UserRole } from "@/lib/roles";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type EventResponse = {
   user_id: string;
@@ -38,6 +39,7 @@ type Event = {
 };
 
 export default function EventsMenu() {
+  const { t, locale } = useI18n();
    const [role, setRole] = useState<UserRole | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
@@ -114,7 +116,7 @@ export default function EventsMenu() {
     e.preventDefault();
     const validDates = dates.filter(d => !!d.starts_at);
     if (validDates.length === 0) {
-      alert("Please add at least one date.");
+      alert(t("Please add at least one date."));
       return;
     }
 
@@ -152,10 +154,10 @@ export default function EventsMenu() {
         setEditingEventId(null);
         fetchEvents();
       } else {
-        alert(data.error || `Failed to ${editingEventId ? "update" : "create"} event`);
+        alert(data.error || (editingEventId ? t("Failed to update event") : t("Failed to create event")));
       }
     } catch {
-      alert("An unexpected error occurred.");
+      alert(t("An unexpected error occurred."));
     } finally {
       setIsCreating(false);
     }
@@ -176,10 +178,10 @@ export default function EventsMenu() {
         fetchEvents();
       } else {
         const data = await res.json();
-        alert(data.error || "Failed to update RSVP");
+        alert(data.error || t("Failed to update RSVP"));
       }
     } catch {
-      alert("Failed to update RSVP");
+      alert(t("Failed to update RSVP"));
     }
   };
 
@@ -187,7 +189,7 @@ export default function EventsMenu() {
     const url = new URL(window.location.href);
     url.searchParams.set("event_id", eventId);
     navigator.clipboard.writeText(url.toString());
-    alert("Event link copied to clipboard!");
+    alert(t("Event link copied to clipboard!"));
   };
 
   const startEdit = (event: Event) => {
@@ -224,17 +226,17 @@ export default function EventsMenu() {
   };
 
   const handleDeleteEvent = async (eventId: string) => {
-    if (!confirm("Are you sure you want to delete this event?")) return;
-    if (!confirm("This action cannot be undone. Are you absolutely sure?")) return;
+    if (!confirm(t("Are you sure you want to delete this event?"))) return;
+    if (!confirm(t("This action cannot be undone. Are you absolutely sure?"))) return;
     try {
       const res = await fetch(`/api/events/${eventId}`, { method: "DELETE" });
       if (res.ok) {
         fetchEvents();
       } else {
-        alert("Failed to delete event.");
+        alert(t("Failed to delete event."));
       }
     } catch {
-      alert("An unexpected error occurred.");
+      alert(t("An unexpected error occurred."));
     }
   };
 
@@ -255,7 +257,7 @@ export default function EventsMenu() {
           <header className="space-y-1">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                {editingEventId ? "Edit Event" : "Create Event"}
+                {editingEventId ? t("Edit Event") : t("Create Event")}
               </p>
               {editingEventId && (
                 <button 
@@ -270,45 +272,45 @@ export default function EventsMenu() {
                   }}
                   className="text-xs font-bold uppercase tracking-wider text-red-600 hover:underline"
                 >
-                  Cancel Edit
+                  {t("Cancel Edit")}
                 </button>
               )}
             </div>
             <h2 className="text-lg font-semibold text-[var(--foreground)]">
-              {editingEventId ? "Update your event details" : "Plan an upcoming executive event with alternate dates"}
+              {editingEventId ? t("Update your event details") : t("Plan an upcoming executive event with alternate dates")}
             </h2>
           </header>
           <form onSubmit={handleCreateEvent} className="grid grid-cols-1 gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  Event Title
+                  {t("Event Title")}
                 </label>
                 <input
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
-                  placeholder="Executive Meeting"
+                  placeholder={t("Executive Meeting")}
                 />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  Location
+                  {t("Location")}
                 </label>
                 <input
                   required
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
-                  placeholder="Discord / Library Room 1"
+                  placeholder={t("Discord / Library Room 1")}
                 />
               </div>
             </div>
 
             <div className="space-y-3">
               <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                Possible Dates
+                {t("Possible Dates")}
               </label>
               {dates.map((dateObj, idx) => (
                 <div key={idx} className="space-y-2">
@@ -341,7 +343,7 @@ export default function EventsMenu() {
                       className="h-3 w-3 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0"
                     />
                     <label htmlFor={`time-${idx}`} className="text-xs font-medium text-[var(--muted)]">
-                      Specify Exact Time
+                      {t("Specify Exact Time")}
                     </label>
                   </div>
                 </div>
@@ -354,26 +356,26 @@ export default function EventsMenu() {
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
-                Add another date
+                {t("Add another date")}
               </button>
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                Description
+                {t("Description")}
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
                 rows={3}
-                placeholder="Discussing upcoming workshops..."
+                placeholder={t("Discussing upcoming workshops...")}
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                RSVP Deadline
+                {t("RSVP Deadline")}
               </label>
               <input
                 type="datetime-local"
@@ -382,7 +384,7 @@ export default function EventsMenu() {
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--foreground)]"
               />
               <p className="text-xs text-[var(--muted)]">
-                If left blank, defaults to the start of the earliest event date.
+                {t("If left blank, defaults to the start of the earliest event date.")}
               </p>
             </div>
             
@@ -395,7 +397,7 @@ export default function EventsMenu() {
                 className="h-4 w-4 rounded border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:ring-0"
               />
               <label htmlFor="juniorExcluded" className="text-sm text-[var(--muted)]">
-                Exclude tutors hidden from &quot;Our Team&quot;
+                {t("Exclude tutors hidden from \"Our Team\"")}
               </label>
             </div>
 
@@ -404,7 +406,7 @@ export default function EventsMenu() {
               type="submit"
               className="mt-2 w-full rounded-xl bg-[var(--foreground)] px-4 py-3 text-sm font-bold text-[var(--background)] transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
             >
-              {isCreating ? (editingEventId ? "Updating..." : "Creating...") : (editingEventId ? "Update Event" : "Create Event")}
+              {isCreating ? (editingEventId ? t("Updating...") : t("Creating...")) : (editingEventId ? t("Update Event") : t("Create Event"))}
             </button>
           </form>
         </section>
@@ -413,10 +415,10 @@ export default function EventsMenu() {
       <section className="space-y-6">
         <header className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-            Upcoming Events
+            {t("Upcoming Events")}
           </p>
           <h2 className="text-lg font-semibold text-[var(--foreground)]">
-            {events.length === 0 ? "No upcoming events scheduled" : "Scheduled events and meetings"}
+            {events.length === 0 ? t("No upcoming events scheduled") : t("Scheduled events and meetings")}
           </h2>
         </header>
 
@@ -438,19 +440,19 @@ export default function EventsMenu() {
                               onClick={() => startEdit(event)}
                               className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
                             >
-                              Edit
+                              {t("Edit")}
                             </button>
                             <button
                               onClick={() => handleDeleteEvent(event.id)}
                               className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-red-500 hover:text-red-600 transition-colors underline underline-offset-4"
                             >
-                              Delete
+                              {t("Delete")}
                             </button>
                             <button
                               onClick={() => copyEventLink(event.id)}
                               className="whitespace-nowrap text-xs font-bold uppercase tracking-widest text-[var(--muted)] hover:text-[var(--foreground)] transition-colors underline underline-offset-4"
                             >
-                              Copy Link
+                              {t("Copy Link")}
                             </button>
                           </>
                         )}
@@ -467,10 +469,10 @@ export default function EventsMenu() {
                           <button
                             onClick={() => {
                               navigator.clipboard.writeText(event.location);
-                              alert("Location copied!");
+                              alert(t("Location copied!"));
                             }}
                             className="p-1 rounded hover:bg-[var(--border)] transition-colors opacity-70 hover:opacity-100"
-                            title="Copy Location"
+                            title={t("Copy Location")}
                           >
                             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -478,7 +480,7 @@ export default function EventsMenu() {
                           </button>
                         </div>
                       ) : (
-                        <span className="italic opacity-80">Not Determined Yet</span>
+                        <span className="italic opacity-80">{t("Not Determined Yet")}</span>
                       )}
                     </div>
                     {event.description && (
@@ -488,9 +490,11 @@ export default function EventsMenu() {
                     )}
                     <div className="pt-2">
                       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                        RSVP Deadline: {new Date(event.deadline).toLocaleString("en-US", {
-                          weekday: "short", month: "short", day: "numeric", 
-                          ...(earliestDate?.is_time_specified ? { hour: "numeric", minute: "2-digit" } : {})
+                        {t("RSVP Deadline: {date}", {
+                          date: new Date(event.deadline).toLocaleString(locale, {
+                            weekday: "short", month: "short", day: "numeric",
+                            ...(earliestDate?.is_time_specified ? { hour: "numeric", minute: "2-digit" } : {})
+                          }),
                         })}
                       </p>
                     </div>
@@ -498,18 +502,18 @@ export default function EventsMenu() {
 
                     <div className="space-y-1">
                       <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                        {isFounderUser ? "Attendance Status per Date" : "Select your availability for each date"}
+                        {isFounderUser ? t("Attendance Status per Date") : t("Select your availability for each date")}
                       </p>
                       {event.event_dates.length > 1 && !isFounderUser && (
                         <p className="text-xs italic text-[var(--muted)] leading-relaxed">
-                          Note: This event typically takes place on only one of these dates. Please mark your availability for all dates.
+                          {t("Note: This event typically takes place on only one of these dates. Please mark your availability for all dates.")}
                         </p>
                       )}
                     </div>
                     
                     <div className="grid gap-4">
                       {event.event_dates.map((dateObj) => {
-                        const dateStr = new Date(dateObj.starts_at).toLocaleDateString("en-US", {
+                        const dateStr = new Date(dateObj.starts_at).toLocaleDateString(locale, {
                           weekday: "short",
                           month: "short", day: "numeric",
                           ...(dateObj.is_time_specified ? { hour: "numeric", minute: "2-digit" } : { timeZone: "UTC" }),
@@ -522,7 +526,7 @@ export default function EventsMenu() {
                              <div className="space-y-1">
                                <span className="text-sm font-semibold">{dateStr}</span>
                                {isPastDeadline && (
-                                 <p className="text-xs font-bold uppercase text-red-500">RSVP Closed</p>
+                                 <p className="text-xs font-bold uppercase text-red-500">{t("RSVP Closed")}</p>
                                 )}
                              </div>
                              
@@ -537,7 +541,7 @@ export default function EventsMenu() {
                                        : "border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--border)]"
                                    } ${isPastDeadline ? "opacity-50 cursor-not-allowed" : ""}`}
                                  >
-                                   Going
+                                   {t("Going")}
                                  </button>
                                  <button
                                    disabled={isPastDeadline}
@@ -548,7 +552,7 @@ export default function EventsMenu() {
                                        : "border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--border)]"
                                    } ${isPastDeadline ? "opacity-50 cursor-not-allowed" : ""}`}
                                  >
-                                   Not Going
+                                   {t("Not Going")}
                                  </button>
                                </div>
                              )}
@@ -583,7 +587,7 @@ export default function EventsMenu() {
                                      onClick={() => setModalData({ label: group.label, users: group.users })}
                                      className="space-y-0.5 group/btn"
                                    >
-                                     <p className={`text-xs font-bold uppercase group-hover/btn:underline ${group.color}`}>{group.label}</p>
+                                     <p className={`text-xs font-bold uppercase group-hover/btn:underline ${group.color}`}>{t(group.label)}</p>
                                      <p className="text-sm font-bold">{group.users.length}</p>
                                    </button>
                                  ))}
@@ -606,7 +610,7 @@ export default function EventsMenu() {
           <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl transition-all duration-500 scale-100">
             <div className="border-b border-[var(--border)] bg-[var(--background)] px-6 py-4 flex items-center justify-between">
               <h3 className="text-xs font-black uppercase tracking-[0.2em] text-[var(--muted)]">
-                {modalData.label} List
+                {t("{label} List", { label: t(modalData.label) })}
               </h3>
               <button 
                 onClick={() => setModalData(null)}
@@ -620,7 +624,7 @@ export default function EventsMenu() {
             <div className="max-h-[60vh] overflow-y-auto px-6 py-4">
               {modalData.users.length === 0 ? (
                 <div className="py-12 text-center">
-                  <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)] opacity-50">Empty List</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)] opacity-50">{t("Empty List")}</p>
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--border)]">
@@ -640,18 +644,18 @@ export default function EventsMenu() {
                 onClick={() => {
                   const text = modalData.users.map(u => `${u.full_name}, ${u.email || ''}`).join('\n');
                   navigator.clipboard.writeText(text);
-                  alert('Copied attendees to clipboard!');
+                  alert(t("Copied attendees to clipboard!"));
                 }}
                 disabled={modalData.users.length === 0}
                 className="w-full rounded-2xl border border-[var(--border)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--foreground)] transition hover:bg-[var(--surface)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Copy Info
+                {t("Copy Info")}
               </button>
               <button
                 onClick={() => setModalData(null)}
                 className="w-full rounded-2xl bg-[var(--foreground)] py-3 text-xs font-black uppercase tracking-[0.2em] text-[var(--background)] transition hover:opacity-90 active:scale-[0.98]"
               >
-                Done
+                {t("Done")}
               </button>
             </div>
           </div>

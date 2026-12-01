@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { readStorage, writeStorage } from "@/lib/browserStorage";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const DISMISSED_KEY = "yanlearn_migration_banner_dismissed";
 
@@ -13,6 +14,7 @@ function subscribeToStorage(callback: () => void) {
 
 export default function MigrationBanner() {
     const searchParams = useSearchParams();
+    const { t } = useI18n();
     const [dismissedNow, setDismissedNow] = useState(false);
     // Reads as dismissed during SSR/hydration, so the banner only appears
     // after mount — avoids a layout jump on initial paint.
@@ -37,14 +39,14 @@ export default function MigrationBanner() {
         <div className="bg-blue-600 px-4 py-3 text-white sm:flex sm:items-center sm:justify-center sm:px-6 lg:px-8">
             <div className="flex w-full max-w-7xl items-center justify-between gap-4">
                 <p className="text-sm font-medium">
-                    <strong>Notice:</strong> We&apos;ve moved! Ethan&apos;s Coding Class is now <strong>YanLearn</strong>.
-                    Please update your bookmarks to <a href="https://learn.ethanyanxu.com" className="underline font-semibold hover:text-blue-100 transition-colors">learn.ethanyanxu.com</a>.
+                    <strong>{t("Notice:")}</strong> {t("We've moved! Ethan's Coding Class is now")} <strong>YanLearn</strong>{t(".")}{" "}
+                    {t("Please update your bookmarks to")} <a href="https://learn.ethanyanxu.com" className="underline font-semibold hover:text-blue-100 transition-colors">learn.ethanyanxu.com</a>{t(".")}
                 </p>
                 <button
                     type="button"
                     className="-m-1.5 flex flex-none items-center justify-center p-1.5 rounded-full hover:bg-blue-500 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white"
                     onClick={handleDismiss}
-                    aria-label="Dismiss"
+                    aria-label={t("Dismiss")}
                 >
                     <svg
                         className="h-5 w-5 text-white"

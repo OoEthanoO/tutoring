@@ -8,6 +8,9 @@ import RecorderNotice from "@/components/RecorderNotice";
 import BreakoutRoomsPanel from "@/components/BreakoutRoomsPanel";
 import ZenModeControl from "@/components/ZenModeControl";
 import { breakoutRoomsOpenBeforeStartMs } from "@/lib/breakoutRooms";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+type T = ReturnType<typeof useI18n>["t"];
 
 type StatusState = {
   type: "idle" | "error";
@@ -30,33 +33,33 @@ type UpcomingClass = {
 };
 
 /** "Today" or "Tomorrow" for a class on one of those days, by the viewer's own calendar. */
-const dayLabel = (startsAt: string, nowMs: number): string | null => {
+const dayLabel = (startsAt: string, nowMs: number, t: T): string | null => {
   const start = new Date(startsAt);
   const today = new Date(nowMs);
   today.setHours(0, 0, 0, 0);
   const day = new Date(start);
   day.setHours(0, 0, 0, 0);
   const days = Math.round((day.getTime() - today.getTime()) / 86400000);
-  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : null;
+  return days === 0 ? t("Today") : days === 1 ? t("Tomorrow") : null;
 };
 
-const formatTimeRange = (startsAt: string, durationHours: number) => {
+const formatTimeRange = (startsAt: string, durationHours: number, locale: string) => {
   const start = new Date(startsAt);
   const end = new Date(classEndMs(start.getTime(), durationHours));
 
-  const dateStr = start.toLocaleDateString(undefined, {
+  const dateStr = start.toLocaleDateString(locale, {
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric"
   });
   
-  const startTimeStr = start.toLocaleTimeString(undefined, {
+  const startTimeStr = start.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit"
   });
   
-  const endTimeStr = end.toLocaleTimeString(undefined, {
+  const endTimeStr = end.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit"
   });
@@ -71,6 +74,7 @@ const isOngoingClass = (startsAt: string, durationHours: number, nowMs: number) 
 };
 
 export default function MyClassesMenu() {
+  const { t, locale } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   // Loaded data is stored with the user it was loaded for, so a user switch
   // never shows the previous user's data while the new user's loads.
@@ -174,32 +178,34 @@ export default function MyClassesMenu() {
       <header className="flex items-start justify-between">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-            Classes
+            {t("Classes")}
           </p>
           <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-            My classes
+            {t("My classes")}
           </h2>
         </div>
         {!isLoading && classes.length > 0 ? (
           <div className="flex items-center justify-center rounded-full bg-[var(--foreground)]/5 px-3 py-1 text-xs font-medium text-[var(--foreground)]">
-            {classes.length} {classes.length === 1 ? "class" : "classes"} left
+            {classes.length === 1
+              ? t("{count} class left", { count: classes.length })
+              : t("{count} classes left", { count: classes.length })}
           </div>
         ) : null}
       </header>
 
       {status.type === "error" ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
-          {status.message}
+          {t(status.message)}
         </div>
       ) : null}
 
       {isLoading ? (
-        <p className="text-sm text-[var(--muted)]">Loading classes...</p>
+        <p className="text-sm text-[var(--muted)]">{t("Loading classes...")}</p>
       ) : null}
 
       {!isLoading && classes.length === 0 ? (
         <p className="text-sm text-[var(--muted)]">
-          You have no upcoming classes.
+          {t("You have no upcoming classes.")}
         </p>
       ) : null}
 
@@ -235,7 +241,7 @@ export default function MyClassesMenu() {
               >
                 <span>
                   <span className="block text-xs font-semibold uppercase text-[var(--muted)]">
-                    {new Date(cls.starts_at).toLocaleDateString(undefined, { month: "short" })}
+                    {new Date(cls.starts_at).toLocaleDateString(locale, { month: "short" })}
                   </span>
                   <span className="mt-1 block text-xl font-semibold text-[var(--foreground)]">
                     {new Date(cls.starts_at).getDate()}
@@ -247,10 +253,10 @@ export default function MyClassesMenu() {
                   {cls.course_title}
                 </p>
                 <p className="text-sm text-[var(--foreground)]">
-                  {formatTimeRange(cls.starts_at, cls.duration_hours)}
+                  {formatTimeRange(cls.starts_at, cls.duration_hours, locale)}
                 </p>
                 <p className="text-sm text-[var(--muted)]">
-                  {cls.class_title} <span className="mx-1">•</span> Tutor: {cls.tutor_name || "Unknown"}
+                  {cls.class_title} <span className="mx-1">•</span> {t("Tutor: {name}", { name: cls.tutor_name || t("Unknown") })}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -259,22 +265,22 @@ export default function MyClassesMenu() {
                     href={`/meet/${cls.id}`}
                     className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
                   >
-                    {ongoing ? "Join class" : "Class room"}
+                    {ongoing ? t("Join class") : t("Class room")}
                   </a>
                 ) : null}
                 {ongoing ? (
-                  <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Live now</span>
-                ) : dayLabel(cls.starts_at, nowMs) ? (
+                  <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{t("Live now")}</span>
+                ) : dayLabel(cls.starts_at, nowMs, t) ? (
                   <span className="rounded-full bg-[var(--foreground)] px-2.5 py-1 text-xs font-bold text-[var(--background)]">
-                    {dayLabel(cls.starts_at, nowMs)}
+                    {dayLabel(cls.starts_at, nowMs, t)}
                   </span>
                 ) : null}
                 <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--muted)]">
                   {cls.role_in_course === "student"
-                    ? "Student"
+                    ? t("Student")
                     : cls.role_in_course === "tutor"
-                      ? "Tutor"
-                      : "Founder"}
+                      ? t("Tutor")
+                      : t("Founder")}
                 </span>
               </div>
               </div>
@@ -289,11 +295,11 @@ export default function MyClassesMenu() {
       {pastAttendance.length > 0 ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-            Past attendance
+            {t("Past attendance")}
           </p>
           {!attendanceHasDiscord ? (
             <p className="text-xs text-amber-600">
-              Connect and join Discord so your class attendance can be tracked automatically.
+              {t("Connect and join Discord so your class attendance can be tracked automatically.")}
             </p>
           ) : null}
           <div className="space-y-2">
@@ -306,7 +312,7 @@ export default function MyClassesMenu() {
                   <p className="text-sm font-medium text-[var(--foreground)]">{cls.courseTitle}</p>
                   <p className="text-xs text-[var(--muted)]">
                     {cls.classTitle} <span className="mx-1">•</span>{" "}
-                    {new Date(cls.startsAt).toLocaleDateString("en-US", {
+                    {new Date(cls.startsAt).toLocaleDateString(locale, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
@@ -315,11 +321,11 @@ export default function MyClassesMenu() {
                 </div>
                 {cls.attended ? (
                   <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">
-                    Attended
+                    {t("Attended")}
                   </span>
                 ) : (
                   <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold text-red-500">
-                    Absent
+                    {t("Absent")}
                   </span>
                 )}
               </div>

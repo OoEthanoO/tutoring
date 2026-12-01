@@ -11,6 +11,7 @@ import {
   type Pace,
 } from "@/lib/courseFeedback";
 import { FeedbackAnswersView, formatFeedbackDate } from "@/components/CourseFeedbackAnswers";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type FeedbackForm = {
   courseId: string;
@@ -33,6 +34,7 @@ const chip = (selected: boolean) =>
     : "rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]";
 
 function RatingPicker({ label, value, onChange }: { label: string; value: number | null; onChange: (value: number | null) => void }) {
+  const { t } = useI18n();
   return (
     <fieldset className="space-y-1">
       <legend className="text-xs font-semibold text-[var(--foreground)]">{label}</legend>
@@ -48,7 +50,7 @@ function RatingPicker({ label, value, onChange }: { label: string; value: number
             {number}
           </button>
         ))}
-        <span className="text-xs text-[var(--muted)]">1 = poor, 5 = excellent</span>
+        <span className="text-xs text-[var(--muted)]">{t("1 = poor, 5 = excellent")}</span>
       </div>
     </fieldset>
   );
@@ -57,6 +59,7 @@ function RatingPicker({ label, value, onChange }: { label: string; value: number
 function ChoicePicker<T extends string>({
   label, options, value, onChange,
 }: { label: string; options: readonly { value: T; label: string }[]; value: T | null; onChange: (value: T | null) => void }) {
+  const { t } = useI18n();
   return (
     <fieldset className="space-y-1">
       <legend className="text-xs font-semibold text-[var(--foreground)]">{label}</legend>
@@ -69,7 +72,7 @@ function ChoicePicker<T extends string>({
             onClick={() => onChange(value === option.value ? null : option.value)}
             className={chip(value === option.value)}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
@@ -82,6 +85,7 @@ function ChoicePicker<T extends string>({
  * last 30 days (COURSE_FEEDBACK.md). Renders nothing when there is none.
  */
 export default function CourseFeedbackCard() {
+  const { t } = useI18n();
   const [forms, setForms] = useState<FeedbackForm[]>([]);
   const [drafts, setDrafts] = useState<Record<string, FeedbackAnswers>>({});
   const [editing, setEditing] = useState<Record<string, boolean>>({});
@@ -118,7 +122,7 @@ export default function CourseFeedbackCard() {
       });
       const data = (await response.json().catch(() => null)) as { error?: string; form?: FeedbackForm | null } | null;
       if (!response.ok) {
-        throw new Error(data?.error ?? "Could not save your answers.");
+        throw new Error(data?.error ?? t("Could not save your answers."));
       }
       if (data?.form) {
         const saved = data.form;
@@ -135,7 +139,7 @@ export default function CourseFeedbackCard() {
     } catch (error) {
       setErrors((current) => ({
         ...current,
-        [form.courseId]: error instanceof Error ? error.message : "Could not save your answers.",
+        [form.courseId]: error instanceof Error ? error.message : t("Could not save your answers."),
       }));
     } finally {
       setBusyCourseId(null);
@@ -160,10 +164,9 @@ export default function CourseFeedbackCard() {
             className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4"
           >
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-[var(--foreground)]">How was {form.title}?</p>
+              <p className="text-xs font-semibold text-[var(--foreground)]">{t("How was {title}?", { title: form.title })}</p>
               <p className="text-xs text-[var(--muted)]">
-                Optional, about two minutes, open until {until}. Every question is optional. Your
-                tutor sees your answers without your name; YanLearn&apos;s leadership sees your name.
+                {t("Optional, about two minutes, open until {until}. Every question is optional. Your tutor sees your answers without your name; YanLearn's leadership sees your name.", { until })}
               </p>
             </div>
 
@@ -174,10 +177,10 @@ export default function CourseFeedbackCard() {
             {!showForm ? (
               <div className="space-y-2">
                 {form.declined ? (
-                  <p className="text-xs text-[var(--foreground)]">You chose not to answer.</p>
+                  <p className="text-xs text-[var(--foreground)]">{t("You chose not to answer.")}</p>
                 ) : (
                   <>
-                    <p role="status" className="text-xs text-emerald-600">Thank you! Your answers are saved.</p>
+                    <p role="status" className="text-xs text-emerald-600">{t("Thank you! Your answers are saved.")}</p>
                     {form.answers ? <FeedbackAnswersView answers={form.answers} /> : null}
                   </>
                 )}
@@ -186,36 +189,36 @@ export default function CourseFeedbackCard() {
                   onClick={() => setEditing((current) => ({ ...current, [form.courseId]: true }))}
                   className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                 >
-                  {form.declined ? "Answer after all" : "Change my answers"}
+                  {form.declined ? t("Answer after all") : t("Change my answers")}
                 </button>
               </div>
             ) : (
               <div className="space-y-3">
                 <RatingPicker
-                  label="How was the course?"
+                  label={t("How was the course?")}
                   value={draft.courseRating}
                   onChange={(value) => setDraft(form.courseId, { courseRating: value }, draft)}
                 />
                 <RatingPicker
-                  label={form.tutorName ? `How was your tutor, ${form.tutorName}?` : "How was your tutor?"}
+                  label={form.tutorName ? t("How was your tutor, {name}?", { name: form.tutorName }) : t("How was your tutor?")}
                   value={draft.tutorRating}
                   onChange={(value) => setDraft(form.courseId, { tutorRating: value }, draft)}
                 />
                 <ChoicePicker<Pace>
-                  label="The pace was"
+                  label={t("The pace was")}
                   options={PACE_OPTIONS}
                   value={draft.pace}
                   onChange={(value) => setDraft(form.courseId, { pace: value }, draft)}
                 />
                 <ChoicePicker<AnotherCourse>
-                  label="Would you take another YanLearn course?"
+                  label={t("Would you take another YanLearn course?")}
                   options={ANOTHER_COURSE_OPTIONS}
                   value={draft.anotherCourse}
                   onChange={(value) => setDraft(form.courseId, { anotherCourse: value }, draft)}
                 />
                 <div className="space-y-1">
                   <label htmlFor={`feedback-next-${form.courseId}`} className="text-xs font-semibold text-[var(--foreground)]">
-                    Which course would you like to take next?
+                    {t("Which course would you like to take next?")}
                   </label>
                   <input
                     id={`feedback-next-${form.courseId}`}
@@ -227,7 +230,7 @@ export default function CourseFeedbackCard() {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor={`feedback-comments-${form.courseId}`} className="text-xs font-semibold text-[var(--foreground)]">
-                    Anything else you would like to tell us?
+                    {t("Anything else you would like to tell us?")}
                   </label>
                   <textarea
                     id={`feedback-comments-${form.courseId}`}
@@ -245,7 +248,7 @@ export default function CourseFeedbackCard() {
                     onClick={() => submit(form, false)}
                     className="rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isBusy ? "Saving..." : "Send"}
+                    {isBusy ? t("Saving...") : t("Send")}
                   </button>
                   {!form.declined ? (
                     <button
@@ -254,7 +257,7 @@ export default function CourseFeedbackCard() {
                       onClick={() => submit(form, true)}
                       className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-semibold text-[var(--muted)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      No thanks
+                      {t("No thanks")}
                     </button>
                   ) : null}
                   {answered ? (
@@ -264,7 +267,7 @@ export default function CourseFeedbackCard() {
                       onClick={() => setEditing((current) => ({ ...current, [form.courseId]: false }))}
                       className="text-xs font-semibold text-[var(--muted)] underline underline-offset-2"
                     >
-                      Cancel
+                      {t("Cancel")}
                     </button>
                   ) : null}
                 </div>

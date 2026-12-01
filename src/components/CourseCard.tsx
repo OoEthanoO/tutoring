@@ -8,10 +8,12 @@ import {
   courseSubject,
   initials,
   seatInfo,
-  seatLabel,
+  type SeatInfo,
   type CourseSubjectKey,
 } from "@/lib/courseVisuals";
 import { formatPaidFee } from "@/lib/paidCourses";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { TranslateVars } from "@/lib/i18n/lang";
 
 export type CourseCardCourse = {
   id: string;
@@ -110,10 +112,20 @@ export function CalendarIcon({ className }: IconProps) {
   );
 }
 
-const dayAndDate = (date: Date) =>
-  date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+const dayAndDate = (date: Date, locale: string) =>
+  date.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
 
-const timeOfDay = (date: Date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const timeOfDay = (date: Date, locale: string) =>
+  date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+
+type Translate = (english: string, vars?: TranslateVars) => string;
+
+/** The words under the seat bar (as seatLabel in src/lib/courseVisuals.ts), translated. */
+const seatText = (seats: SeatInfo, t: Translate): string => {
+  if (seats.max === null) return t("{count} enrolled", { count: seats.enrolled });
+  if (seats.isFull) return t("Full");
+  return seats.left === 1 ? t("1 spot left") : t("{count} spots left", { count: seats.left ?? 0 });
+};
 
 type Chip = { text: string; tone: "live" | "good" | "warn" | "neutral" };
 
@@ -148,6 +160,7 @@ export default function CourseCard({
   /** Listed but not open for enrolment yet (src/lib/comingSoon.ts). */
   comingSoon?: boolean;
 }) {
+  const { t, locale } = useI18n();
   const subject = courseSubject(course.title);
   const schedule = courseSchedule(course.course_classes, nowMs, classEndMs);
   const seats = seatInfo(course.enrollment_count, course.max_students);
@@ -155,46 +168,50 @@ export default function CourseCard({
 
   const chip: Chip | null =
     schedule.kind === "live"
-      ? { text: "Live now", tone: "live" }
+      ? { text: t("Live now"), tone: "live" }
       : course.enrollment_status === "enrolled" || course.enrollment_status === "approved"
-        ? { text: "Enrolled", tone: "good" }
+        ? { text: t("Enrolled"), tone: "good" }
         : course.enrollment_status === "pending"
-          ? { text: "Request sent", tone: "warn" }
+          ? { text: t("Request sent"), tone: "warn" }
           : comingSoon
-            ? { text: "Coming soon", tone: "neutral" }
+            ? { text: t("Coming soon"), tone: "neutral" }
           : over
-            ? { text: "Completed", tone: "neutral" }
+            ? { text: t("Completed"), tone: "neutral" }
             : seats.isFull
-              ? { text: "Full", tone: "neutral" }
+              ? { text: t("Full"), tone: "neutral" }
               : null;
 
   const when =
     summary ??
     (schedule.kind === "live"
-      ? "A class is on right now"
+      ? t("A class is on right now")
       : schedule.kind === "starts"
-        ? `Starts ${dayAndDate(schedule.at)} · ${timeOfDay(schedule.at)}`
+        ? t("Starts {date} · {time}", { date: dayAndDate(schedule.at, locale), time: timeOfDay(schedule.at, locale) })
         : schedule.kind === "next"
-          ? `Next class ${dayAndDate(schedule.at)} · ${timeOfDay(schedule.at)}`
+          ? t("Next class {date} · {time}", { date: dayAndDate(schedule.at, locale), time: timeOfDay(schedule.at, locale) })
           : schedule.kind === "ended"
-            ? `${schedule.classCount} ${schedule.classCount === 1 ? "class" : "classes"}, finished`
-            : "Schedule to be announced");
+            ? schedule.classCount === 1
+              ? t("1 class, finished")
+              : t("{count} classes, finished", { count: schedule.classCount })
+            : t("Schedule to be announced"));
 
   const classCount =
     schedule.kind === "starts"
-      ? `${schedule.classCount} ${schedule.classCount === 1 ? "class" : "classes"}`
+      ? schedule.classCount === 1
+        ? t("1 class")
+        : t("{count} classes", { count: schedule.classCount })
       : schedule.kind === "next"
-        ? `${schedule.left} of ${schedule.classCount} left`
+        ? t("{left} of {count} left", { left: schedule.left, count: schedule.classCount })
         : null;
 
   // A "Coming soon" course shows no fee or donation until it opens.
   const price = comingSoon
     ? null
     : course.is_paid
-    ? `${formatPaidFee(course.paid_fee)} course fee`
+    ? t("{fee} course fee", { fee: formatPaidFee(course.paid_fee) })
     : course.donation_fee != null && course.donation_fee > 0
-      ? `$${course.donation_fee} donation`
-      : "No fee";
+      ? t("${amount} donation", { amount: course.donation_fee })
+      : t("No fee");
 
   const tint = { "--subject": subject.color } as CSSProperties;
 
@@ -204,7 +221,13 @@ export default function CourseCard({
       type="button"
       onClick={onOpen}
       style={tint}
-      aria-label={`${course.title}. ${subject.label}. ${when}. Tutor: ${tutorName}. ${seatLabel(seats)}. Open course details`}
+      aria-label={t("{title}. {subject}. {when}. Tutor: {tutor}. {seats}. Open course details", {
+        title: course.title,
+        subject: t(subject.label),
+        when,
+        tutor: tutorName,
+        seats: seatText(seats, t),
+      })}
       className={`group flex w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] text-left transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--subject)] ${
         schedule.kind === "live" ? "border-red-500" : "border-[var(--border)] hover:border-[var(--subject)]"
       } ${over ? "opacity-80" : ""}`}
@@ -215,10 +238,10 @@ export default function CourseCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-bold uppercase tracking-wider text-[var(--subject)]">
-            {subject.label}
+            {t(subject.label)}
           </span>
           {course.grade_level ? (
-            <span className="block text-xs font-medium text-[var(--muted)]">Grade {course.grade_level}</span>
+            <span className="block text-xs font-medium text-[var(--muted)]">{t("Grade {grade}", { grade: course.grade_level })}</span>
           ) : null}
         </span>
         {chip ? (
@@ -262,7 +285,7 @@ export default function CourseCard({
         <span className="min-w-0 flex-1 truncate text-sm text-[var(--foreground)]">{tutorName}</span>
         {over ? null : (
           <span className="w-24 shrink-0 text-right">
-            <span className="block text-xs font-semibold text-[var(--foreground)]">{seatLabel(seats)}</span>
+            <span className="block text-xs font-semibold text-[var(--foreground)]">{seatText(seats, t)}</span>
             {seats.max !== null ? (
               <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                 <span
@@ -279,13 +302,13 @@ export default function CourseCard({
       // Beside the card's button, not inside it: a link cannot sit in a button.
       <a
         href={editHref}
-        aria-label={`Edit ${course.title}`}
+        aria-label={t("Edit {title}", { title: course.title })}
         className="absolute right-3 top-[88px] inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] shadow-sm transition hover:border-[var(--foreground)]"
       >
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true" {...stroke}>
           <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
         </svg>
-        Edit
+        {t("Edit")}
       </a>
     ) : null}
     </div>

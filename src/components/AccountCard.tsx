@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getAuthContext, onAuthChange } from "@/lib/authClient";
 import { resolveUserRole } from "@/lib/roles";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type AccountInfo = {
   email: string;
@@ -20,6 +21,7 @@ type AccountInfo = {
 export default function AccountCard({ onClick }: { onClick?: () => void }) {
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     const loadAccount = async () => {
@@ -30,8 +32,7 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
         return;
       }
 
-      const fullName =
-        String(user.full_name ?? "").trim() || "Unnamed user";
+      const fullName = String(user.full_name ?? "").trim();
       const customRoleLevels = Array.isArray(user.custom_roles)
         ? user.custom_roles.map((r) => r.role_level).filter(Boolean)
         : [user.custom_roles?.role_level].filter(
@@ -63,7 +64,7 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
 
   if (!account) {
     return (
-      <div className="text-sm text-[var(--muted)]">Not signed in.</div>
+      <div className="text-sm text-[var(--muted)]">{t("Not signed in.")}</div>
     );
   }
 
@@ -81,28 +82,28 @@ export default function AccountCard({ onClick }: { onClick?: () => void }) {
         }`}
     >
       <div className="flex flex-col flex-1 pr-4 border-r border-[var(--border)] h-full justify-center min-w-0">
-        <p className="shrink-0 text-sm font-semibold leading-tight text-[var(--foreground)] truncate">{account.fullName}</p>
+        <p className="shrink-0 text-sm font-semibold leading-tight text-[var(--foreground)] truncate">{account.fullName || t("Unnamed user")}</p>
         <div className="grid shrink-0 mt-0.5 text-xs leading-tight font-medium">
           <span style={{ gridArea: '1 / 1', opacity: isHovered ? 0 : 1, transition: 'opacity 0.2s' }} className="truncate text-[var(--muted)]">
             {account.email}
           </span>
           <span style={{ gridArea: '1 / 1', opacity: isHovered ? 1 : 0, transition: 'opacity 0.2s', color: account.discordRetired && !account.discordUserId ? undefined : '#5865F2' }} className="truncate">
             {account.discordUserId
-              ? account.discordUsername || "Discord connected"
+              ? account.discordUsername || t("Discord connected")
               : account.discordRetired
                 ? account.email
-                : "Discord not connected"}
+                : t("Discord not connected")}
           </span>
         </div>
       </div>
 
       <div className="flex items-center gap-2">
         <span className="inline-flex h-6 items-center px-1 text-xs font-medium uppercase text-[var(--muted)] border-0">
-          {account.customRole || roleBadgeText}
+          {account.customRole || t(roleBadgeText)}
         </span>
         {account.isImpersonating ? (
           <span className="inline-flex h-6 items-center rounded-md bg-amber-500/10 px-2 text-xs font-medium uppercase text-amber-600">
-            Impersonating
+            {t("Impersonating")}
           </span>
         ) : null}
       </div>

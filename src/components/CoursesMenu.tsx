@@ -14,6 +14,7 @@ import { formatPaidFee } from "@/lib/paidCourses";
 import { isComingSoonCourse } from "@/lib/comingSoon";
 import CourseCard, { CalendarIcon, SubjectIcon } from "./CourseCard";
 import { courseSubject, type CourseSubject, type CourseSubjectKey } from "@/lib/courseVisuals";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type StatusState = {
   type: "idle" | "error";
@@ -40,13 +41,13 @@ const getClassTimes = (startsAt: string, durationHours: number = 1) => {
   return { start, end };
 };
 
-const formatClassSchedule = (start: Date, end: Date) => {
-  const date = start.toLocaleDateString();
-  const startTime = start.toLocaleTimeString([], {
+const formatClassSchedule = (start: Date, end: Date, locale: string) => {
+  const date = start.toLocaleDateString(locale);
+  const startTime = start.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
   });
-  const endTime = end.toLocaleTimeString([], {
+  const endTime = end.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -94,16 +95,17 @@ type Course = {
   co_tutor_email?: string | null;
 };
 
-const formatCompletedDate = (value?: string | null) => {
+// `unknown` is the (translated) word shown when there is no date.
+const formatCompletedDate = (value: string | null | undefined, locale: string, unknown: string) => {
   if (!value) {
-    return "Unknown";
+    return unknown;
   }
   const [y, m, d] = value.split("-").map(Number);
   const parsed = new Date(y, m - 1, d);
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
-  return parsed.toLocaleDateString();
+  return parsed.toLocaleDateString(locale);
 };
 
 const sortCoursesByFirstClassDesc = (left: Course, right: Course) => {
@@ -152,18 +154,18 @@ const sortCoursesByCreationDateDesc = (left: Course, right: Course) => {
   return left.title.localeCompare(right.title);
 };
 
-const formatDateOnlyFromTimestamp = (value: number) => {
+const formatDateOnlyFromTimestamp = (value: number, locale: string, unknown: string) => {
   if (!Number.isFinite(value)) {
-    return "Unknown";
+    return unknown;
   }
-  return new Date(value).toLocaleDateString();
+  return new Date(value).toLocaleDateString(locale);
 };
 
-const getCompletedCourseSummary = (course: Course) => {
+const getCompletedCourseSummary = (course: Course, locale: string, unknown: string) => {
   if (course.is_completed) {
     return {
-      startLabel: formatCompletedDate(course.completed_start_date),
-      endLabel: formatCompletedDate(course.completed_end_date),
+      startLabel: formatCompletedDate(course.completed_start_date, locale, unknown),
+      endLabel: formatCompletedDate(course.completed_end_date, locale, unknown),
       classCount: course.completed_class_count ?? 0,
     };
   }
@@ -175,12 +177,12 @@ const getCompletedCourseSummary = (course: Course) => {
 
   const startLabel =
     classStarts.length > 0
-      ? formatDateOnlyFromTimestamp(classStarts[0])
-      : "Unknown";
+      ? formatDateOnlyFromTimestamp(classStarts[0], locale, unknown)
+      : unknown;
   const endLabel =
     classStarts.length > 0
-      ? formatDateOnlyFromTimestamp(classStarts[classStarts.length - 1])
-      : "Unknown";
+      ? formatDateOnlyFromTimestamp(classStarts[classStarts.length - 1], locale, unknown)
+      : unknown;
 
   return {
     startLabel,
@@ -244,6 +246,7 @@ function CourseSection({
 }
 
 export default function CoursesMenu() {
+  const { t, locale } = useI18n();
   const [user, setUser] = useState<ClientUser | null>(null);
   const userId = user?.id ?? null;
   const [courses, setCourses] = useState<Course[]>([]);
@@ -266,12 +269,12 @@ export default function CoursesMenu() {
   const isFounderUser = user ? isFounder(resolveUserRole(user.email, user.role)) : false;
 
   const getTutorDisplayName = (course: Course) => {
-    if (isFounderUser && hideTutorNames) return "Tutor Hidden";
+    if (isFounderUser && hideTutorNames) return t("Tutor Hidden");
     
-    const primaryName = course.created_by_name || course.created_by_email || "Not Determined";
+    const primaryName = course.created_by_name || course.created_by_email || t("Not Determined");
     if (course.co_tutor_name || course.co_tutor_email) {
-      const secondaryName = course.co_tutor_name || course.co_tutor_email;
-      return `${primaryName} and ${secondaryName}`;
+      const secondaryName = course.co_tutor_name || course.co_tutor_email || "";
+      return t("{first} and {second}", { first: primaryName, second: secondaryName });
     }
     return primaryName;
   };
@@ -351,7 +354,7 @@ export default function CoursesMenu() {
           | null;
         setStatus({
           type: "error",
-          message: payload?.error ?? "Unable to load courses.",
+          message: payload?.error ?? t("Unable to load courses."),
         });
         setIsLoadingCourses(false);
         return;
@@ -363,7 +366,7 @@ export default function CoursesMenu() {
     };
 
     loadCourses();
-  }, [userId]);
+  }, [userId, t]);
 
   const hasGrayClass = useCallback(
     (course: Course) =>
@@ -543,7 +546,8 @@ export default function CoursesMenu() {
     setOpenOnly(false);
   };
   const hoursTaught = Math.floor(totalClassTimeMinutes / 60);
-  const hoursTaughtLabel = `${hoursTaught.toLocaleString()} ${hoursTaught === 1 ? "hour" : "hours"}`;
+  const hoursTaughtLabel =
+    hoursTaught === 1 ? t("1 hour") : t("{count} hours", { count: hoursTaught.toLocaleString(locale) });
 
   const isPaidCourse = selectedCourse?.is_paid === true;
   // A paid course never asks for a donation, whatever link its tutor holds.
@@ -573,11 +577,14 @@ export default function CoursesMenu() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">Courses</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">{t("Courses")}</h2>
           <p className="text-sm text-[var(--muted)]">
             {isLoadingCourses
-              ? "Loading courses..."
-              : `${availableCourses.length} running now · ${hoursTaughtLabel} taught so far`}
+              ? t("Loading courses...")
+              : t("{count} running now · {hours} taught so far", {
+                  count: availableCourses.length,
+                  hours: hoursTaughtLabel,
+                })}
           </p>
         </div>
         {isFounderUser && (
@@ -588,7 +595,7 @@ export default function CoursesMenu() {
               onChange={(e) => setHideTutorNames(e.target.checked)}
               className="h-4 w-4 cursor-pointer rounded border-[var(--border)] bg-transparent text-[var(--foreground)]"
             />
-            Hide tutor names
+            {t("Hide tutor names")}
           </label>
         )}
       </header>
@@ -615,14 +622,14 @@ export default function CoursesMenu() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by course, subject or tutor"
-              aria-label="Search courses"
+              placeholder={t("Search by course, subject or tutor")}
+              aria-label={t("Search courses")}
               className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-3 pl-11 pr-4 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--foreground)]"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter courses">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Filter courses")}>
             <FilterChip active={subjectFilter === null} onClick={() => setSubjectFilter(null)}>
-              All subjects
+              {t("All subjects")}
             </FilterChip>
             {subjectsPresent.map((subject) => (
               <FilterChip
@@ -632,12 +639,12 @@ export default function CoursesMenu() {
                 onClick={() => setSubjectFilter(subjectFilter === subject.key ? null : subject.key)}
               >
                 <SubjectIcon subject={subject.key} className="h-4 w-4" />
-                {subject.label}
+                {t(subject.label)}
               </FilterChip>
             ))}
             <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
             <FilterChip active={openOnly} onClick={() => setOpenOnly(!openOnly)}>
-              Spots available
+              {t("Spots available")}
             </FilterChip>
           </div>
         </div>
@@ -645,25 +652,25 @@ export default function CoursesMenu() {
 
       {!isLoadingCourses && courses.length === 0 && status.type !== "error" ? (
         <p className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-10 text-center text-sm text-[var(--muted)]">
-          No courses yet. New ones are posted here as tutors open them.
+          {t("No courses yet. New ones are posted here as tutors open them.")}
         </p>
       ) : null}
 
       {!isLoadingCourses && courses.length > 0 && shownAvailable.length + shownUpcoming.length + shownCompleted.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
-          <p className="text-sm font-semibold text-[var(--foreground)]">No courses match.</p>
+          <p className="text-sm font-semibold text-[var(--foreground)]">{t("No courses match.")}</p>
           <button
             type="button"
             onClick={clearFilters}
             className="mt-3 rounded-full border border-[var(--foreground)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--border)]"
           >
-            Clear search and filters
+            {t("Clear search and filters")}
           </button>
         </div>
       ) : null}
 
       {!isLoadingCourses && shownAvailable.length ? (
-        <CourseSection title="Running now" count={shownAvailable.length} hint="Open for enrollment unless marked full">
+        <CourseSection title={t("Running now")} count={shownAvailable.length} hint={t("Open for enrollment unless marked full")}>
           {shownAvailable.map((course) => (
             <CourseCard
               key={course.id}
@@ -678,7 +685,7 @@ export default function CoursesMenu() {
       ) : null}
 
       {!isLoadingCourses && shownUpcoming.length ? (
-        <CourseSection title="Coming soon" count={shownUpcoming.length} hint="Enrolment opens later">
+        <CourseSection title={t("Coming soon")} count={shownUpcoming.length} hint={t("Enrolment opens later")}>
           {shownUpcoming.map((course) => (
             <CourseCard
               key={course.id}
@@ -695,16 +702,20 @@ export default function CoursesMenu() {
 
       {!isLoadingCourses && shownCompleted.length ? (
         showCompleted || isFiltering ? (
-          <CourseSection title="Completed" count={shownCompleted.length} hint="Past courses, kept for reference">
+          <CourseSection title={t("Completed")} count={shownCompleted.length} hint={t("Past courses, kept for reference")}>
             {shownCompleted.map((course) => {
-              const { startLabel, endLabel, classCount } = getCompletedCourseSummary(course);
+              const { startLabel, endLabel, classCount } = getCompletedCourseSummary(course, locale, t("Unknown"));
               return (
                 <CourseCard
                   key={course.id}
                   course={course}
                   tutorName={getTutorDisplayName(course)}
                   nowMs={nowMs}
-                  summary={`${startLabel} – ${endLabel} · ${classCount} ${classCount === 1 ? "class" : "classes"}`}
+                  summary={
+                    classCount === 1
+                      ? t("{start} – {end} · 1 class", { start: startLabel, end: endLabel })
+                      : t("{start} – {end} · {count} classes", { start: startLabel, end: endLabel, count: classCount })
+                  }
                   onOpen={() => openEnrollmentModal(course)}
                   editHref={editHrefFor(course)}
                 />
@@ -717,7 +728,9 @@ export default function CoursesMenu() {
             onClick={() => setShowCompleted(true)}
             className="w-full rounded-2xl border border-dashed border-[var(--border)] px-6 py-4 text-sm font-semibold text-[var(--muted)] transition hover:border-[var(--foreground)] hover:text-[var(--foreground)]"
           >
-            Show {shownCompleted.length} completed {shownCompleted.length === 1 ? "course" : "courses"}
+            {shownCompleted.length === 1
+              ? t("Show 1 completed course")
+              : t("Show {count} completed courses", { count: shownCompleted.length })}
           </button>
         )
       ) : null}
@@ -755,14 +768,14 @@ export default function CoursesMenu() {
                 </span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-xs font-bold uppercase tracking-wider text-[var(--subject)]">
-                    {courseSubject(selectedCourse.title).label}
-                    {selectedCourse.grade_level ? ` · Grade ${selectedCourse.grade_level}` : ""}
+                    {t(courseSubject(selectedCourse.title).label)}
+                    {selectedCourse.grade_level ? ` · ${t("Grade {grade}", { grade: selectedCourse.grade_level })}` : ""}
                   </p>
                   <h3 className="text-xl font-semibold leading-snug text-[var(--foreground)]">
                     {selectedCourse.title}
                   </h3>
                   <p className="text-sm text-[var(--muted)]">
-                    Taught by {getTutorDisplayName(selectedCourse)}
+                    {t("Taught by {tutor}", { tutor: getTutorDisplayName(selectedCourse) })}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -780,13 +793,13 @@ export default function CoursesMenu() {
                       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
                       </svg>
-                      Edit course
+                      {t("Edit course")}
                     </button>
                   ) : null}
                   <button
                     onClick={() => setSelectedCourse(null)}
                     className="rounded-full bg-[var(--surface)] p-2 text-[var(--muted)] transition hover:bg-[var(--border)] hover:text-[var(--foreground)]"
-                    aria-label="Close course details"
+                    aria-label={t("Close course details")}
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -798,9 +811,9 @@ export default function CoursesMenu() {
 
               {selectedCourse.enrollment_status === "rejected" && (
                 <div className="space-y-2 rounded-xl border border-[var(--border)] p-4 text-sm text-[var(--foreground)]">
-                  <p className="font-semibold">Your previous enrollment request was rejected.</p>
-                  {selectedCourse.enrollment_rejection_reason && <p className="whitespace-pre-wrap break-words">Reason: {selectedCourse.enrollment_rejection_reason}</p>}
-                  <p className="text-xs text-[var(--muted)]">You can submit a new application while enrollment is open and places are available.</p>
+                  <p className="font-semibold">{t("Your previous enrollment request was rejected.")}</p>
+                  {selectedCourse.enrollment_rejection_reason && <p className="whitespace-pre-wrap break-words">{t("Reason: {reason}", { reason: selectedCourse.enrollment_rejection_reason })}</p>}
+                  <p className="text-xs text-[var(--muted)]">{t("You can submit a new application while enrollment is open and places are available.")}</p>
                 </div>
               )}
               {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
@@ -808,16 +821,16 @@ export default function CoursesMenu() {
                   <span className="mt-0.5 flex-shrink-0 text-amber-600 text-base leading-none" aria-hidden="true">⚠️</span>
                   <p className="text-xs font-semibold text-amber-800 dark:text-amber-400">
                     {isPaidCourse
-                      ? "Before registering, please carefully check the course tutor and course time you select. This is a paid course: the fee goes directly to the tutor and YanLearn never receives it, so any refund would have to come from the tutor."
-                      : "Before registering, please carefully check the course tutor and course time you select. Each course has a different donation link, and if you select the wrong one, your donation cannot be refunded."}
+                      ? t("Before registering, please carefully check the course tutor and course time you select. This is a paid course: the fee goes directly to the tutor and YanLearn never receives it, so any refund would have to come from the tutor.")
+                      : t("Before registering, please carefully check the course tutor and course time you select. Each course has a different donation link, and if you select the wrong one, your donation cannot be refunded.")}
                   </p>
                 </div>
               )}
 
               {isSelectedComingSoon && (
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm text-[var(--foreground)]">
-                  <p className="font-semibold">Coming soon</p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">This course is not open for enrolment yet. Check back once it opens.</p>
+                  <p className="font-semibold">{t("Coming soon")}</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">{t("This course is not open for enrolment yet. Check back once it opens.")}</p>
                 </div>
               )}
 
@@ -829,12 +842,12 @@ export default function CoursesMenu() {
 
               {!isSelectedComingSoon && !isPaidCourse && selectedCourse.donation_fee != null && selectedCourse.donation_fee > 0 && (
                 <div className="text-sm text-[var(--muted)]">
-                  Donation Fee: ${selectedCourse.donation_fee}
+                  {t("Donation Fee: ${amount}", { amount: selectedCourse.donation_fee })}
                 </div>
               )}
               {!isSelectedComingSoon && isPaidCourse && (
                 <div className="text-sm text-[var(--muted)]">
-                  Course Fee: {formatPaidFee(selectedCourse.paid_fee)}, paid directly to the tutor
+                  {t("Course Fee: {fee}, paid directly to the tutor", { fee: formatPaidFee(selectedCourse.paid_fee) })}
                 </div>
               )}
 
@@ -842,7 +855,7 @@ export default function CoursesMenu() {
                 <div className="space-y-2">
                   <p className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
                     <CalendarIcon className="h-4 w-4" />
-                    Classes
+                    {t("Classes")}
                   </p>
                   {selectedCourse.course_classes?.length ? (
                     <ul className="space-y-1 text-sm text-[var(--muted)]">
@@ -854,26 +867,25 @@ export default function CoursesMenu() {
                         const tone = getClassTimeStyle(start, end);
                         return (
                           <li key={courseClass.id} className={tone}>
-                            {courseClass.title} · {formatClassSchedule(start, end)}
+                            {courseClass.title} · {formatClassSchedule(start, end, locale)}
                           </li>
                         );
                       })}
                     </ul>
                   ) : (
-                    <p className="text-xs text-[var(--muted)]">No classes yet.</p>
+                    <p className="text-xs text-[var(--muted)]">{t("No classes yet.")}</p>
                   )}
                 </div>
               )}
 
               {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
                 <p className="text-xs text-[var(--muted)]">
-                  When you enroll, the founder will review your request. You will
-                  receive an email when it is approved or rejected.
+                  {t("When you enroll, the founder will review your request. You will receive an email when it is approved or rejected.")}
                 </p>
               )}
               {(selectedCourse.created_by_strike_count ?? 0) > 0 && (
                 <p className="text-xs text-red-500 font-semibold italic">
-                  Warning: In the past 3 months the tutor has arbitrarily cancelled a class near class time, so you should beware of taking this particular tutor&apos;s courses.
+                  {t("Warning: In the past 3 months the tutor has arbitrarily cancelled a class near class time, so you should beware of taking this particular tutor's courses.")}
                 </p>
               )}
               {!isGuest && !isEnrollmentClosed && !isFullCourse(selectedCourse) && !isEnrolledInCourse(selectedCourse) && (
@@ -881,17 +893,17 @@ export default function CoursesMenu() {
                   <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 shadow-sm">
                     <div className="flex flex-col gap-1">
                       <p className="text-xs font-semibold text-[var(--foreground)]">
-                        Payment Required
+                        {t("Payment Required")}
                       </p>
                       <p className="text-xs text-[var(--muted)] leading-relaxed">
-                        This is a paid course. Send {formatPaidFee(selectedCourse.paid_fee)} directly to the tutor, then fill out the student application form below. The payment goes to the tutor, not to YanLearn and not to SickKids.
+                        {t("This is a paid course. Send {fee} directly to the tutor, then fill out the student application form below. The payment goes to the tutor, not to YanLearn and not to SickKids.", { fee: formatPaidFee(selectedCourse.paid_fee) })}
                       </p>
                     </div>
                     {paymentNote ? (
                       <>
                         <div className="space-y-1">
                           <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                            How to pay the tutor
+                            {t("How to pay the tutor")}
                           </p>
                           <p className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--foreground)]">
                             {paymentNote}
@@ -904,17 +916,17 @@ export default function CoursesMenu() {
                             onChange={(event) => setHasSentPayment(event.target.checked)}
                             className="mt-0.5 h-4 w-4 rounded border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] focus:ring-0"
                           />
-                          I have sent the payment to the tutor
+                          {t("I have sent the payment to the tutor")}
                         </label>
                         <p role="status" className="text-xs text-[var(--muted)]">
                           {hasSentPayment
-                            ? "You can now submit your enrollment request after filling out the form below. The tutor confirms that the payment arrived before your request is reviewed."
-                            : "Tick the box once the payment is sent to unlock enrollment submission."}
+                            ? t("You can now submit your enrollment request after filling out the form below. The tutor confirms that the payment arrived before your request is reviewed.")
+                            : t("Tick the box once the payment is sent to unlock enrollment submission.")}
                         </p>
                       </>
                     ) : (
                       <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                        The tutor has not added payment details yet, so enrollment for this course is not open. Please check back later.
+                        {t("The tutor has not added payment details yet, so enrollment for this course is not open. Please check back later.")}
                       </p>
                     )}
                   </div>
@@ -922,10 +934,10 @@ export default function CoursesMenu() {
                   <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 shadow-sm">
                     <div className="flex flex-col gap-1">
                       <p className="text-xs font-semibold text-[var(--foreground)]">
-                        Donation Required
+                        {t("Donation Required")}
                       </p>
                       <p className="text-xs text-[var(--muted)] leading-relaxed">
-                        To finish the enrollment, you must make donation using the provided link and fill out the student application form below.
+                        {t("To finish the enrollment, you must make donation using the provided link and fill out the student application form below.")}
                       </p>
                     </div>
                     <a
@@ -938,20 +950,20 @@ export default function CoursesMenu() {
                       }}
                       className="block w-full rounded-full bg-[var(--foreground)] py-2 text-center text-xs font-bold text-[var(--surface)] transition hover:opacity-90 active:scale-[0.98]"
                     >
-                      {hasOpenedDonationLink ? "Donation Link Opened ✓" : "Open Donation Link"}
+                      {hasOpenedDonationLink ? t("Donation Link Opened ✓") : t("Open Donation Link")}
                     </a>
                     <p role="status" className="text-xs text-[var(--muted)]">
                       {hasOpenedDonationLink
-                        ? "You can now submit your enrollment request after filling out the form below."
-                        : "Open the donation link to unlock enrollment submission."}
+                        ? t("You can now submit your enrollment request after filling out the form below.")
+                        : t("Open the donation link to unlock enrollment submission.")}
                     </p>
                     <p className="text-xs text-[var(--muted)] leading-relaxed">
-                      If you have already donated for this course, open the link again to unlock the form. You do not need to donate again.
+                      {t("If you have already donated for this course, open the link again to unlock the form. You do not need to donate again.")}
                     </p>
                   </div>
                 ) : (
                   <p className="text-xs font-semibold text-[var(--muted)]">
-                    To finish enrollment, please fill out the application form below.
+                    {t("To finish enrollment, please fill out the application form below.")}
                   </p>
                 )
               )}
@@ -986,7 +998,7 @@ export default function CoursesMenu() {
                       const payload = (await response.json().catch(() => null)) as
                         | { error?: string }
                         | null;
-                      const msg = payload?.error ?? "Unable to submit enrollment request.";
+                      const msg = payload?.error ?? t("Unable to submit enrollment request.");
                       setStatus({
                         type: "error",
                         message: msg,
@@ -996,7 +1008,7 @@ export default function CoursesMenu() {
                       return;
                     }
 
-                    showNotification("Enrollment request submitted successfully!", "success");
+                    showNotification(t("Enrollment request submitted successfully!"), "success");
 
                     setCourses((current) =>
                       current.map((course) =>

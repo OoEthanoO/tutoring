@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { inAppBrowserAdvice } from "@/lib/inAppBrowser";
 import { copyPageLink, useInAppBrowser } from "@/lib/useInAppBrowser";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /**
  * Shown at the top of every page opened inside a chat app's built-in browser
@@ -12,6 +13,7 @@ import { copyPageLink, useInAppBrowser } from "@/lib/useInAppBrowser";
  */
 export default function InAppBrowserBanner() {
   const browser = useInAppBrowser();
+  const { t } = useI18n();
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   const [dismissed, setDismissed] = useState(false);
 
@@ -43,7 +45,7 @@ export default function InAppBrowserBanner() {
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            aria-label="Dismiss"
+            aria-label={t("Dismiss")}
             className="rounded-full border border-black/40 px-3 py-2 text-sm font-semibold text-black transition hover:bg-black/10"
           >
             关闭 Close

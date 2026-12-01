@@ -19,6 +19,9 @@ import {
   type ChatViewer,
 } from "@/lib/courseChat";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+type T = ReturnType<typeof useI18n>["t"];
 
 /**
  * One course's chat: the same channel on the Chat page ("page") and beside a
@@ -54,18 +57,18 @@ const request = async <T,>(url: string, init?: RequestInit): Promise<T> => {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");
 
-const timeLabel = (value: string) =>
-  new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const timeLabel = (value: string, locale: string) =>
+  new Date(value).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 
-const dayLabel = (day: string) => {
+const dayLabel = (day: string, t: T, locale: string) => {
   const [year, month, date] = day.split("-").map(Number);
   const then = new Date(year, month - 1, date);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const days = Math.round((today.getTime() - then.getTime()) / 86400000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return then.toLocaleDateString(undefined, {
+  if (days === 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  return then.toLocaleDateString(locale, {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -88,8 +91,10 @@ const badgeClass: Record<ChatBadge, string> = {
 };
 
 function Badge({ badge }: { badge: ChatBadge | null }) {
+  const { t } = useI18n();
   if (!badge) return null;
-  return <span className={`rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none ${badgeClass[badge]}`}>{badge}</span>;
+  const label = badge === "Tutor" ? t("Tutor") : badge === "Management" ? t("Management") : badge;
+  return <span className={`rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none ${badgeClass[badge]}`}>{label}</span>;
 }
 
 /** Plain text with its web addresses as links. Nothing a member types is ever treated as markup. */
@@ -125,6 +130,7 @@ export default function CourseChat(props: CourseChatProps) {
 }
 
 function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
+  const { t, locale } = useI18n();
   const [viewer, setViewer] = useState<ChatViewer | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -342,7 +348,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
   };
 
   const remove = async (message: ChatMessage) => {
-    if (busy || !window.confirm("Delete this message? This cannot be undone.")) return;
+    if (busy || !window.confirm(t("Delete this message? This cannot be undone."))) return;
     setBusy(true);
     setNotice("");
     try {
@@ -362,7 +368,10 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
   const report = async (message: ChatMessage) => {
     if (busy) return;
     const reason = window.prompt(
-      `Report this message from ${message.author.name} to YanLearn's management? Say why (for example bullying, something inappropriate, spam):`
+      t(
+        "Report this message from {name} to YanLearn's management? Say why (for example bullying, something inappropriate, spam):",
+        { name: message.author.name }
+      )
     );
     if (reason === null) return;
     setBusy(true);
@@ -373,7 +382,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
       });
-      setNotice("Reported. YanLearn's management will look at it.");
+      setNotice(t("Reported. YanLearn's management will look at it."));
     } catch (error) {
       setNotice(messageOf(error));
     } finally {
@@ -384,7 +393,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
   const jumpTo = (messageId: string) => {
     const target = scrollerRef.current?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
     if (!target) {
-      setNotice("That message is further up. Scroll up to load it.");
+      setNotice(t("That message is further up. Scroll up to load it."));
       return;
     }
     target.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -430,21 +439,21 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
             inputRef.current?.focus();
           }}
         >
-          Reply
+          {t("Reply")}
         </button>
         {mayEdit ? (
           <button type="button" className={actionButton} onClick={() => setEditing({ id: message.id, text: message.body })}>
-            Edit
+            {t("Edit")}
           </button>
         ) : null}
         {mayDelete ? (
           <button type="button" className={actionButton} disabled={busy} onClick={() => void remove(message)}>
-            Delete
+            {t("Delete")}
           </button>
         ) : null}
         {message.kind === "message" && message.author.id && message.author.id !== viewer.id ? (
           <button type="button" className={actionButton} disabled={busy} onClick={() => void report(message)}>
-            Report
+            {t("Report")}
           </button>
         ) : null}
       </span>
@@ -457,7 +466,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         <div className="mt-1 space-y-1">
           <textarea
             autoFocus
-            aria-label="Edit message"
+            aria-label={t("Edit message")}
             value={editing.text}
             onChange={(event) => setEditing({ id: message.id, text: event.target.value })}
             onKeyDown={onEditKey}
@@ -465,12 +474,12 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
             className="w-full resize-none rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--foreground)]"
           />
           <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-            <span>Enter to save, Esc to cancel.</span>
+            <span>{t("Enter to save, Esc to cancel.")}</span>
             <button type="button" className="font-semibold text-[var(--foreground)] underline" disabled={busy} onClick={() => void saveEdit()}>
-              Save
+              {t("Save")}
             </button>
             <button type="button" className="underline" onClick={() => setEditing(null)}>
-              Cancel
+              {t("Cancel")}
             </button>
           </p>
         </div>
@@ -480,8 +489,8 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
       <p className="text-sm leading-relaxed text-[var(--foreground)]">
         <ChatText body={message.body} />
         {message.editedAt ? (
-          <span className="ml-1 text-xs text-[var(--muted)]" title={new Date(message.editedAt).toLocaleString()}>
-            (edited)
+          <span className="ml-1 text-xs text-[var(--muted)]" title={new Date(message.editedAt).toLocaleString(locale)}>
+            {t("(edited)")}
           </span>
         ) : null}
       </p>
@@ -492,13 +501,13 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
     const quote = message.replyTo;
     if (!quote) return null;
     if (quote.deleted) {
-      return <p className="mb-0.5 border-l-2 border-[var(--border)] pl-2 text-xs italic text-[var(--muted)]">Original message was deleted</p>;
+      return <p className="mb-0.5 border-l-2 border-[var(--border)] pl-2 text-xs italic text-[var(--muted)]">{t("Original message was deleted")}</p>;
     }
     return (
       <button
         type="button"
         onClick={() => jumpTo(quote.id)}
-        title="Go to the message"
+        title={t("Go to the message")}
         className="mb-0.5 block max-w-full truncate border-l-2 border-[var(--border)] pl-2 text-left text-xs text-[var(--muted)] transition hover:border-[var(--foreground)] hover:text-[var(--foreground)]"
       >
         <span className="font-semibold">{quote.authorName}</span> {quote.preview}
@@ -513,7 +522,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
 
   return (
     <section
-      aria-label="Course chat"
+      aria-label={t("Course chat")}
       className={`relative flex h-full min-h-0 flex-col bg-[var(--surface)] text-[var(--foreground)] ${
         isPanel ? "w-80 max-w-full" : "w-full"
       }`}
@@ -527,31 +536,31 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
       >
         {loadError ? (
           <p role="alert" className={`${gutter} py-8 text-center text-sm text-red-600 dark:text-red-400`}>
-            {loadError}
+            {t(loadError)}
           </p>
         ) : viewer === null ? (
-          <p className={`${gutter} py-8 text-center text-sm text-[var(--muted)]`}>Loading messages…</p>
+          <p className={`${gutter} py-8 text-center text-sm text-[var(--muted)]`}>{t("Loading messages…")}</p>
         ) : (
           <>
             {hasMore ? (
               <p className="pb-2 text-center">
                 <button type="button" className={actionButton} disabled={loadingOlder} onClick={() => void loadOlder()}>
-                  {loadingOlder ? "Loading…" : "Load older messages"}
+                  {loadingOlder ? t("Loading…") : t("Load older messages")}
                 </button>
               </p>
             ) : days.length > 0 ? (
-              <p className={`${gutter} pb-2 text-center text-xs text-[var(--muted)]`}>This is the start of the chat.</p>
+              <p className={`${gutter} pb-2 text-center text-xs text-[var(--muted)]`}>{t("This is the start of the chat.")}</p>
             ) : null}
             {days.length === 0 ? (
               <p className={`${gutter} py-8 text-center text-sm text-[var(--muted)]`}>
-                No messages yet. Say hello to the class.
+                {t("No messages yet. Say hello to the class.")}
               </p>
             ) : null}
             {days.map((group) => (
               <div key={group.day}>
                 <div className={`${gutter} my-2 flex items-center gap-3`} role="separator">
                   <span className="h-px flex-1 bg-[var(--border)]" />
-                  <span className="text-xs font-semibold text-[var(--muted)]">{dayLabel(group.day)}</span>
+                  <span className="text-xs font-semibold text-[var(--muted)]">{dayLabel(group.day, t, locale)}</span>
                   <span className="h-px flex-1 bg-[var(--border)]" />
                 </div>
                 {group.runs.map((run) => {
@@ -563,7 +572,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
                           {renderActions(first)}
                           <p className="mb-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
                             <Badge badge="YanBot" />
-                            <time dateTime={first.createdAt}>{timeLabel(first.createdAt)}</time>
+                            <time dateTime={first.createdAt}>{timeLabel(first.createdAt, locale)}</time>
                           </p>
                           <p className="text-sm leading-relaxed text-[var(--foreground)]">
                             <ChatText body={first.body} />
@@ -585,14 +594,14 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
                           <span className="text-sm font-semibold text-[var(--foreground)]">{first.author.name}</span>
                           <Badge badge={first.author.badge} />
                           <time dateTime={first.createdAt} className="text-xs text-[var(--muted)]">
-                            {timeLabel(first.createdAt)}
+                            {timeLabel(first.createdAt, locale)}
                           </time>
                         </p>
                         {run.messages.map((message) => (
                           <div
                             key={message.id}
                             data-message-id={message.id}
-                            title={new Date(message.createdAt).toLocaleString()}
+                            title={new Date(message.createdAt).toLocaleString(locale)}
                             className={`${rowClass(message)} px-1 py-0.5`}
                           >
                             {renderActions(message)}
@@ -616,7 +625,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
           onClick={scrollToBottom}
           className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[var(--foreground)] px-3 py-1.5 text-xs font-semibold text-[var(--background)] shadow-lg"
         >
-          {newCount === 1 ? "1 new message" : `${newCount} new messages`} ↓
+          {newCount === 1 ? t("1 new message") : t("{count} new messages", { count: newCount })} ↓
         </button>
       ) : null}
 
@@ -624,24 +633,25 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         <div className={`${gutter} border-t border-[var(--border)] py-3`}>
           {notice ? (
             <p role="alert" className="mb-2 text-xs text-red-600 dark:text-red-400">
-              {notice}
+              {t(notice)}
             </p>
           ) : null}
           {replyTo ? (
             <p className="mb-2 flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-3 py-1.5 text-xs text-[var(--muted)]">
               <span className="min-w-0 flex-1 truncate">
-                Replying to <span className="font-semibold text-[var(--foreground)]">{replyTo.author.name}</span>: {replyTo.body}
+                {t("Replying to")} <span className="font-semibold text-[var(--foreground)]">{replyTo.author.name}</span>
+                {t(":")} {replyTo.body}
               </span>
               <button type="button" className="shrink-0 underline" onClick={() => setReplyTo(null)}>
-                Cancel
+                {t("Cancel")}
               </button>
             </p>
           ) : null}
           <div className="flex items-end gap-2">
             <textarea
               ref={inputRef}
-              aria-label="Message"
-              placeholder="Message the class"
+              aria-label={t("Message")}
+              placeholder={t("Message the class")}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
@@ -657,14 +667,16 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
               disabled={!canSend}
               className="h-10 shrink-0 rounded-xl bg-[var(--foreground)] px-4 text-sm font-semibold text-[var(--background)] transition disabled:opacity-40"
             >
-              Send
+              {t("Send")}
             </button>
           </div>
           <p className="mt-1 flex justify-between gap-2 text-xs text-[var(--muted)]">
-            <span>{isPanel ? "Enter to send" : "Enter to send, Shift+Enter for a new line"}</span>
+            <span>{isPanel ? t("Enter to send") : t("Enter to send, Shift+Enter for a new line")}</span>
             {remaining <= 200 ? (
               <span aria-live="polite" className={remaining < 0 ? "font-semibold text-red-600 dark:text-red-400" : ""}>
-                {remaining < 0 ? `${-remaining} over the limit` : `${remaining} left`}
+                {remaining < 0
+                  ? t("{count} over the limit", { count: -remaining })
+                  : t("{count} left", { count: remaining })}
               </span>
             ) : null}
           </p>

@@ -1,6 +1,18 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+/** Splits translated text at a {token} placeholder so an element can sit there in either word order. */
+function withElement(text: string, token: string, element: ReactNode): ReactNode {
+  const parts = text.split(`{${token}}`);
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 ? element : null}
+      {part}
+    </Fragment>
+  ));
+}
 
 type HomeMenuProps = {
   isSignedIn: boolean;
@@ -17,6 +29,7 @@ type ImpactFigures = {
 };
 
 export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: HomeMenuProps) {
+  const { t, locale } = useI18n();
   const [impact, setImpact] = useState<ImpactFigures | null>(null);
 
   // The same public figures the Impact page shows, from the same place, so the two pages
@@ -48,7 +61,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
   const hours = impact ? Math.round(impact.hoursTaught).toLocaleString() : null;
   const enrolments = impact ? impact.enrollments.toLocaleString() : null;
   const asOf = impact
-    ? new Date(impact.generatedAt).toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "America/Toronto" })
+    ? new Date(impact.generatedAt).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "America/Toronto" })
     : null;
 
   const raised = impact?.raised ?? null;
@@ -56,27 +69,27 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
 
   const stats: { value: string; label: string }[] = impact
     ? [
-        ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: "raised for SickKids" }] : []),
-        ...(impact.tutors !== null ? [{ value: impact.tutors.toLocaleString(), label: "tutors and team members" }] : []),
-        { value: hours ?? "", label: "hours taught" },
-        { value: enrolments ?? "", label: "enrolments" },
+        ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: t("raised for SickKids") }] : []),
+        ...(impact.tutors !== null ? [{ value: impact.tutors.toLocaleString(), label: t("tutors and team members") }] : []),
+        { value: hours ?? "", label: t("hours taught") },
+        { value: enrolments ?? "", label: t("enrolments") },
       ]
     : [];
 
   const steps: { title: string; text: string; icon: ReactNode }[] = [
     {
-      title: "Pick a course",
-      text: "Browse the Courses tab by subject. Each card shows the tutor, the class times and the spots left.",
+      title: t("Pick a course"),
+      text: t("Browse the Courses tab by subject. Each card shows the tutor, the class times and the spots left."),
       icon: <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />,
     },
     {
-      title: "Donate and apply",
-      text: "Open the course's donation link (the donation goes straight to SickKids), then send the short application form. A paid course says so on its card.",
+      title: t("Donate and apply"),
+      text: t("Open the course's donation link (the donation goes straight to SickKids), then send the short application form. A paid course says so on its card."),
       icon: <path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.6 12 20 12 20z" />,
     },
     {
-      title: "Join your classes",
-      text: "Classes are live on Discord. You get a reminder before each one.",
+      title: t("Join your classes"),
+      text: t("Classes are live on Discord. You get a reminder before each one."),
       icon: (
         <>
           <rect x="3" y="6" width="13" height="12" rx="2.5" />
@@ -89,12 +102,12 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
   return (
     <section id="home" className="space-y-8">
       <div className="home-hero overflow-hidden rounded-3xl border border-[var(--border)] px-6 py-10 sm:px-10 sm:py-14">
-        <p className="text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">Education for all</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">{t("Education for all")}</p>
         <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-tight tracking-tight text-[var(--foreground)] sm:text-4xl">
-          Online classes for Grades 6 to 12, taught by high school students.
+          {t("Online classes for Grades 6 to 12, taught by high school students.")}
         </h2>
         <p className="mt-4 max-w-2xl text-base text-[var(--muted)]">
-          Live classes in a variety of subjects. Course donations are paid directly to SickKids.
+          {t("Live classes in a variety of subjects. Course donations are paid directly to SickKids.")}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button
@@ -102,14 +115,14 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
             onClick={onOpenCourses}
             className="rounded-full bg-[var(--foreground)] px-5 py-2.5 text-sm font-semibold text-[var(--background)] transition hover:opacity-90"
           >
-            Browse courses
+            {t("Browse courses")}
           </button>
           <button
             type="button"
             onClick={onOpenTeamTab}
             className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
           >
-            Meet the team
+            {t("Meet the team")}
           </button>
         </div>
       </div>
@@ -124,7 +137,7 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
       </dl>
 
       <div className="space-y-3">
-        <h3 className="text-lg font-semibold text-[var(--foreground)]">How it works</h3>
+        <h3 className="text-lg font-semibold text-[var(--foreground)]">{t("How it works")}</h3>
         <ol className="grid gap-3 md:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -144,60 +157,72 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
 
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <h3 className="text-lg font-semibold text-[var(--foreground)]">About the program</h3>
+          <h3 className="text-lg font-semibold text-[var(--foreground)]">{t("About the program")}</h3>
           <p className="text-sm text-[var(--muted)]">
-            YanLearn is a free online tutoring platform. Originally launched in
-            July 2023 as Ethan&apos;s Coding Classroom, it has expanded to include
-            multiple passionate tutors teaching a variety of subjects to students
-            in grades 6-12.
+            {t("YanLearn is a free online tutoring platform. Originally launched in July 2023 as Ethan's Coding Classroom, it has expanded to include multiple passionate tutors teaching a variety of subjects to students in grades 6-12.")}
           </p>
           <p className="text-sm text-[var(--muted)]">
-            All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term. {impact
-              ? `As of ${asOf}, more than ${hours} hours have been taught, and there have been more than ${enrolments} enrolments in our program.`
+            {t("All YanLearn tutors are current IB/AP high school students with excellent grades in their respective subjects. We run our classes by hosting online Discord meetings with a requirement of a donation fee to enjoy 10 lessons per term.")}{" "}
+            {impact
+              ? t("As of {date}, more than {hours} hours have been taught, and there have been more than {enrolments} enrolments in our program.", {
+                  date: asOf ?? "",
+                  hours: hours ?? "",
+                  enrolments: enrolments ?? "",
+                })
               : null}
           </p>
         </div>
         <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <h3 className="text-lg font-semibold text-[var(--foreground)]">Coding for SickKids</h3>
+          <h3 className="text-lg font-semibold text-[var(--foreground)]">{t("Coding for SickKids")}</h3>
           <p className="text-sm text-[var(--muted)]">
-            The &quot;Coding for SickKids&quot; fundraising campaign
-            initiated by Yan is operated by the SickKids Fundraising platform,
-            where any donations are paid directly to hospitals.
+            {t("The \"Coding for SickKids\" fundraising campaign initiated by Yan is operated by the SickKids Fundraising platform, where any donations are paid directly to hospitals.")}
           </p>
           {raised !== null ? (
             <p className="text-sm font-semibold text-[var(--foreground)]">
               {!isSignedIn ? (
                 <>
-                  <a
-                    href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    Coding for SickKids
-                  </a>{" "}
-                  has raised {"$" + raised.toLocaleString()}
+                  {withElement(
+                    t("{campaign} has raised {amount}", { amount: "$" + raised.toLocaleString() }),
+                    "campaign",
+                    <a
+                      href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      {t("Coding for SickKids")}
+                    </a>,
+                  )}
                 </>
               ) : (
-                <>Coding for SickKids has raised {"$" + raised.toLocaleString()}</>
+                <>
+                  {t("{campaign} has raised {amount}", {
+                    campaign: t("Coding for SickKids"),
+                    amount: "$" + raised.toLocaleString(),
+                  })}
+                </>
               )}
             </p>
           ) : null}
-          <h3 className="pt-2 text-lg font-semibold text-[var(--foreground)]">Our team</h3>
+          <h3 className="pt-2 text-lg font-semibold text-[var(--foreground)]">{t("Our team")}</h3>
           <p className="text-sm text-[var(--muted)]">
-            YanLearn was founded by passionate high school students dedicated to making quality education accessible to everyone.{" "}
-            {teamCount !== null ? "We have " + teamCount + " dedicated team members across different roles and generations. " : ""}
-            Open the <button type="button" onClick={onOpenTeamTab} className="underline hover:text-[var(--foreground)] transition-colors">Our team</button> tab to meet everyone and read the mission.
+            {t("YanLearn was founded by passionate high school students dedicated to making quality education accessible to everyone.")}{" "}
+            {teamCount !== null ? t("We have {count} dedicated team members across different roles and generations.", { count: teamCount }) + " " : ""}
+            {withElement(
+              t("Open the {tab} tab to meet everyone and read the mission."),
+              "tab",
+              <button type="button" onClick={onOpenTeamTab} className="underline hover:text-[var(--foreground)] transition-colors">{t("Our team")}</button>,
+            )}
           </p>
         </div>
       </div>
 
       <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
         <h3 className="text-lg font-semibold text-[var(--foreground)]">
-          Letter of Support
+          {t("Letter of Support")}
         </h3>
         <p className="text-sm text-[var(--muted)]">
-          You can view our Letter of Support from SickKids Foundation below.
+          {t("You can view our Letter of Support from SickKids Foundation below.")}
         </p>
         <div className="mt-4 w-full h-[600px] rounded border border-[var(--border)] overflow-hidden">
           <object

@@ -5,6 +5,7 @@ import { RoomEvent, Track, type Participant, type Room, type Track as MediaTrack
 import { identityUserId } from "@/lib/meetRules";
 import BoardCanvas, { type DrawEvent } from "@/components/meet/BoardCanvas";
 import type { Stroke } from "@/lib/whiteboard";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /**
  * What is happening in a room, read from the media connection, and the stage
@@ -174,6 +175,7 @@ export type StageBoard = {
  * the people in the room.
  */
 export function Stage({ media, board }: { media: RoomMedia; board: StageBoard }) {
+  const { t } = useI18n();
   const maximized = board.open && board.maximized === true;
   // A full board has the stage to itself: no shared screen beside it and no camera over the corner it is drawn in.
   const screen = maximized ? null : (media.screens[0] ?? null);
@@ -220,7 +222,7 @@ export function Stage({ media, board }: { media: RoomMedia; board: StageBoard })
               </span>
               <span className="line-clamp-2 text-xs text-neutral-200">
                 {person.name}
-                {person.staff ? " · Tutor" : ""}
+                {person.staff ? t(" · Tutor") : ""}
               </span>
             </div>
           ))}

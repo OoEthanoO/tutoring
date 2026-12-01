@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [status, setStatus] = useState("");
@@ -17,7 +19,7 @@ export default function ResetPasswordPage() {
     setStatus("");
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("Passwords do not match."));
       return;
     }
 
@@ -28,7 +30,7 @@ export default function ResetPasswordPage() {
       const token = params.get("token") ?? "";
 
       if (!token) {
-        throw new Error("Missing reset token. Please use the link from your email.");
+        throw new Error(t("Missing reset token. Please use the link from your email."));
       }
 
       const response = await fetch("/api/auth/reset-password", {
@@ -41,14 +43,14 @@ export default function ResetPasswordPage() {
         const payload = (await response.json().catch(() => null)) as
           | { error?: string }
           | null;
-        throw new Error(payload?.error ?? "Unable to reset password.");
+        throw new Error(payload?.error ?? t("Unable to reset password."));
       }
 
-      setStatus("Your password has been reset successfully.");
+      setStatus(t("Your password has been reset successfully."));
       setIsDone(true);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Something went wrong.";
+        err instanceof Error ? err.message : t("Something went wrong.");
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -58,7 +60,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-10">
-        <h1 className="text-xl font-semibold">Reset your password</h1>
+        <h1 className="text-xl font-semibold">{t("Reset your password")}</h1>
 
         {isDone ? (
           <div className="space-y-4">
@@ -69,14 +71,14 @@ export default function ResetPasswordPage() {
               href="/login"
               className="inline-block rounded border border-[var(--foreground)] px-3 py-2 text-sm transition hover:bg-[var(--border)]"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
           </div>
         ) : (
           <form className="space-y-4" onSubmit={onSubmit}>
             <div>
               <label className="text-xs text-[var(--muted)]">
-                New password
+                {t("New password")}
               </label>
               <input
                 type="password"
@@ -90,7 +92,7 @@ export default function ResetPasswordPage() {
             </div>
             <div>
               <label className="text-xs text-[var(--muted)]">
-                Confirm new password
+                {t("Confirm new password")}
               </label>
               <input
                 type="password"
@@ -112,7 +114,7 @@ export default function ResetPasswordPage() {
               disabled={isSubmitting}
               className="w-full rounded border border-[var(--foreground)] px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSubmitting ? "Resetting..." : "Reset password"}
+              {isSubmitting ? t("Resetting...") : t("Reset password")}
             </button>
           </form>
         )}

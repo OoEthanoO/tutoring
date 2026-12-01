@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { FEEDBACK_WINDOW_DAYS, type FeedbackAnswers, type FeedbackSummary } from "@/lib/courseFeedback";
 import { FeedbackAnswersView, FeedbackSummaryView, formatFeedbackDate } from "@/components/CourseFeedbackAnswers";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type ManagedResponse = {
   studentName: string;
@@ -29,6 +30,7 @@ type ManagedCourse = {
  * post-course forms, with the student's name (COURSE_FEEDBACK.md).
  */
 export default function CourseFeedbackMenu() {
+  const { t } = useI18n();
   const [courses, setCourses] = useState<ManagedCourse[] | null>(null);
   const [error, setError] = useState("");
   const [openCourseId, setOpenCourseId] = useState<string | null>(null);
@@ -39,33 +41,31 @@ export default function CourseFeedbackMenu() {
         const response = await fetch("/api/course-feedback/manage");
         const data = (await response.json().catch(() => null)) as { courses?: ManagedCourse[]; error?: string } | null;
         if (!response.ok) {
-          setError(data?.error ?? "Could not load course feedback.");
+          setError(data?.error ?? t("Could not load course feedback."));
           setCourses([]);
           return;
         }
         setCourses(data?.courses ?? []);
       } catch {
-        setError("Could not load course feedback.");
+        setError(t("Could not load course feedback."));
         setCourses([]);
       }
     };
     load();
-  }, []);
+  }, [t]);
 
   return (
     <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">Course feedback</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">{t("Course feedback")}</h2>
         <p className="text-xs text-[var(--muted)]">
-          When a course&apos;s last class ends, its students get one email and a form in My enrollments,
-          open for {FEEDBACK_WINDOW_DAYS} days. Every question is optional. You see each response with the
-          student&apos;s name; the course&apos;s tutors see the answers without names once the form closes.
+          {t("When a course's last class ends, its students get one email and a form in My enrollments, open for {days} days. Every question is optional. You see each response with the student's name; the course's tutors see the answers without names once the form closes.", { days: FEEDBACK_WINDOW_DAYS })}
         </p>
       </div>
       {error ? <p role="alert" className="text-xs text-red-500">{error}</p> : null}
-      {courses === null ? <p className="text-xs text-[var(--muted)]">Loading…</p> : null}
+      {courses === null ? <p className="text-xs text-[var(--muted)]">{t("Loading…")}</p> : null}
       {courses !== null && courses.length === 0 && !error ? (
-        <p className="text-xs text-[var(--muted)]">No course has ended in the last 120 days.</p>
+        <p className="text-xs text-[var(--muted)]">{t("No course has ended in the last 120 days.")}</p>
       ) : null}
       <ul className="space-y-3">
         {(courses ?? []).map((course) => {
@@ -76,13 +76,18 @@ export default function CourseFeedbackMenu() {
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-[var(--foreground)]">{course.title}</p>
                 <p className="text-xs text-[var(--muted)]">
-                  {course.tutorName ? `${course.tutorName} · ` : ""}ended {formatFeedbackDate(course.endedAt)} ·{" "}
+                  {course.tutorName ? `${course.tutorName} · ` : ""}
+                  {t("ended {date}", { date: formatFeedbackDate(course.endedAt) })} ·{" "}
                   {course.status === "open"
-                    ? `form open until ${formatFeedbackDate(course.closesAt)}`
-                    : `form closed ${formatFeedbackDate(course.closesAt)}`}
+                    ? t("form open until {date}", { date: formatFeedbackDate(course.closesAt) })
+                    : t("form closed {date}", { date: formatFeedbackDate(course.closesAt) })}
                   {" · "}
-                  {answered} of {course.enrolledCount} {course.enrolledCount === 1 ? "student" : "students"} responded
-                  {course.invitedAt ? ` · email sent ${formatFeedbackDate(course.invitedAt)}` : " · no email sent"}
+                  {course.enrolledCount === 1
+                    ? t("{answered} of 1 student responded", { answered })
+                    : t("{answered} of {count} students responded", { answered, count: course.enrolledCount })}
+                  {course.invitedAt
+                    ? ` · ${t("email sent {date}", { date: formatFeedbackDate(course.invitedAt) })}`
+                    : ` · ${t("no email sent")}`}
                 </p>
               </div>
               <FeedbackSummaryView summary={course.summary} />
@@ -93,7 +98,7 @@ export default function CourseFeedbackMenu() {
                     onClick={() => setOpenCourseId(isOpen ? null : course.courseId)}
                     className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
                   >
-                    {isOpen ? "Hide responses" : "Show responses"}
+                    {isOpen ? t("Hide responses") : t("Show responses")}
                   </button>
                   {isOpen ? (
                     <ul className="space-y-2">
@@ -104,7 +109,7 @@ export default function CourseFeedbackMenu() {
                             <span className="font-normal text-[var(--muted)]"> · {formatFeedbackDate(response.savedAt)}</span>
                           </p>
                           {response.declined || !response.answers ? (
-                            <p className="text-xs text-[var(--muted)]">Chose not to answer.</p>
+                            <p className="text-xs text-[var(--muted)]">{t("Chose not to answer.")}</p>
                           ) : (
                             <FeedbackAnswersView answers={response.answers} />
                           )}
