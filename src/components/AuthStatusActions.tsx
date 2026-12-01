@@ -10,7 +10,7 @@ import {
   onAuthChange,
   broadcastAuthChange,
 } from "@/lib/authClient";
-import { isFounder, resolveUserRole } from "@/lib/roles";
+import { isExecutive, isFounder, resolveUserRole } from "@/lib/roles";
 import AccountCard from "@/components/AccountCard";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -23,6 +23,8 @@ export default function AuthStatusActions() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isActorFounder, setIsActorFounder] = useState(false);
   const [isUserExecutive, setIsUserExecutive] = useState(false);
+  // Executive or above (CEO, COO, shadows, founder): they keep using Discord.
+  const [usesDiscordAsExecutive, setUsesDiscordAsExecutive] = useState(false);
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [isStoppingImpersonation, setIsStoppingImpersonation] = useState(false);
   const [isDiscordLinked, setIsDiscordLinked] = useState(false);
@@ -99,6 +101,7 @@ export default function AuthStatusActions() {
         auth.user?.role ?? null
       );
       setIsUserExecutive(userRole === "executive" || userRole === "founder");
+      setUsesDiscordAsExecutive(isExecutive(userRole));
     };
 
     load();
@@ -342,6 +345,13 @@ export default function AuthStatusActions() {
       if (inAppBrowser) {
         setLinkCopy("idle");
         setIsInAppNoticeOpen(true);
+        return;
+      }
+
+      // Executives use the Discord server whatever they are enrolled in, so
+      // the "not enrolled in any courses" warning is for students only.
+      if (usesDiscordAsExecutive) {
+        window.location.assign("/api/auth/discord/connect");
         return;
       }
 
