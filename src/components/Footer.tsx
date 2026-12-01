@@ -20,6 +20,7 @@ export default function Footer() {
   }>({ type: "idle", message: "" });
 
   const [totalCommits, setTotalCommits] = useState<number | null>(null);
+  const [siteVersion, setSiteVersion] = useState<string | null>(null);
   const [pendingCommitCount, setPendingCommitCount] = useState<number | null>(null);
   const [isCommitHovered, setIsCommitHovered] = useState(false);
   const [isSourceHovered, setIsSourceHovered] = useState(false);
@@ -41,7 +42,8 @@ export default function Footer() {
           return;
         }
 
-        const data = (await response.json()) as { total: number };
+        const data = (await response.json()) as { total: number; version?: string };
+        if (typeof data.version === "string") setSiteVersion(data.version);
 
         setTotalCommits((prev) => {
           if (prev !== null && data.total !== prev) {
@@ -203,7 +205,9 @@ export default function Footer() {
             onBlur={() => setIsCommitHovered(false)}
           >
             <span style={{ color: isCommitHovered ? "#3b82f6" : "var(--muted)" }}>
-              {t("Commit {count}", { count: totalCommits })}
+              {siteVersion
+                ? t("Version {version} (commit {count})", { version: siteVersion, count: totalCommits })
+                : t("Commit {count}", { count: totalCommits })}
             </span>
           </a>
         ) : (

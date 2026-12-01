@@ -1,9 +1,12 @@
 {
   "name": "tutoring",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "iteration": "138",
   "scripts": {
+    "release:patch": "npm version patch --tag-version-prefix=web-v -m \"Release website %s\"",
+    "release:minor": "npm version minor --tag-version-prefix=web-v -m \"Release website %s\"",
+    "release:major": "npm version major --tag-version-prefix=web-v -m \"Release website %s\"",
     "predev": "node scripts/generate-commits.js",
     "prebuild": "node scripts/generate-commits.js",
     "dev": "next dev",

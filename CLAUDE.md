@@ -235,6 +235,16 @@ DNS is on Cloudflare, with a local updater for the home address. See
 
 ## Conventions
 
+- Versions (December 2026): the website has a release number in
+  `package.json` (`version`, semantic: MAJOR.MINOR.PATCH, started at 1.0.0),
+  shown in the footer as "Version x.y.z (commit N)" and on `/commits`; the
+  commit count stays beside it. Raise it in the same push as any change people
+  will notice: `npm run release:patch` for fixes, `release:minor` for new
+  features, `release:major` for a big rework. Each runs `npm version`, which
+  needs a clean working tree, commits "Release website x.y.z" and tags
+  `web-vx.y.z` (the `web-` prefix keeps it apart from the Recorder's
+  `recorder-v*` tags, which trigger its release workflow). Push with
+  `git push --follow-tags`. The iOS app has its own version (`~/yanlearn-app`).
 - Live lists: there is no push channel (no Supabase Realtime on the
   self-hosted database), so a list that must stay current polls with
   `useLiveRefresh` (`src/lib/useLiveRefresh.ts`: every 5 s while the tab is

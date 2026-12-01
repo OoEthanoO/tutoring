@@ -15,6 +15,7 @@ const PAGE_SIZE = 20;
 
 export default function CommitsPage() {
   const [totalCommits, setTotalCommits] = useState<number | null>(null);
+  const [siteVersion, setSiteVersion] = useState<string | null>(null);
   const [totalPages, setTotalPages] = useState(0);
   const [commits, setCommits] = useState<CommitInfo[]>([]);
   const [page, setPage] = useState(1);
@@ -35,11 +36,13 @@ export default function CommitsPage() {
         }
         const data = (await response.json()) as {
           total: number;
+          version?: string;
           page: number;
           totalPages: number;
           commits: CommitInfo[];
         };
         setTotalCommits(data.total);
+        if (typeof data.version === "string") setSiteVersion(data.version);
         setTotalPages(data.totalPages);
         setCommits(data.commits || []);
       } catch {
@@ -95,6 +98,7 @@ export default function CommitsPage() {
             <h1 className="text-xl font-semibold text-[var(--foreground)]">
               Changes{totalCommits !== null ? ` (${totalCommits})` : ""}
             </h1>
+            {siteVersion ? <p className="text-xs text-[var(--muted)]">Current version {siteVersion}</p> : null}
           </div>
           {totalCommits !== null && totalPages > 1 ? (
             <p className="text-xs text-[var(--muted)]">
