@@ -5,6 +5,7 @@ import {
   type DiscordCourseRole,
 } from "./discordCourseMessages";
 import { withoutEveryoneMentions } from "./discordMentions";
+import { discordFetch, discordMessageNonce } from "./discordRest";
 import { deliverEmail, MAX_RECIPIENTS_PER_EMAIL, type EmailAttachment } from "./mailer";
 
 const discordBotToken = process.env.DISCORD_BOT_TOKEN ?? "";
@@ -26,6 +27,30 @@ type DiscordRole = {
   id: string;
   name: string;
   managed?: boolean;
+};
+
+/**
+ * The guild's channels, kept for a short while: one notification can need them
+ * several times in a row, and every extra read counts against the same Discord
+ * rate limit the cron's sync uses (discordRest.ts).
+ */
+const guildChannelsTtlMs = 30_000;
+let guildChannelsCache: { at: number; channels: unknown[] } | null = null;
+
+const loadGuildChannels = async <T>(): Promise<T[] | null> => {
+  if (guildChannelsCache && Date.now() - guildChannelsCache.at < guildChannelsTtlMs) {
+    return guildChannelsCache.channels as T[];
+  }
+  const response = await discordFetch(`https://discord.com/api/v10/guilds/${discordGuildId}/channels`, {
+    headers: { Authorization: `Bot ${discordBotToken}` },
+  });
+  if (!response.ok) {
+    console.error(`Failed to list Discord channels: ${response.status}`);
+    return null;
+  }
+  const channels = (await response.json()) as unknown[];
+  guildChannelsCache = { at: Date.now(), channels };
+  return channels as T[];
 };
 
 const sleep = (ms: number) =>
@@ -159,19 +184,8 @@ export const sendDiscordMessageByChannelName = async (
 
   try {
     // 1. List channels to find the ID
-    const channelsRes = await fetch(
-      `https://discord.com/api/v10/guilds/${discordGuildId}/channels`,
-      {
-        headers: { Authorization: `Bot ${discordBotToken}` },
-      }
-    );
-
-    if (!channelsRes.ok) {
-      console.error(`Failed to list Discord channels: ${channelsRes.status}`);
-      return false;
-    }
-
-    const channels = (await channelsRes.json()) as DiscordChannel[];
+    const channels = await loadGuildChannels<DiscordChannel>();
+    if (!channels) return false;
     const targetChannel = channels.find(
       (ch) => (ch.type === 0 || ch.type === 5) && ch.name === channelName
     );
@@ -185,8 +199,8 @@ export const sendDiscordMessageByChannelName = async (
     // these carry a full class list. Better a trimmed announcement than none.
     const body = content.length > 2000 ? `${content.slice(0, 1999)}…` : content;
 
-    // 2. Send the message
-    const messageRes = await fetch(
+    // 2. Send the message (the nonce keeps a retried send from posting twice)
+    const messageRes = await discordFetch(
       `https://discord.com/api/v10/channels/${targetChannel.id}/messages`,
       {
         method: "POST",
@@ -196,6 +210,8 @@ export const sendDiscordMessageByChannelName = async (
         },
         body: JSON.stringify({
           content: body,
+          nonce: discordMessageNonce(),
+          enforce_nonce: true,
           // With no allowlist this used to fall back to Discord's default
           // parsing, which pings @everyone if the text contains it — and some
           // of that text is typed by tutors. Only the founder trio may ping
@@ -237,22 +253,17 @@ export const sendDiscordCourseRoleMessage = async (
   }
 
   try {
-    const [channelsRes, rolesRes] = await Promise.all([
-      fetch(`https://discord.com/api/v10/guilds/${discordGuildId}/channels`, {
-        headers: { Authorization: `Bot ${discordBotToken}` },
-      }),
-      fetch(`https://discord.com/api/v10/guilds/${discordGuildId}/roles`, {
+    const [channels, rolesRes] = await Promise.all([
+      loadGuildChannels<DiscordCourseChannel>(),
+      discordFetch(`https://discord.com/api/v10/guilds/${discordGuildId}/roles`, {
         headers: { Authorization: `Bot ${discordBotToken}` },
       }),
     ]);
-    if (!channelsRes.ok || !rolesRes.ok) {
-      console.error(
-        `Failed to resolve Discord course target: channels ${channelsRes.status}, roles ${rolesRes.status}`
-      );
+    if (!channels || !rolesRes.ok) {
+      console.error(`Failed to resolve Discord course target: channels ${channels ? "ok" : "failed"}, roles ${rolesRes.status}`);
       return false;
     }
 
-    const channels = (await channelsRes.json()) as DiscordCourseChannel[];
     const roles = (await rolesRes.json()) as DiscordCourseRole[];
     const target = findDiscordCourseMessageTarget({
       courseId,
@@ -267,7 +278,7 @@ export const sendDiscordCourseRoleMessage = async (
 
     const content = contentForRole(target.roleId);
     const body = content.length > 2000 ? `${content.slice(0, 1999)}…` : content;
-    const messageRes = await fetch(
+    const messageRes = await discordFetch(
       `https://discord.com/api/v10/channels/${target.channelId}/messages`,
       {
         method: "POST",
@@ -277,7 +288,9 @@ export const sendDiscordCourseRoleMessage = async (
         },
         body: JSON.stringify({
           content: body,
-          ...(options ? { nonce: options.nonce, enforce_nonce: true } : {}),
+          // The nonce keeps a retried send from posting twice.
+          nonce: options?.nonce ?? discordMessageNonce(),
+          enforce_nonce: true,
           allowed_mentions: {
             parse: [],
             roles: [target.roleId],
@@ -301,7 +314,7 @@ export const sendDiscordCourseRoleMessage = async (
 export const getDiscordRoleIdByName = async (roleName: string): Promise<string | null> => {
   if (!discordBotToken || !discordGuildId) return null;
   try {
-    const res = await fetch(`https://discord.com/api/v10/guilds/${discordGuildId}/roles`, {
+    const res = await discordFetch(`https://discord.com/api/v10/guilds/${discordGuildId}/roles`, {
       headers: { Authorization: `Bot ${discordBotToken}` }
     });
     if (!res.ok) return null;
