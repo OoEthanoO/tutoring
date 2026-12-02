@@ -17,6 +17,7 @@ import CourseNeedsList, { type CourseNeed } from "@/components/CourseNeedsList";
 import { summariseCourseNeedsSend } from "@/lib/courseNeeds";
 import { MAX_PAYMENT_NOTE_LENGTH } from "@/lib/paidCourses";
 import TutorApplicationFormModal from "@/components/TutorApplicationFormModal";
+import { lateNoticesPerStrike } from "@/lib/lateNotices";
 
 type AdminUser = {
   id: string;
@@ -43,6 +44,8 @@ type AdminUser = {
   grade?: string;
   school?: string;
   strikeCount?: number;
+  // Late notices of a cancelled class (src/lib/lateNotices.ts); the fifth becomes a strike.
+  lateNoticeCount?: number;
   legalName?: string | null;
   customRole?: string | null;
   // true = receiving class reminder emails, false = opted out, null = unknown.
@@ -1012,6 +1015,39 @@ export default function AdminUserManager() {
       message: `${data.user.fullName || data.user.email || "User"} now has ${
         data.user.strikeCount ?? 0
       } strike${(data.user.strikeCount ?? 0) === 1 ? "" : "s"}.`,
+    });
+    setPendingId(null);
+  };
+
+  // A late notice: the tutor told management about a cancelled class less than 24
+  // hours before it. The server turns the fifth into a strike and tells the tutor.
+  const updateLateNotice = async (userId: string, change: "add" | "remove") => {
+    setPendingId(userId);
+    setStatus({ type: "idle", message: "" });
+
+    const response = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, lateNotice: change }),
+    });
+
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      setStatus({ type: "error", message: payload?.error ?? "Could not update late notices." });
+      setPendingId(null);
+      return;
+    }
+
+    const data = (await response.json()) as { user: AdminUser };
+    const before = users.find((user) => user.id === data.user.id);
+    setUsers((current) => current.map((user) => (user.id === data.user.id ? data.user : user)));
+    const name = data.user.fullName || data.user.email || "User";
+    const struck = change === "add" && (data.user.strikeCount ?? 0) > (before?.strikeCount ?? 0);
+    setStatus({
+      type: "success",
+      message: struck
+        ? `${name} reached ${lateNoticesPerStrike} late notices and now has ${data.user.strikeCount} strike${data.user.strikeCount === 1 ? "" : "s"}.`
+        : `${name} now has ${data.user.lateNoticeCount ?? 0} of ${lateNoticesPerStrike} late notices.`,
     });
     setPendingId(null);
   };
@@ -2509,6 +2545,34 @@ export default function AdminUserManager() {
                             <span className="text-xs font-semibold uppercase tracking-wider text-red-500">
                               Removal threshold
                             </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {!isTopLeadership(user.role) && canChangeAccess ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="text-xs font-medium text-amber-600"
+                            title="Told management about a cancelled class less than 24 hours before it. The fifth becomes a strike; the count resets after 3 months without a new one."
+                          >
+                            {user.lateNoticeCount ?? 0} of {lateNoticesPerStrike} late notices
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => updateLateNotice(user.id, "add")}
+                            className="rounded-full border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-600 transition hover:border-amber-400 disabled:cursor-not-allowed disabled:opacity-70"
+                          >
+                            Add late notice
+                          </button>
+                          {(user.lateNoticeCount ?? 0) > 0 ? (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => updateLateNotice(user.id, "remove")}
+                              className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-70"
+                            >
+                              Remove one
+                            </button>
                           ) : null}
                         </div>
                       ) : null}

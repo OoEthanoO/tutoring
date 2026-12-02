@@ -116,7 +116,7 @@ export const readmeParts: Part[] = [
         id: "absences",
         title: "Absences and class changes",
         body: <>
-          <p>If you cannot teach a class because of an emergency or a schedule change, <strong>contact management at least 24 hours before that class starts</strong>. If the change comes up within those 24 hours, <strong>contact management immediately</strong>. Deliberately skipping a class without telling us is not permitted (see <a href="#readme-strikes" className={linkStyle}>Strike system</a>).</p>
+          <p>If you cannot teach a class because of an emergency or a schedule change, <strong>contact management at least 24 hours before that class starts</strong>. If the change comes up within those 24 hours, <strong>contact management immediately</strong>: telling us late is a <strong>late notice</strong>, and five late notices make a strike. Skipping a class without telling us at all is a strike on its own (see <a href="#readme-strikes" className={linkStyle}>Strike system</a>).</p>
           <p>By default, a skipped class is removed and the course is extended by one class. You may ask to move the class to a different time instead, so the course is not extended, but this is not recommended: fewer students may be able to attend the new time.</p>
         </>,
       },
@@ -322,7 +322,8 @@ export const readmeParts: Part[] = [
         id: "strikes",
         title: "Strike system",
         body: <>
-          <p>A tutor who fails to notify management of a class absence at least 24 hours before the class, or within a reasonable timeframe, receives a strike. If you have still not joined 5 minutes after a class starts, YanBot warns you in the executives channel that not joining within 10 minutes of the start means a strike. Strikes are decided and recorded by management, never applied automatically.</p>
+          <p>A tutor who misses a class without telling management at all receives a strike. Telling management about a cancelled class <strong>less than 24 hours before it starts</strong> is a <strong>late notice</strong>: management records it, YanBot tells you in the executives channel, and your <strong>fifth late notice becomes a strike</strong>, after which the count starts again. Late notices go back to 0 after 3 months without a new one.</p>
+          <p>If you have still not joined 5 minutes after a class starts, YanBot warns you in the executives channel that not joining within 10 minutes of the start means a strike. Strikes and late notices are decided and recorded by management, never by YanBot on its own.</p>
           <p>The strike system follows a two-strikes rule:</p>
           <ul className={listStyle}>
             <li><strong>First strike:</strong> your student recruitment reputation decreases, because your tendency to skip classes unpredictably is made known to students and their parents. You also get an extra class reminder 6 hours before each class.</li>

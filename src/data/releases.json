@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.6",
+      "date": "2026-12-02",
+      "notes": [
+        "Telling management about a cancelled class less than 24 hours before it starts is now a late notice instead of a strike: the fifth late notice becomes a strike, and late notices reset after 3 months without a new one. Missing a class without telling management at all is still a strike."
+      ],
+      "notes_zh": [
+        "在课程开始前不足 24 小时才告知管理团队取消课程，现在记为一次“迟报”，而不是直接记一次警告（strike）：第五次迟报会变成一次警告，连续 3 个月没有新的迟报则清零。完全不告知就缺课，仍然直接记一次警告。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.5",
       "date": "2026-12-01",
       "notes": [

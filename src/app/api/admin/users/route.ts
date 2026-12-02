@@ -13,6 +13,7 @@ import { groupEmailTo, sendDiscordMessageByChannelName } from "@/lib/notificatio
 import { deliverEmail, isEmailConfigured, MAX_RECIPIENTS_PER_EMAIL, MISSING_EMAIL_CONFIG, type EmailAttachment } from "@/lib/mailer";
 import { normalizePaymentNote, paymentNoteClearBlocker, seniorUntickBlocker } from "@/lib/paidCourses";
 import { countActivePaidCourses } from "@/lib/paidCoursesServer";
+import { addLateNotice, lateNoticeAnnouncement, removeLateNotice } from "@/lib/lateNotices";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -201,7 +202,7 @@ export async function GET(request: NextRequest) {
       let query = adminClient
         .from("app_users")
         .select(
-          "id, email, full_name, legal_name, role, created_at, email_verified_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, custom_role, custom_roles(role_level), executive_generation"
+          "id, email, full_name, legal_name, role, created_at, email_verified_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, late_notice_count, custom_role, custom_roles(role_level), executive_generation"
         )
         .ilike("email", search ? `%${search}%` : "%");
       if (wantUnverified) {
@@ -248,6 +249,7 @@ export async function GET(request: NextRequest) {
     grade: item.grade ?? "",
     school: item.school ?? "",
     strikeCount: item.strike_count || 0,
+    lateNoticeCount: item.late_notice_count || 0,
     legalName: item.legal_name ?? null,
     customRole: item.custom_role ?? null,
     generation: item.executive_generation ?? null,
@@ -449,6 +451,8 @@ export async function PATCH(request: NextRequest) {
       grade?: string;
       school?: string;
       strikeCount?: number;
+      /** Late notices (src/lib/lateNotices.ts): the fifth "add" becomes a strike. */
+      lateNotice?: "add" | "remove";
       transferDiscordFromEmail?: string;
       customRole?: string | null;
       generation?: string | null;
@@ -467,6 +471,7 @@ export async function PATCH(request: NextRequest) {
       body.grade === undefined &&
       body.school === undefined &&
       body.strikeCount === undefined &&
+      body.lateNotice === undefined &&
       body.customRole === undefined &&
       body.generation === undefined &&
       body.transferDiscordFromEmail === undefined)
@@ -489,7 +494,7 @@ export async function PATCH(request: NextRequest) {
     body.isJunior !== undefined || body.pendingRoleExempt !== undefined ||
     // Who may take payments, and where families send them, is as sensitive as a role.
     body.seniorTutor !== undefined || body.paymentNote !== undefined ||
-    body.strikeCount !== undefined || body.transferDiscordFromEmail !== undefined;
+    body.strikeCount !== undefined || body.lateNotice !== undefined || body.transferDiscordFromEmail !== undefined;
   if (changesAccess) {
     const protection = await checkLeadershipProtection(adminClient, user, { id: body.userId });
     if (protection) return NextResponse.json({ error: protection.error }, { status: protection.status });
@@ -552,7 +557,7 @@ export async function PATCH(request: NextRequest) {
         discord_connected_at: sourceUser.discord_connected_at,
       })
       .eq("id", body.userId)
-      .select("id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, custom_role, custom_roles(role_level), executive_generation")
+      .select("id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, late_notice_count, custom_role, custom_roles(role_level), executive_generation")
       .single();
 
     if (linkError || !updatedTarget) {
@@ -588,6 +593,7 @@ export async function PATCH(request: NextRequest) {
       grade: updatedTarget.grade ?? "",
       school: updatedTarget.school ?? "",
       strikeCount: updatedTarget.strike_count || 0,
+      lateNoticeCount: updatedTarget.late_notice_count || 0,
       legalName: updatedTarget.legal_name ?? null,
       customRole: updatedTarget.custom_role ?? null,
       generation: updatedTarget.executive_generation ?? null,
@@ -641,10 +647,17 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
-  const existingUser = body.role !== undefined || body.tutorPromotedAt !== undefined || body.isJunior !== undefined || body.strikeCount !== undefined
+  if (body.lateNotice !== undefined && body.lateNotice !== "add" && body.lateNotice !== "remove") {
+    return NextResponse.json({ error: "Invalid late notice change." }, { status: 400 });
+  }
+  if (body.lateNotice !== undefined && body.strikeCount !== undefined) {
+    return NextResponse.json({ error: "Change strikes and late notices separately." }, { status: 400 });
+  }
+
+  const existingUser = body.role !== undefined || body.tutorPromotedAt !== undefined || body.isJunior !== undefined || body.strikeCount !== undefined || body.lateNotice !== undefined
     ? await adminClient
       .from("app_users")
-      .select("id, email, role, is_junior, strike_count, custom_role")
+      .select("id, email, role, is_junior, strike_count, late_notice_count, custom_role")
       .eq("id", body.userId)
       .single()
     : null;
@@ -663,12 +676,34 @@ export async function PATCH(request: NextRequest) {
   const isDemotingFromTutor =
     body.role === "student" && (existingRole === "tutor" || isExecutive(existingRole as UserRole | null));
 
+  if (body.lateNotice !== undefined && (existingUser?.error || !existingUser?.data)) {
+    return NextResponse.json({ error: existingUser?.error?.message ?? "Failed to load user." }, { status: 500 });
+  }
+  const lateNoticeState = {
+    lateNoticeCount: Number(existingUser?.data?.late_notice_count ?? 0),
+    strikeCount: Number(existingUser?.data?.strike_count ?? 0),
+  };
+  const lateNoticeChange =
+    body.lateNotice === "add" ? addLateNotice(lateNoticeState, new Date()) : null;
+  const lateNoticeFields =
+    body.lateNotice === "add" && lateNoticeChange
+      ? {
+          late_notice_count: lateNoticeChange.lateNoticeCount,
+          last_late_notice_at: lateNoticeChange.lastLateNoticeAt,
+          ...(lateNoticeChange.struck
+            ? { strike_count: lateNoticeChange.strikeCount, last_strike_at: new Date().toISOString() }
+            : {}),
+        }
+      : body.lateNotice === "remove"
+        ? { late_notice_count: removeLateNotice(lateNoticeState).lateNoticeCount }
+        : {};
+
   const shouldUpdatePromotedAt = body.tutorPromotedAt !== undefined;
   const normalizedPromotedAt =
     body.tutorPromotedAt === null ? null : body.tutorPromotedAt;
 
   const updatePayload =
-    body.role || shouldUpdatePromotedAt || body.isJunior !== undefined || body.pendingRoleExempt !== undefined || body.seniorTutor !== undefined || body.grade !== undefined || body.school !== undefined || body.strikeCount !== undefined || body.customRole !== undefined || body.generation !== undefined
+    body.role || shouldUpdatePromotedAt || body.isJunior !== undefined || body.pendingRoleExempt !== undefined || body.seniorTutor !== undefined || body.grade !== undefined || body.school !== undefined || body.strikeCount !== undefined || body.lateNotice !== undefined || body.customRole !== undefined || body.generation !== undefined
       ? {
         role: body.role !== undefined ? (isExecutive(body.role as UserRole) ? "tutor" : body.role) : undefined,
         tutor_promoted_at: isPromotingToTutor
@@ -687,6 +722,7 @@ export async function PATCH(request: NextRequest) {
         last_strike_at: body.strikeCount === 0 ? null : (body.strikeCount !== undefined && body.strikeCount > 0 ? new Date().toISOString() : undefined),
         custom_role: body.role === "student" ? null : body.customRole !== undefined ? body.customRole : undefined,
         executive_generation: body.generation !== undefined ? body.generation : undefined,
+        ...lateNoticeFields,
       }
       : null;
   const updateResult = updatePayload
@@ -695,13 +731,13 @@ export async function PATCH(request: NextRequest) {
       .update(updatePayload)
       .eq("id", body.userId)
       .select(
-        "id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, custom_role, custom_roles(role_level), executive_generation"
+        "id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, late_notice_count, custom_role, custom_roles(role_level), executive_generation"
       )
       .single()
     : await adminClient
       .from("app_users")
       .select(
-        "id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, custom_role, custom_roles(role_level), executive_generation"
+        "id, email, full_name, legal_name, role, created_at, tutor_promoted_at, discord_user_id, discord_username, discord_connected_at, is_junior, pending_role_exempt, senior_tutor, grade, school, strike_count, late_notice_count, custom_role, custom_roles(role_level), executive_generation"
       )
       .eq("id", body.userId)
       .single();
@@ -749,6 +785,27 @@ export async function PATCH(request: NextRequest) {
       } catch (error) {
         console.error("Failed to send strike warning to Discord", error);
       }
+    }
+  }
+
+  // The tutor hears about every late notice, and about the strike the fifth one
+  // becomes. Taking one back is not announced. Best-effort, like the strike warning.
+  if (lateNoticeChange) {
+    const executivesChannelName =
+      String(process.env.DISCORD_EXECUTIVES_ONLY_CHANNEL_NAME ?? "").trim() || "executives";
+    const targetDiscordId = String(updated.discord_user_id ?? "").trim();
+    const who = targetDiscordId
+      ? `<@${targetDiscordId}>`
+      : `**${updated.full_name || updated.email || "A tutor"}**`;
+    try {
+      await sendDiscordMessageByChannelName(
+        executivesChannelName,
+        lateNoticeAnnouncement(who, lateNoticeChange),
+        undefined,
+        targetDiscordId ? [targetDiscordId] : undefined
+      );
+    } catch (error) {
+      console.error("Failed to send late notice to Discord", error);
     }
   }
 
@@ -833,6 +890,7 @@ export async function PATCH(request: NextRequest) {
     grade: updatedUser.grade ?? "",
     school: updatedUser.school ?? "",
     strikeCount: updatedUser.strike_count || 0,
+    lateNoticeCount: updatedUser.late_notice_count || 0,
     legalName: updatedUser.legal_name ?? null,
     customRole: updatedUser.custom_role ?? null,
     generation: updatedUser.executive_generation ?? null,

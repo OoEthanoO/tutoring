@@ -150,6 +150,15 @@ DNS is on Cloudflare, with a local updater for the home address. See
   ScreenCaptureKit, never a crop of the screen — so notifications and windows
   drawn over it stay out of the recording (`windowfeed.rs`,
   `recorder/wincapture/main.swift`); never add a crop fallback.
+- Late notices (December 2026): a tutor who tells management about a cancelled
+  class less than 24 hours before it gets a late notice, which the trio records
+  in Manage accounts (`app_users.late_notice_count`, `last_late_notice_at`); the
+  site cannot see when the tutor got in touch, so it is never automatic. The
+  fifth becomes a strike (the usual executives-channel warning, worded for late
+  notices) and the count starts again; `discordSync` resets the count after 3
+  months without a new one, beside the strike decay. Not telling management at
+  all is still a strike on its own. Rules: `src/lib/lateNotices.ts`; apply
+  `20261202120000_late_notices.sql` before deployment.
 - Paid courses (November 2026): a course with `courses.is_paid` has a fee
   the family pays straight to the tutor, not a SickKids donation; the site
   never handles the money. Only senior tutors (`app_users.senior_tutor`, a

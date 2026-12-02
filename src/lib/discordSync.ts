@@ -15,6 +15,7 @@ import { loadClassTrials } from "@/lib/classTrialsServer";
 import { loadZenPolicies, syncZenMode, ZenBusyError } from "@/lib/zenModeServer";
 import { applyZenPermissions, snapshotZenPermissions } from "@/lib/zenMode";
 import { updatesChannelName } from "@/lib/releaseAnnouncements";
+import { lateNoticeDecayCutoff } from "@/lib/lateNotices";
 
 const discordApiBase = "https://discord.com/api/v10";
 const courseTopicPrefix = "yanlearn-course-id:";
@@ -1554,6 +1555,18 @@ export const runDiscordSync = async ({
     }
   } catch (error) {
     result.errors.push(`Failed to decay strikes: ${toErrorMessage(error, "Unknown auto-decay error.")}`);
+  }
+
+  // Late notices reset after 3 months without a new one (src/lib/lateNotices.ts).
+  try {
+    const { error: resetError } = await adminClient
+      .from("app_users")
+      .update({ late_notice_count: 0, last_late_notice_at: null })
+      .gt("late_notice_count", 0)
+      .lte("last_late_notice_at", lateNoticeDecayCutoff(new Date()).toISOString());
+    if (resetError) throw new Error(resetError.message);
+  } catch (error) {
+    result.errors.push(`Failed to reset late notices: ${toErrorMessage(error, "Unknown late notice reset error.")}`);
   }
 
   // Every row, read a page at a time. Supabase cuts each response off at the
