@@ -4,7 +4,7 @@
     {
       "product": "website",
       "version": "1.0.6",
-      "date": "2026-12-02",
+      "date": "2026-12-01",
       "notes": [
         "Telling management about a cancelled class less than 24 hours before it starts is now a late notice instead of a strike: the fifth late notice becomes a strike, and late notices reset after 3 months without a new one. Missing a class without telling management at all is still a strike."
       ],
