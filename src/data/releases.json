@@ -3,6 +3,14 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.4",
+      "date": "2026-12-01",
+      "notes": [
+        "The student application's consent form now names YanLearn instead of the Waterloo youth program it was copied from, in English and Chinese."
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.3",
       "date": "2026-12-01",
       "notes": [
@@ -14,19 +22,25 @@
       "product": "website",
       "version": "1.0.2",
       "date": "2026-12-01",
-      "notes": ["A class's recording is announced once, not once for every recorded file."]
+      "notes": [
+        "A class's recording is announced once, not once for every recorded file."
+      ]
     },
     {
       "product": "website",
       "version": "1.0.1",
       "date": "2026-12-01",
-      "notes": ["\"Enrollment\" is spelled the same way everywhere on the website."]
+      "notes": [
+        "\"Enrollment\" is spelled the same way everywhere on the website."
+      ]
     },
     {
       "product": "website",
       "version": "1.0.0",
       "date": "2026-12-01",
-      "notes": ["The website has a version number, shown in the footer and on the Commits page."]
+      "notes": [
+        "The website has a version number, shown in the footer and on the Commits page."
+      ]
     }
   ]
 }
