@@ -14,7 +14,14 @@ export const updatesChannelName = (): string =>
   String(process.env.DISCORD_UPDATES_CHANNEL_NAME ?? "").trim() || defaultUpdatesChannelName;
 
 export type ReleaseProduct = "website" | "app";
-export type Release = { product: ReleaseProduct; version: string; date: string; notes: string[] };
+export type Release = {
+  product: ReleaseProduct;
+  version: string;
+  date: string;
+  notes: string[];
+  /** The same notes in Simplified Chinese, for /updates; YanBot posts the English. */
+  notes_zh?: string[];
+};
 
 const productLabel: Record<ReleaseProduct, string> = {
   website: "YanLearn website",
@@ -22,6 +29,12 @@ const productLabel: Record<ReleaseProduct, string> = {
 };
 
 export const allReleases = (): Release[] => (releaseData.releases as Release[]).slice();
+
+/** Every version of both products, newest first (by date, then version), for /updates. */
+export const releaseHistory = (): Release[] =>
+  allReleases().sort(
+    (a, b) => b.date.localeCompare(a.date) || (a.product === b.product ? compareVersions(b.version, a.version) : 0)
+  );
 
 const releaseKey = (release: Pick<Release, "product" | "version">) => `${release.product} ${release.version}`;
 

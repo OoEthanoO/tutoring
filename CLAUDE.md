@@ -237,8 +237,10 @@ DNS is on Cloudflare, with a local updater for the home address. See
 
 - Versions (December 2026): the website has a release number in
   `package.json` (`version`, semantic: MAJOR.MINOR.PATCH, started at 1.0.0),
-  shown in the footer as "Version x.y.z (commit N)" and on `/commits`; the
-  commit count stays beside it. Raise it in the same push as any change people
+  shown in the footer as "Version x.y.z", which opens the version history at
+  `/updates` (the release notes, below). Since 1.0.5 no commit count is shown
+  anywhere: `/commits` redirects to `/updates`, and the footer keeps polling
+  `/api/commits` only to notice a new deploy and offer a reload. Raise it in the same push as any change people
   will notice: `npm run release:patch` for fixes, `release:minor` for new
   features, `release:major` for a big rework. Each runs `npm version`, which
   needs a clean working tree, commits "Release website x.y.z" and tags
@@ -255,7 +257,8 @@ DNS is on Cloudflare, with a local updater for the home address. See
   When an app version goes live on the App Store, add an `"app"` entry and
   deploy. Write notes for tutors and families, one sentence each. A fresh
   channel gets only each product's newest version; after that every newer
-  version is posted once, oldest first.
+  version is posted once, oldest first. `/updates` lists every version of both
+  products from the same file; add `notes_zh` (Simplified Chinese) for it.
 - Live lists: there is no push channel (no Supabase Realtime on the
   self-hosted database), so a list that must stay current polls with
   `useLiveRefresh` (`src/lib/useLiveRefresh.ts`: every 5 s while the tab is

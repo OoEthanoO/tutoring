@@ -3,10 +3,24 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.5",
+      "date": "2026-12-01",
+      "notes": [
+        "The version at the bottom of every page now opens this version history, with the website's and the app's release notes, instead of the commit list; the footer no longer shows a commit number."
+      ],
+      "notes_zh": [
+        "点击每个页面底部的版本号，现在会打开这份版本历史（包括网站和应用的更新说明），而不是提交记录；页脚也不再显示提交编号。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.4",
       "date": "2026-12-01",
       "notes": [
         "The student application's consent form now names YanLearn instead of the Waterloo youth program it was copied from, in English and Chinese."
+      ],
+      "notes_zh": [
+        "学生申请的同意书现在写的是 YanLearn，而不是它最初照搬的滑铁卢青少年项目（中英文都已更改）。"
       ]
     },
     {
@@ -16,6 +30,10 @@
       "notes": [
         "#commits is now #updates: YanBot posts each new version of the website and the app here, with its release notes, instead of every commit.",
         "The App Store review demo course no longer shows up for tutors and management in the app, sends them no notifications, and gets no Discord reminders."
+      ],
+      "notes_zh": [
+        "#commits 现已改为 #updates：YanBot 会在这里发布网站和应用的每个新版本及其更新说明，不再逐条发布提交。",
+        "App Store 审核用的演示课程不再出现在导师和管理团队的应用里，也不会给他们发送通知或 Discord 提醒。"
       ]
     },
     {
@@ -24,6 +42,9 @@
       "date": "2026-12-01",
       "notes": [
         "A class's recording is announced once, not once for every recorded file."
+      ],
+      "notes_zh": [
+        "每节课的录像只通知一次，不再每个录像文件各通知一次。"
       ]
     },
     {
@@ -32,6 +53,9 @@
       "date": "2026-12-01",
       "notes": [
         "\"Enrollment\" is spelled the same way everywhere on the website."
+      ],
+      "notes_zh": [
+        "网站各处英文 “Enrollment” 的拼写现已统一。"
       ]
     },
     {
@@ -40,6 +64,9 @@
       "date": "2026-12-01",
       "notes": [
         "The website has a version number, shown in the footer and on the Commits page."
+      ],
+      "notes_zh": [
+        "网站现在有了版本号，显示在页脚和“提交记录”页面上。"
       ]
     }
   ]

@@ -19,7 +19,8 @@ export default function Footer() {
     message: string;
   }>({ type: "idle", message: "" });
 
-  const [totalCommits, setTotalCommits] = useState<number | null>(null);
+  // The commit count is never shown; a change in it means a newer deploy, which prompts a reload.
+  const [, setTotalCommits] = useState<number | null>(null);
   const [siteVersion, setSiteVersion] = useState<string | null>(null);
   const [pendingCommitCount, setPendingCommitCount] = useState<number | null>(null);
   const [isCommitHovered, setIsCommitHovered] = useState(false);
@@ -195,9 +196,9 @@ export default function Footer() {
           {t("Privacy")}
         </a>
 
-        {totalCommits !== null ? (
+        {siteVersion !== null ? (
           <a
-            href="/commits"
+            href="/updates"
             className="transition-colors"
             onMouseEnter={() => setIsCommitHovered(true)}
             onMouseLeave={() => setIsCommitHovered(false)}
@@ -205,9 +206,7 @@ export default function Footer() {
             onBlur={() => setIsCommitHovered(false)}
           >
             <span style={{ color: isCommitHovered ? "#3b82f6" : "var(--muted)" }}>
-              {siteVersion
-                ? t("Version {version} (commit {count})", { version: siteVersion, count: totalCommits })
-                : t("Commit {count}", { count: totalCommits })}
+              {t("Version {version}", { version: siteVersion })}
             </span>
           </a>
         ) : (
