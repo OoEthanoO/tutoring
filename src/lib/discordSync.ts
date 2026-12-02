@@ -14,6 +14,7 @@ import { trialStatus, trialGuestsForClass, withTrialOverwrites, canStillJoinVoic
 import { loadClassTrials } from "@/lib/classTrialsServer";
 import { loadZenPolicies, syncZenMode, ZenBusyError } from "@/lib/zenModeServer";
 import { applyZenPermissions, snapshotZenPermissions } from "@/lib/zenMode";
+import { updatesChannelName } from "@/lib/releaseAnnouncements";
 
 const discordApiBase = "https://discord.com/api/v10";
 const courseTopicPrefix = "yanlearn-course-id:";
@@ -27,7 +28,6 @@ const defaultEveryoneChatChannelName = "everyone";
 const defaultExecutivesOnlyChannelName = "executives";
 // The Founder/CEO/COO channel; #founders until November 2026 (see oldName below).
 const defaultManagementChannelName = "management";
-const defaultCommitsChannelName = "commits";
 const defaultEveryoneVoiceChannelName = "Everyone";
 const defaultExecutivesVoiceChannelName = "Executives";
 const discordTextChannelType = 0;
@@ -1496,9 +1496,8 @@ export const runDiscordSync = async ({
   const tasksChannelName =
     String(process.env.DISCORD_TASKS_CHANNEL_NAME ?? "").trim() ||
     defaultTasksChannelName;
-  const commitsChannelName =
-    String(process.env.DISCORD_COMMITS_CHANNEL_NAME ?? "").trim() ||
-    defaultCommitsChannelName;
+  // #updates: YanBot's release notes (src/lib/releaseAnnouncements.ts); #commits until December 2026.
+  const commitsChannelName = updatesChannelName();
   const websiteVoiceChannelName =
     String(process.env.DISCORD_URL_VOICE_CHANNEL_NAME ?? "").trim() ||
     defaultWebsiteVoiceChannelName;
@@ -3039,6 +3038,7 @@ export const runDiscordSync = async ({
 
   const commitsChannel = await ensureFixedChannel({
     name: commitsChannelName,
+    oldName: "commits",
     channelType: discordTextChannelType,
     parentId: null,
     permissionOverwrites: buildCommitsPermissionOverwrites(

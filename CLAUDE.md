@@ -245,6 +245,17 @@ DNS is on Cloudflare, with a local updater for the home address. See
   `web-vx.y.z` (the `web-` prefix keeps it apart from the Recorder's
   `recorder-v*` tags, which trigger its release workflow). Push with
   `git push --follow-tags`. The iOS app has its own version (`~/yanlearn-app`).
+- Release notes and #updates (December 2026): YanBot posts each new version of
+  the website or the app in Discord's #updates (#commits until then, renamed
+  in place by `discordSync.ts`), with its notes from `src/data/releases.json`
+  (newest first; `src/lib/releaseAnnouncements.ts`, run by the class-reminders
+  cron). It no longer posts commits. Before `npm run release:*`, add the new
+  website version's entry and commit it: npm's `version` step runs
+  `scripts/check-release-notes.mjs`, which refuses a release without notes.
+  When an app version goes live on the App Store, add an `"app"` entry and
+  deploy. Write notes for tutors and families, one sentence each. A fresh
+  channel gets only each product's newest version; after that every newer
+  version is posted once, oldest first.
 - Live lists: there is no push channel (no Supabase Realtime on the
   self-hosted database), so a list that must stay current polls with
   `useLiveRefresh` (`src/lib/useLiveRefresh.ts`: every 5 s while the tab is

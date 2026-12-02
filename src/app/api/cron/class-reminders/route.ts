@@ -31,7 +31,7 @@ import {
   reminderTargets,
   type ReminderType,
 } from "@/lib/reminderSchedule";
-import { runGithubSync, type GithubSyncResult } from "@/lib/githubSync";
+import { runReleaseAnnouncements, type ReleaseAnnouncementResult } from "@/lib/releaseAnnouncements";
 import { fetchFundraisingRaisedAmount } from "@/lib/fundraising";
 import {
   isFounder as isFounderRole,
@@ -3298,9 +3298,9 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     }
   }
 
-  let githubSync: GithubSyncResult | null = null;
+  let releaseAnnouncements: ReleaseAnnouncementResult | null = null;
   try {
-    githubSync = await runGithubSync();
+    releaseAnnouncements = await runReleaseAnnouncements();
       
       // Update daily fundraising total
       const raised = await fetchFundraisingRaisedAmount();
@@ -3317,15 +3317,15 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
       }
 
   } catch (error) {
-    console.error("Failed to run Github sync from cron:", error);
-    githubSync = {
+    console.error("Failed to post release notes from cron:", error);
+    releaseAnnouncements = {
       success: false,
       processed: 0,
       skippedReason: null,
       errors: [
         error instanceof Error
           ? error.message
-          : "Unknown runtime exception in Github sync",
+          : "Unknown runtime exception in release announcements",
       ],
     };
   }
@@ -3816,7 +3816,7 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     reminderSkippedReason,
     discordReminderSkippedReason,
     discordSync,
-    githubSync,
+    releaseAnnouncements,
   });
 }
 

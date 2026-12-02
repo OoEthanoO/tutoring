@@ -1,0 +1,32 @@
+{
+  "_comment": "Release notes for #updates on Discord (src/lib/releaseAnnouncements.ts). Newest first. Add an entry BEFORE `npm run release:*` (the website) or when an app version goes live on the App Store; scripts/check-release-notes.mjs refuses a website release without one. Write each note for tutors and families: what changed for them, one sentence.",
+  "releases": [
+    {
+      "product": "website",
+      "version": "1.0.3",
+      "date": "2026-12-01",
+      "notes": [
+        "#commits is now #updates: YanBot posts each new version of the website and the app here, with its release notes, instead of every commit.",
+        "The App Store review demo course no longer shows up for tutors and management in the app, sends them no notifications, and gets no Discord reminders."
+      ]
+    },
+    {
+      "product": "website",
+      "version": "1.0.2",
+      "date": "2026-12-01",
+      "notes": ["A class's recording is announced once, not once for every recorded file."]
+    },
+    {
+      "product": "website",
+      "version": "1.0.1",
+      "date": "2026-12-01",
+      "notes": ["\"Enrollment\" is spelled the same way everywhere on the website."]
+    },
+    {
+      "product": "website",
+      "version": "1.0.0",
+      "date": "2026-12-01",
+      "notes": ["The website has a version number, shown in the footer and on the Commits page."]
+    }
+  ]
+}
