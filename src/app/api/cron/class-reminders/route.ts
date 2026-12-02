@@ -70,6 +70,7 @@ import { classCallChannelIds, isInClassCall } from "@/lib/breakoutRooms";
 import { usesWebMeetings, webMeetingsInviteLine } from "@/lib/meetingMethod";
 import { postSystemChatMessage } from "@/lib/courseChatServer";
 import { discordRetiredAt, readDiscordRetirement } from "@/lib/discordRetirement";
+import { isUnlistedCourse } from "@/lib/unlistedCourses";
 import { trialGuestsForClass, trialStatus, type ClassTrial } from "@/lib/classTrials";
 import { loadClassTrials } from "@/lib/classTrialsServer";
 import { prepareZenVoice, syncZenMode, ZenBusyError } from "@/lib/zenModeServer";
@@ -107,6 +108,7 @@ type CourseRow = {
   first_class_date?: string | null;
   /** "web": the classes meet on the website, never in Discord voice. */
   meeting_method?: string | null;
+  unlisted?: boolean | null;
 };
 
 type ClassRow = {
@@ -116,6 +118,12 @@ type ClassRow = {
   duration_hours: number | string;
   course_id: string;
   course: CourseRow | CourseRow[] | null;
+};
+
+/** An unlisted course (the App Store review demo) gets no reminders or follow-ups (src/lib/unlistedCourses.ts). */
+const isUnlistedClass = (classRow: ClassRow): boolean => {
+  const course = Array.isArray(classRow.course) ? classRow.course[0] : classRow.course;
+  return Boolean(course && isUnlistedCourse(course));
 };
 
 type CandidateReminder = {
@@ -787,7 +795,7 @@ export async function POST(request: NextRequest) {
     const { data: classes, error: classError } = await adminClient
       .from("course_classes")
       .select(
-        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
+        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method, unlisted)"
       )
       .is("courses.deleted_at", null)
       .gte("starts_at", windowStart.toISOString())
@@ -804,6 +812,7 @@ export async function POST(request: NextRequest) {
     }
 
     for (const classRow of (classes ?? []) as ClassRow[]) {
+      if (isUnlistedClass(classRow)) continue;
       const course = readCourse(classRow.course);
       if (course && !course.created_by_name && !course.created_by_email) {
         continue;
@@ -842,7 +851,7 @@ export async function POST(request: NextRequest) {
   const { data: potentialLiveClasses, error: potentialLiveClassesError } = await adminClient
     .from("course_classes")
     .select(
-      "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
+      "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method, unlisted)"
     )
     .is("courses.deleted_at", null)
     .gte("starts_at", liveRecoverySearchStart.toISOString())
@@ -860,6 +869,7 @@ export async function POST(request: NextRequest) {
   }
 
   const classesInLiveWindow = ((potentialLiveClasses ?? []) as ClassRow[]).filter((classRow) => {
+    if (isUnlistedClass(classRow)) return false;
     const startsAt = new Date(classRow.starts_at);
     const startsMs = startsAt.getTime();
     const endsMs = classEndMs(startsMs, classRow.duration_hours);
@@ -883,7 +893,7 @@ export async function POST(request: NextRequest) {
     const { data: potentialEndedClasses, error: endedClassesError } = await adminClient
       .from("course_classes")
       .select(
-        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method)"
+        "id, title, starts_at, duration_hours, course_id, course:courses!inner(id, title, short_name, created_by, created_by_name, created_by_email, meeting_method, unlisted)"
       )
       .is("courses.deleted_at", null)
       .gte("starts_at", new Date(followUpEndWindowStartMs - 8 * 60 * 60 * 1000).toISOString())
@@ -894,6 +904,7 @@ export async function POST(request: NextRequest) {
       console.error("Failed to load ended classes for absence follow-ups:", endedClassesError);
     } else {
       recentlyEndedClasses = ((potentialEndedClasses ?? []) as ClassRow[]).filter((classRow) => {
+        if (isUnlistedClass(classRow)) return false;
         const startsMs = new Date(classRow.starts_at).getTime();
         const endsMs = classEndMs(startsMs, classRow.duration_hours);
         return (
@@ -3347,7 +3358,8 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
       .select(
         "id, title, is_completed, meeting_method, course_classes(id, title, starts_at, duration_hours)"
       )
-      .is("deleted_at", null);
+      .is("deleted_at", null)
+      .not("unlisted", "is", true);
 
     if (digestCoursesError) {
       scheduleDigests.errors.push(

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isApnsConfigured, sendApns, type ApnsEnvironment } from "@/lib/apns";
 import { chatPushPayload, chatPushRecipients, isDeadTokenResponse } from "@/lib/chatPush";
 import { chunks, idChunkSize } from "@/lib/supabasePaging";
+import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
 
 /**
  * Sends a course chat message to its members' phones (src/lib/chatPush.ts).
@@ -15,13 +16,15 @@ export const notifyChatMessage = async (
   try {
     const { data: course } = await db
       .from("courses")
-      .select("id, title, created_by, co_tutor_id, deleted_at")
+      .select("id, title, created_by, co_tutor_id, deleted_at, unlisted")
       .eq("id", message.courseId)
       .maybeSingle();
     if (!course || course.deleted_at) return;
 
     const { data: enrollments } = await db.from("course_enrollments").select("student_id").eq("course_id", message.courseId);
-    const memberIds = [course.created_by, course.co_tutor_id, ...(enrollments ?? []).map((row) => row.student_id)];
+    // An unlisted course notifies only its students (src/lib/unlistedCourses.ts); push exists only in the app.
+    const staffIds = hiddenFromStaffInApp(course) ? [] : [course.created_by, course.co_tutor_id];
+    const memberIds = [...staffIds, ...(enrollments ?? []).map((row) => row.student_id)];
 
     const blockedAuthorBy = new Set<string>();
     let authorName = "YanBot";

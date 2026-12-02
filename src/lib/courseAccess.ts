@@ -19,9 +19,10 @@ export type AccessCourse = {
   deleted_at: string | null;
   meeting_method: string | null;
   zen_mode_enabled: boolean | null;
+  unlisted?: boolean | null;
 };
 
-export const accessCourseColumns = "id, title, created_by, co_tutor_id, deleted_at, meeting_method, zen_mode_enabled";
+export const accessCourseColumns = "id, title, created_by, co_tutor_id, deleted_at, meeting_method, zen_mode_enabled, unlisted";
 
 export type CourseAccess = { course: AccessCourse; role: CourseRole };
 

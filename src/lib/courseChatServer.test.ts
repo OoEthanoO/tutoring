@@ -345,6 +345,14 @@ describe("channels", () => {
     expect(await status(listChatChannels(db, null))).toBe(401);
   });
 
+  it("leaves an unlisted course to its students in the app, and shows it to staff on the website", async () => {
+    tables.courses.find((row) => row.id === course)!.unlisted = true;
+    expect((await listChatChannels(db, tutor, { app: true })).map((channel) => channel.title)).toEqual([]);
+    expect((await listChatChannels(db, manager, { app: true })).map((channel) => channel.title)).toEqual(["Algebra"]);
+    expect((await listChatChannels(db, student, { app: true })).map((channel) => channel.title)).toContain("Python");
+    expect((await listChatChannels(db, tutor)).map((channel) => channel.title)).toEqual(["Python"]);
+  });
+
   it("gives management every course with a recent or coming class, not finished ones", async () => {
     tables.courses.push({ id: uuid(4), title: "Deleted", created_by: uuid(20), co_tutor_id: null, deleted_at: "2026-11-01T00:00:00Z" });
     tables.course_classes.push({ id: "c4", course_id: uuid(4), starts_at: new Date().toISOString(), duration_hours: 1 });

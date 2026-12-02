@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionUser } from "@/lib/authServer";
 import { classEndMs } from "@/lib/classTiming";
+import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
 import {
   accessCourseColumns,
   courseRoleOf,
@@ -409,13 +410,19 @@ const scanColumns = "id, course_id, author_id, kind, body, created_at, deleted_a
  * days or is still to come. Each has its last message and an unread count.
  * Busiest first.
  */
-export const listChatChannels = async (db: SupabaseClient, sessionUser: SessionUser | null): Promise<ChatChannel[]> => {
+export const listChatChannels = async (
+  db: SupabaseClient,
+  sessionUser: SessionUser | null,
+  options: { app?: boolean } = {}
+): Promise<ChatChannel[]> => {
   if (!sessionUser) throw new ChatError("Sign in to use the chat.", 401);
   const user = sessionUser;
   const courses = new Map<string, { course: AccessCourse; role: CourseRole }>();
   const add = (course: AccessCourse | null, enrolled: boolean) => {
     if (!course || course.deleted_at) return;
     const role = courseRoleOf(user, course, enrolled);
+    // In the app an unlisted course is its students' alone (src/lib/unlistedCourses.ts).
+    if (options.app && role !== "student" && hiddenFromStaffInApp(course)) return;
     const existing = courses.get(course.id);
     // Teaching a course outranks being enrolled in it.
     if (role && (!existing || existing.role === "student")) courses.set(course.id, { course, role });

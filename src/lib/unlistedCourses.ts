@@ -23,3 +23,14 @@ export function canSeeUnlistedCourse(
 }
 
 export const UNLISTED_ENROL_ERROR = "This course is not open for enrollment.";
+
+/**
+ * In the iOS app an unlisted course (the App Store review demo) belongs to its
+ * enrolled students only: its tutor and management neither see it in My classes
+ * or Chats nor get its chat notifications. The website is unchanged.
+ */
+export const hiddenFromStaffInApp = (course: { unlisted?: boolean | null }): boolean =>
+  isUnlistedCourse(course);
+
+/** The class reminders cron sends an unlisted course no reminders, digests or follow-ups. */
+export const isUnlistedCourse = (course: { unlisted?: boolean | null }): boolean => course.unlisted === true;

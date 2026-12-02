@@ -4,6 +4,8 @@ import { getRequestUser } from "@/lib/authServer";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { classEndMs } from "@/lib/classTiming";
 import { usesWebMeetings } from "@/lib/meetingMethod";
+import { isAppRequest } from "@/lib/appClient";
+import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
 
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -111,7 +113,7 @@ export async function GET(request: NextRequest) {
   let query = adminClient
     .from("courses")
     .select(
-      "id, title, created_by, co_tutor_id, created_by_name, created_by_email, deleted_at, recordings_enabled, meeting_method, course_classes(id, title, starts_at, duration_hours), course_enrollments(student_name, student_email)"
+      "id, title, created_by, co_tutor_id, created_by_name, created_by_email, deleted_at, recordings_enabled, meeting_method, unlisted, course_classes(id, title, starts_at, duration_hours), course_enrollments(student_name, student_email)"
     )
     .is("deleted_at", null);
 
@@ -119,10 +121,13 @@ export async function GET(request: NextRequest) {
     query = query.or(`created_by.eq.${user.id},co_tutor_id.eq.${user.id}`);
   }
 
+  const inApp = isAppRequest(request.headers.get("user-agent"));
   const { data: taughtData, error: taughtError } = await query;
 
   if (!taughtError && taughtData) {
     for (const course of taughtData) {
+      // In the app an unlisted course is its students' alone (src/lib/unlistedCourses.ts).
+      if (inApp && hiddenFromStaffInApp(course)) continue;
       const isUsuallyTutor = course.created_by === user.id || course.co_tutor_id === user.id;
       const classes = course.course_classes || [];
       const enrollments = course.course_enrollments || [];
