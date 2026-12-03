@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.7",
+      "date": "2026-12-02",
+      "notes": [
+        "Scheduling changes for the private App Store review demo no longer send course-update emails or post in the executives channel."
+      ],
+      "notes_zh": [
+        "调整仅用于 App Store 审核的私密演示课程时间时，不再发送课程更新邮件，也不会在管理团队频道发消息。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.6",
       "date": "2026-12-01",
       "notes": [
