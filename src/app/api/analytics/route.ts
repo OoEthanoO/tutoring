@@ -7,6 +7,7 @@ import {
 } from "@/lib/discordLiveChannels";
 import { computeCoreTotals, loadCoreRows, parseHours } from "@/lib/impactStats";
 import { classEndMs } from "@/lib/classTiming";
+import { PUBLIC_STATS_CACHE_CONTROL } from "@/lib/publicStatsCache";
 
 const TORONTO_TZ = "America/Toronto";
 
@@ -305,7 +306,7 @@ export async function GET() {
     {
       // Anyone can hit this and it scans several tables, so let the CDN absorb
       // repeat traffic. These numbers move slowly; minutes of staleness is fine.
-      headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
+      headers: { "Cache-Control": PUBLIC_STATS_CACHE_CONTROL },
     });
   } catch (error) {
     return NextResponse.json(

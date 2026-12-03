@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/authServer";
 import { computeCoreTotals, loadCoreRows } from "@/lib/impactStats";
 import { fetchTeamCount } from "@/lib/teamRoster";
+import { PUBLIC_STATS_CACHE_CONTROL } from "@/lib/publicStatsCache";
 
-// Public endpoint: aggregate, non-personal numbers only. Cached for an hour so
-// anonymous traffic doesn't re-scan the tables on every visit; the handler uses
-// no request data, which keeps it statically cacheable.
-export const revalidate = 3600;
+// Match Analytics: compute on origin requests; let shared HTTP caches handle
+// reuse. Next route regeneration would serve a stale snapshot before updating.
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -29,7 +29,7 @@ export async function GET() {
       students: totals.verifiedUsers.students,
       tutors: teamCount,
       raised: totals.raised,
-    });
+    }, { headers: { "Cache-Control": PUBLIC_STATS_CACHE_CONTROL } });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to load impact stats." },
