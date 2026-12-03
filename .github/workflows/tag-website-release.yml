@@ -1,0 +1,62 @@
+name: Tag a verified website release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Website version, for example 1.0.7
+        type: string
+        required: true
+      release_commit:
+        description: Full commit SHA from the website release on master
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website-release-tags
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify release and create Git tag
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+
+          git init -q release-check
+          cd release-check
+          git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/master
+          git merge-base --is-ancestor "$RELEASE_COMMIT" FETCH_HEAD
+          test "$(git show -s --format=%s "$RELEASE_COMMIT")" = "Release website $VERSION"
+
+          git show "$RELEASE_COMMIT:package.json" | jq -e --arg v "$VERSION" '.version == $v' >/dev/null
+          git show "$RELEASE_COMMIT:package-lock.json" | jq -e --arg v "$VERSION" '.version == $v and .packages[""].version == $v' >/dev/null
+          git show "$RELEASE_COMMIT:src/data/releases.json" | jq -e --arg v "$VERSION" 'any(.releases[]; .product == "website" and .version == $v and (.notes | length > 0))' >/dev/null
+
+          ref="refs/tags/web-v$VERSION"
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          refs=$(git ls-remote "$remote" "$ref" "$ref^{}")
+          if [[ -n "$refs" ]]; then
+            existing=$(awk 'END {print $1}' <<< "$refs")
+            if [[ "$existing" != "$RELEASE_COMMIT" ]]; then
+              echo "::error::The tag already points to a different commit; it was not changed."
+              exit 1
+            fi
+            echo "$ref already points to $RELEASE_COMMIT"
+            exit 0
+          fi
+
+          jq -n --arg ref "$ref" --arg sha "$RELEASE_COMMIT" '{ref: $ref, sha: $sha}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" --input - --jq '.ref + " -> " + .object.sha'
