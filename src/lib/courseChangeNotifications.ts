@@ -212,7 +212,7 @@ export const notifyCourseTutorsOfChanges = async (
   try {
     const { data: course, error } = await adminClient
       .from("courses")
-      .select("id, title, created_by, created_by_name, created_by_email, co_tutor_id, co_tutor_name, co_tutor_email")
+      .select("id, title, unlisted, created_by, created_by_name, created_by_email, co_tutor_id, co_tutor_name, co_tutor_email")
       .eq("id", courseId)
       .single();
 
@@ -220,6 +220,10 @@ export const notifyCourseTutorsOfChanges = async (
       console.error("Failed to load course for change notification:", error);
       return;
     }
+
+    // App Store reviewers use a private demo course. Rescheduling it must not
+    // email its tutors or announce the change in the executives channel.
+    if (course.unlisted === true && course.title?.trim() === "App Review Demo") return;
 
     const recipients = await getCourseRecipients(
       adminClient,
