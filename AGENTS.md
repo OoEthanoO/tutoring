@@ -13,6 +13,15 @@ the class-reminders tick with a `CRON_SECRET` bearer; cron-job.org is disabled.
 DNS is on Cloudflare, with a local updater for the home address. See
 `SELF_HOSTING.md` for deployment, rollback, scheduler and DNS procedures.
 
+## Website release policy
+
+Every push to `master` deploys a new website version, including fixes. Before
+pushing, bump the version in `package.json` and `package-lock.json` and add
+matching English and Chinese release notes in `src/data/releases.json`.
+Use a patch bump for bug fixes. Keep the code and version bump in the same
+production push, and verify the deployed version and matching GitHub
+`web-v*` tag. The existing release process announces new notes in #updates.
+
 ## Commands
 
 - Install: `npm ci --allow-remote=all` (the `xlsx` dependency is a remote

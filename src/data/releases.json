@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.8",
+      "date": "2026-12-02",
+      "notes": [
+        "Home and Impact figures now refresh as quickly as Analytics."
+      ],
+      "notes_zh": [
+        "首页和影响力页面的数据现在与数据分析页面更新得一样快。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.7",
       "date": "2026-12-02",
       "notes": [
