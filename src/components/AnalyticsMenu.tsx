@@ -352,22 +352,22 @@ export default function AnalyticsMenu() {
 
       {/* The untracked notice has to survive an empty chart: a total tracking
           outage is precisely when it needs to be on screen. */}
-      {charts.attendanceByCourse.length > 0 || charts.untrackedCourses.length > 0 ? (
+      {totals.attendance.rate !== null || charts.attendanceByCourse.length > 0 || charts.untrackedCourses.length > 0 ? (
         <div className="space-y-2">
           <div>
             <p className="text-sm font-semibold text-[var(--foreground)]">
               Attendance rate by course
               {totals.attendance.rate !== null ? (
                 <span className="ml-2 text-[var(--muted)]">
-                  · overall {formatPercent(totals.attendance.rate)} ({totals.attendance.attendedSlots}
+                  · all courses: {formatPercent(totals.attendance.rate)} ({totals.attendance.attendedSlots}
                   /{totals.attendance.enrolledSlots} across {totals.attendance.trackedClasses}{" "}
                   classes)
                 </span>
               ) : null}
             </p>
             <p className="text-xs text-[var(--muted)]">
-              Voice-tracked classes only (since Jul 2026); classes with no attendance rows are
-              excluded.
+              The chart shows ongoing courses only. Only voice-tracked classes (since Jul 2026)
+              with attendance records are counted.
             </p>
             {/* Naming the gap: a course missing from the chart because tracking
                 failed is indistinguishable from one that was never there. */}
@@ -425,7 +425,9 @@ export default function AnalyticsMenu() {
                 </ResponsiveContainer>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <p className="text-xs text-[var(--muted)]">No tracked attendance to show for ongoing courses.</p>
+          )}
         </div>
       ) : null}
     </section>

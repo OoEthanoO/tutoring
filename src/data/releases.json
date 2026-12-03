@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.9",
+      "date": "2026-12-02",
+      "notes": [
+        "The attendance chart now shows only ongoing courses. Overall attendance still includes past courses."
+      ],
+      "notes_zh": [
+        "出勤率图表现在仅显示正在进行的课程。总体出勤率仍包含已结束的课程。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.8",
       "date": "2026-12-02",
       "notes": [

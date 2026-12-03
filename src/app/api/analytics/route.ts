@@ -178,33 +178,19 @@ export async function GET() {
       perCourse.set(cls.course_id, courseStats);
     }
 
-    const attendanceByCourse = Array.from(perCourse.entries())
-      .map(([courseId, stats]) => ({
-        courseId,
-        title: (courseById.get(courseId)?.title ?? "").trim() || "Untitled course",
-        rate: stats.enrolled > 0 ? stats.attended / stats.enrolled : 0,
-        attendedSlots: stats.attended,
-        enrolledSlots: stats.enrolled,
-        trackedClasses: stats.trackedClasses,
-      }))
-      // Every course with tracked attendance is listed. Truncating to a top N
-      // hid ongoing courses, which are the ones worth acting on.
-      .sort(
-        (a, b) => b.trackedClasses - a.trackedClasses || a.title.localeCompare(b.title)
-      );
-
-    // Running courses that contribute nothing to the chart above, because none
+    // Running courses that contribute nothing to the chart, because none
     // of their finished classes produced an attendance row. Without this, a
     // Discord sync outage looks exactly like a course that does not exist —
     // the rate silently describes a smaller org than the real one.
-    const courseHasLiveClass = new Set<string>();
+    const ongoingCourseIds = new Set<string>();
     const pastClassesByCourse = new Map<string, number>();
     const trackedPastClassesByCourse = new Map<string, number>();
     const firstClassMsByCourse = new Map<string, number>();
     const lastClassMsByCourse = new Map<string, number>();
     for (const cls of rows.classes) {
       const startMs = new Date(cls.starts_at).getTime();
-      if (!Number.isFinite(startMs) || !courseById.has(cls.course_id)) {
+      const course = courseById.get(cls.course_id);
+      if (!Number.isFinite(startMs) || !course) {
         continue;
       }
       const knownFirst = firstClassMsByCourse.get(cls.course_id);
@@ -216,7 +202,7 @@ export async function GET() {
         lastClassMsByCourse.set(cls.course_id, startMs);
       }
       if (classEndMs(startMs, cls.duration_hours) > nowMs) {
-        courseHasLiveClass.add(cls.course_id);
+        if (!course.is_completed) ongoingCourseIds.add(course.id);
         continue;
       }
       pastClassesByCourse.set(
@@ -231,6 +217,21 @@ export async function GET() {
       }
     }
 
+    // The overall totals above still include completed courses.
+    const attendanceByCourse = Array.from(perCourse.entries())
+      .filter(([courseId]) => ongoingCourseIds.has(courseId))
+      .map(([courseId, stats]) => ({
+        courseId,
+        title: (courseById.get(courseId)?.title ?? "").trim() || "Untitled course",
+        rate: stats.enrolled > 0 ? stats.attended / stats.enrolled : 0,
+        attendedSlots: stats.attended,
+        enrolledSlots: stats.enrolled,
+        trackedClasses: stats.trackedClasses,
+      }))
+      .sort(
+        (a, b) => b.trackedClasses - a.trackedClasses || a.title.localeCompare(b.title)
+      );
+
     // Pre-cutoff courses ran on the legacy Zoom flow, and founder-taught ones on
     // Schoolhouse until the migration date: neither produces attendance, so
     // listing them as gaps would be crying wolf. A founder course is only
@@ -241,10 +242,10 @@ export async function GET() {
         .map((row) => row.id)
     );
 
-    const untrackedCourses = Array.from(courseHasLiveClass)
+    const untrackedCourses = Array.from(ongoingCourseIds)
       .filter((courseId) => {
         const course = courseById.get(courseId);
-        if (!course || course.is_completed) {
+        if (!course) {
           return false;
         }
         if (
