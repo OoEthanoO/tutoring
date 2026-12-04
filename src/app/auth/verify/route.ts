@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient, hashToken } from "@/lib/authServer";
 import { sendEmail } from "@/lib/notificationsServer";
+import { publicUrl } from "@/lib/requestOrigin";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "";
 
@@ -15,7 +16,7 @@ const escapeHtml = (value: string) =>
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token") ?? "";
   if (!token) {
-    return NextResponse.redirect(new URL("/auth/verified?status=invalid", request.url));
+    return NextResponse.redirect(publicUrl("/auth/verified?status=invalid", request));
   }
 
   const adminClient = getAdminClient();
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     .maybeSingle();
 
   if (!record) {
-    return NextResponse.redirect(new URL("/auth/verified?status=invalid", request.url));
+    return NextResponse.redirect(publicUrl("/auth/verified?status=invalid", request));
   }
 
   const { data: verifiedUser } = await adminClient
@@ -76,5 +77,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(new URL("/auth/verified?status=verified", request.url));
+  return NextResponse.redirect(publicUrl("/auth/verified?status=verified", request));
 }

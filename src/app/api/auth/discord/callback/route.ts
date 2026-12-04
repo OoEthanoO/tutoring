@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient, getRequestActor } from "@/lib/authServer";
 import { discordClosedToAccount } from "@/lib/discordRetirement";
 import { resolveAccountRole } from "@/lib/roles";
+import { publicUrl } from "@/lib/requestOrigin";
 
 const discordTokenUrl = "https://discord.com/api/v10/oauth2/token";
 const discordIdentityUrl = "https://discord.com/api/v10/users/@me";
@@ -36,7 +37,7 @@ const getCallbackUrl = (request: NextRequest) => {
 };
 
 const getRedirectBackUrl = (request: NextRequest, status: string) => {
-  const url = new URL("/", request.url);
+  const url = publicUrl("/", request);
   url.searchParams.set("discord", status);
   return url;
 };
@@ -84,7 +85,7 @@ const formatDiscordUsername = (identity: DiscordIdentity) => {
 export async function GET(request: NextRequest) {
   const actor = await getRequestActor(request);
   if (!actor) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(publicUrl("/login", request));
   }
 
   const redirectWithStatus = (status: string) => {

@@ -19,3 +19,20 @@ export function isAllowedRequestOrigin(request: Pick<Request, "headers" | "url">
     return false;
   }
 }
+
+/**
+ * An absolute URL on the public site, for redirects. Behind Caddy,
+ * request.url is the loopback origin (https://localhost:3100), so a redirect
+ * built from it sends the browser to the visitor's own machine.
+ */
+export function publicUrl(path: string, request: Pick<Request, "url">): URL {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const base = configured || (process.env.NODE_ENV === "production"
+    ? "https://learn.ethanyanxu.com"
+    : request.url);
+  try {
+    return new URL(path, base);
+  } catch {
+    return new URL(path, request.url);
+  }
+}

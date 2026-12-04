@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isAllowedRequestOrigin } from "./requestOrigin";
+import { isAllowedRequestOrigin, publicUrl } from "./requestOrigin";
 
 const site = "https://learn.ethanyanxu.com";
 const request = (origin: string | null, url = "http://127.0.0.1:3101/api/example", extra = {}) =>
@@ -53,5 +53,27 @@ describe("public browser origin behind the reverse proxy", () => {
   });
   it("preserves authenticated non-browser requests without an Origin header", () => {
     expect(isAllowedRequestOrigin(request(null))).toBe(true);
+  });
+});
+
+describe("redirect targets behind the reverse proxy", () => {
+  const internal = new Request("https://localhost:3100/auth/verify?token=abc");
+  it("points at the public site, not the loopback address the proxy connects to", () => {
+    expect(publicUrl("/auth/verified?status=verified", internal).href)
+      .toBe(`${site}/auth/verified?status=verified`);
+  });
+  it("normalizes the configured site URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", ` ${site}/ `);
+    expect(publicUrl("/login", internal).href).toBe(`${site}/login`);
+  });
+  it("falls back to YanLearn in production when the setting is absent", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+    expect(publicUrl("/", internal).href).toBe(`${site}/`);
+  });
+  it("uses the request's own origin in development", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+    vi.stubEnv("NODE_ENV", "development");
+    expect(publicUrl("/login", new Request("http://localhost:3000/x")).href)
+      .toBe("http://localhost:3000/login");
   });
 });
