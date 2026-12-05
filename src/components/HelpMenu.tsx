@@ -36,6 +36,11 @@ export default function HelpMenu() {
                 </h2>
             </header>
 
+            <div className="space-y-2 rounded-xl border border-[var(--border)] p-4 text-sm leading-relaxed text-[var(--foreground)]">
+                <p>{t("New courses meet in YanLearn’s website classrooms. You don’t need a Discord account for these courses.")}</p>
+                <p>{t("If you’re already enrolled in a course that still meets on Discord, follow the join instructions for that course.")}</p>
+            </div>
+
             <div className="space-y-3">
                 <p className="text-sm font-semibold text-[var(--foreground)]">
                     {t("Video Walkthrough")}
@@ -120,14 +125,18 @@ export default function HelpMenu() {
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        {fill(t("Once approved, {checkEmail}. Classes take place live on the YanLearn website: when it is time, open {myClasses} and click {joinClass}."), {
+                        {fill(t("Once approved, {checkEmail}."), {
                             checkEmail: bold(t("check your email for instructions on how to attend your classes")),
+                        })}
+                    </p>
+                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                        {fill(t("For classes on the website, sign in to YanLearn, open {myClasses}, and click {joinClass} at the scheduled time."), {
                             myClasses: bold(t("\"My classes\"")),
                             joinClass: bold(t("\"Join class\"")),
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        {fill(t("Before your first class, {testRoom} to check your microphone, speakers and camera."), {
+                        {fill(t("Before your first website class, {testRoom} to check your microphone, speakers and camera."), {
                             testRoom: (
                                 <Link href="/meet/test" className="font-semibold underline decoration-2 underline-offset-4">
                                     {t("test your class room")}

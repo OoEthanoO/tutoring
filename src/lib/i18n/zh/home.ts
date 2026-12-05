@@ -92,6 +92,10 @@ const zh: Record<string, string> = {
   "Includes programs run before this platform launched. Figures refresh hourly.": "包括本平台上线前开展的项目。数据每小时更新一次。",
 
   // HelpMenu
+  "New courses meet in YanLearn’s website classrooms. You don’t need a Discord account for these courses.":
+    "新课程都在 YanLearn 网站的在线教室上课，无需 Discord 账户。",
+  "If you’re already enrolled in a course that still meets on Discord, follow the join instructions for that course.":
+    "如果您已报名的课程仍在 Discord 上课，请按照该课程的上课说明加入。",
   "Support": "帮助",
   "How to enroll in a course": "如何报名课程",
   "Video Walkthrough": "视频教程",
@@ -122,8 +126,11 @@ const zh: Record<string, string> = {
     "提交后，请前往{myEnrollments}。在创始人审核您的申请期间，报名状态会显示为{underReview}。申请通过或未通过时，您都会收到邮件通知。",
   "\"My enrollments\"": "“我的报名”",
   "\"Under Review\"": "“审核中”",
-  "Once approved, {checkEmail}. Classes take place live on the YanLearn website: when it is time, open {myClasses} and click {joinClass}.":
-    "申请通过后，{checkEmail}。课程在 YanLearn 网站上直播进行：到上课时间时，打开{myClasses}，点击{joinClass}。",
+  "Once approved, {checkEmail}.": "申请通过后，{checkEmail}。",
+  "For classes on the website, sign in to YanLearn, open {myClasses}, and click {joinClass} at the scheduled time.":
+    "如果课程在网站上进行，请在上课时间登录 YanLearn，打开{myClasses}，然后点击{joinClass}。",
+  "Before your first website class, {testRoom} to check your microphone, speakers and camera.":
+    "第一次在网站上课前，请先{testRoom}，检查麦克风、扬声器和摄像头。",
   "\"My classes\"": "“我的课”",
   "\"Join class\"": "“进入课堂”",
   "check your email for instructions on how to attend your classes": "请查看邮箱中关于如何上课的说明",

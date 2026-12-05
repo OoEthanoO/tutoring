@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.10",
+      "date": "2026-12-05",
+      "notes": [
+        "The Help page explains how to join new courses on the YanLearn website and what to do if your existing course still meets on Discord."
+      ],
+      "notes_zh": [
+        "帮助页面现在说明如何在 YanLearn 网站加入新课程，以及现有课程仍在 Discord 上课时应如何加入。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.9",
       "date": "2026-12-02",
       "notes": [
