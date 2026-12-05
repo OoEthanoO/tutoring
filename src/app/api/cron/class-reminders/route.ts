@@ -1,3 +1,4 @@
+import { settleTutorChatStrikes } from "@/lib/tutorChatPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -600,6 +601,7 @@ const runAutoCloseMeetings = async (
   return { closedCount, errors };
 };
 
+
 export async function POST(request: NextRequest) {
   if (!cronSecret) {
     return NextResponse.json(
@@ -637,6 +639,10 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Could not load trial-class access. No Discord access changes were made." }, { status: 503 });
   }
+  const tutorChatHalfStrikes = await settleTutorChatStrikes(adminClient).catch(() => {
+    console.error("Tutor chat policy settlement failed; will retry on the next scheduled run.");
+    return null;
+  });
   const autoCloseResult = await runAutoCloseMeetings(adminClient);
 
   let discordSync: DiscordSyncResult;
@@ -3787,6 +3793,7 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     recorderDiagnosticsCleanupError = "Could not expire recorder diagnostics.";
   }
   return NextResponse.json({
+    tutorChatHalfStrikes,
     feedbackInvites,
     pendingDemotions,
     recorderDiagnosticsCleanupError,

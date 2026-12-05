@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CourseChat from "@/components/chat/CourseChat";
+import TutorChatPolicyNotice from "@/components/chat/TutorChatPolicyNotice";
 import { chatUnreadEvent, unreadLabel, type ChatChannel } from "@/lib/courseChat";
 import { isUuid } from "@/lib/courseAccess";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -74,6 +75,7 @@ export default function ChatMenu() {
   };
 
   const selected = channels?.find((channel) => channel.courseId === selectedId) ?? null;
+  const tutorPolicy = channels?.find((channel) => channel.tutorChatPolicy)?.tutorChatPolicy;
 
   return (
     <section className="space-y-4">
@@ -85,6 +87,8 @@ export default function ChatMenu() {
           )}
         </p>
       </header>
+
+      <TutorChatPolicyNotice tutorPolicy={tutorPolicy} />
 
       {error && channels === null ? (
         <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">

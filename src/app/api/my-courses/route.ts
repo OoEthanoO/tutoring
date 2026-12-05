@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { canManageCourses, isFounder, resolveUserRole } from "@/lib/roles";
 import { getRequestUser } from "@/lib/authServer";
 
+import { websiteTutorPolicyNotice } from "@/lib/tutorChatPolicy";
+
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 
@@ -96,5 +98,17 @@ export async function GET(request: NextRequest) {
     }),
   }));
 
-  return NextResponse.json({ courses: enrichedCourses });
+  // This checks only assignment and the viewer's device, never chat content.
+  const { data: websiteCourses, error: eligibilityError } = await adminClient
+    .from("courses")
+    .select("id")
+    .eq("meeting_method", "web")
+    .is("deleted_at", null)
+    .eq("unlisted", false)
+    .or("created_by.eq." + user.id + ",co_tutor_id.eq." + user.id)
+    .limit(1);
+  const tutorChatPolicy = !eligibilityError && websiteCourses?.length
+    ? await websiteTutorPolicyNotice(adminClient, user.id)
+    : null;
+  return NextResponse.json({ courses: enrichedCourses, tutorChatPolicy }, { headers: { "Cache-Control": "private, no-store" } });
 }

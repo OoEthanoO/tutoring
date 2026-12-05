@@ -18,6 +18,9 @@ import PaidCoursesCard from "@/components/PaidCoursesCard";
 import TutorCourseFeedbackCard from "@/components/TutorCourseFeedbackCard";
 import { MAX_PAID_FEE, MIN_PAID_FEE, formatPaidFee, normalizePaidFee } from "@/lib/paidCourses";
 
+import TutorChatPolicyNotice from "@/components/chat/TutorChatPolicyNotice";
+import type { ChatChannel } from "@/lib/courseChat";
+
 type EnrolledStudent = {
   id: string;
   student_id: string;
@@ -133,6 +136,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
   const [role, setRole] = useState<UserRole | null>(null);
   const backdropClickedRef = useRef(false);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [tutorChatPolicy, setTutorChatPolicy] = useState<ChatChannel["tutorChatPolicy"] | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [donationLink, setDonationLink] = useState<string>("");
   const [donationRaised, setDonationRaised] = useState<number | null>(null);
@@ -269,8 +273,9 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
         return;
       }
 
-      const data = (await response.json()) as { courses: Course[] };
+      const data = (await response.json()) as { courses: Course[]; tutorChatPolicy?: ChatChannel["tutorChatPolicy"] };
       setCourses(data.courses ?? []);
+      setTutorChatPolicy(data.tutorChatPolicy ?? null);
       setIsLoading(false);
     };
 
@@ -1297,6 +1302,7 @@ export default function ManageMyCoursesMenu({ isTrashMode = false }: { isTrashMo
             </div>
           ) : null}
         </div>
+        {!isTrashMode ? <TutorChatPolicyNotice tutorPolicy={tutorChatPolicy} /> : null}
         {!isTrashMode && isExecutive(role) ? <RequestWithdrawalCard /> : null}
         {!isTrashMode && isExecutive(role) ? <PaidCoursesCard /> : null}
         {!isTrashMode && isExecutive(role) ? <TutorCourseFeedbackCard /> : null}

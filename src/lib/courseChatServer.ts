@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionUser } from "@/lib/authServer";
 import { classEndMs } from "@/lib/classTiming";
+import { tutorChatPolicyStart, websiteTutorPolicyNotice } from "@/lib/tutorChatPolicy";
 import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
 import {
   accessCourseColumns,
@@ -260,10 +261,19 @@ export const listChatMessages = async (
 export const markChatRead = async (
   db: SupabaseClient,
   sessionUser: SessionUser | null,
-  courseId: string
+  courseId: string,
+  throughMessageId?: unknown
 ): Promise<{ lastReadAt: string }> => {
-  const { user } = await requireChatAccess(db, sessionUser, courseId);
-  return writeRead(db, courseId, user.id);
+  const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  if (access.role !== "tutor" || access.course.meeting_method !== "web" || access.course.unlisted || !tutorChatPolicyStart()) {
+    return writeRead(db, courseId, user.id);
+  }
+  if (throughMessageId != null && !isUuid(throughMessageId)) throw new ChatError("Invalid read marker.", 400);
+  const { data, error } = await db.rpc("record_tutor_chat_read", {
+    p_course_id: courseId, p_user_id: user.id, p_through_message_id: throughMessageId ?? null,
+  });
+  fail(error, "Tutor chat read marker failed");
+  return { lastReadAt: String(data) };
 };
 
 const writeRead = async (db: SupabaseClient, courseId: string, userId: string) => {
@@ -313,9 +323,12 @@ export const postChatMessage = async (
     throw new ChatError("You are sending messages too quickly. Wait a few seconds.", 429);
   }
 
+  const trackTutorRead = access.role === "student" && access.course.meeting_method === "web" && !access.course.unlisted && Boolean(tutorChatPolicyStart());
   const { data, error } = await db
     .from("course_chat_messages")
-    .insert({ course_id: courseId, author_id: user.id, kind: "message", body: checked.body, reply_to_id: replyToId })
+    .insert({ course_id: courseId, author_id: user.id, kind: "message", body: checked.body, reply_to_id: replyToId,
+      ...(trackTutorRead ? { tutor_read_policy: true } : {}),
+    })
     .select(messageColumns)
     .single();
   fail(error, "Chat post failed");
@@ -527,13 +540,16 @@ export const listChatChannels = async (
     null
   );
 
-  const channels: ChatChannel[] = courseIds.map((courseId) => {
-    const { course, role } = courses.get(courseId)!;
+  const websiteTutor = [...courses.values()].some(({ course, role }) => role === "tutor" && course.meeting_method === "web" && !course.unlisted);
+  const tutorChatPolicy = websiteTutor && !options.app ? await websiteTutorPolicyNotice(db, user.id) : null;
+  const channels: ChatChannel[] = [...courses.entries()].map(([courseId, { course, role }]) => {
     const last = latest.get(courseId);
     return {
       courseId,
       title: course.title,
       role,
+      ...(role === "tutor" && course.meeting_method === "web" && !course.unlisted && tutorChatPolicy
+        ? { tutorChatPolicy } : {}),
       unread: countUnread(scanned.get(courseId) ?? [], reads.get(courseId) ?? null, user.id),
       lastMessage: last
         ? { authorName: authorOf(last, authors).name, preview: chatPreview(last.body), createdAt: last.created_at }

@@ -3,6 +3,13 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.0.11",
+      "date": "2026-12-05",
+      "notes": ["Tutors who teach on the website will see a reminder to install YanLearn on their iPhone so they can keep up with student messages."],
+      "notes_zh": ["在网站上授课的导师会看到在 iPhone 上安装 YanLearn 的提醒，以便及时查看学生消息。"]
+    },
+    {
+      "product": "website",
       "version": "1.0.10",
       "date": "2026-12-05",
       "notes": [

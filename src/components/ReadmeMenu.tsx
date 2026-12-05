@@ -323,8 +323,9 @@ export const readmeParts: Part[] = [
         title: "Strike system",
         body: <>
           <p>A tutor who misses a class without telling management at all receives a strike. Telling management about a cancelled class <strong>less than 24 hours before it starts</strong> is a <strong>late notice</strong>: management records it, YanBot tells you in the executives channel, and your <strong>fifth late notice becomes a strike</strong>, after which the count starts again. Late notices go back to 0 after 3 months without a new one.</p>
-          <p>If you have still not joined 5 minutes after a class starts, YanBot warns you in the executives channel that not joining within 10 minutes of the start means a strike. Strikes and late notices are decided and recorded by management, never by YanBot on its own.</p>
-          <p>The strike system follows a two-strikes rule:</p>
+          <p>If you have still not joined 5 minutes after a class starts, YanBot warns you in the executives channel that not joining within 10 minutes of the start means a strike. Attendance strikes and late notices are decided and recorded by management, never by YanBot on its own.</p>
+          <p>For courses that meet on the website, install YanLearn on your iPhone, sign in, and enable chat notifications when offered. Reading course chat on the website counts too. Once the chat policy is active, each new student message still unread after 72 hours is half a chat strike. Management reviews chat strikes separately before taking any further action.</p>
+          <p>The attendance strike system follows a two-strikes rule:</p>
           <ul className={listStyle}>
             <li><strong>First strike:</strong> your student recruitment reputation decreases, because your tendency to skip classes unpredictably is made known to students and their parents. You also get an extra class reminder 6 hours before each class.</li>
             <li><strong>Second strike:</strong> your executive role is removed immediately and indefinitely. Your donation link is invalidated, your courses are cancelled, you may not teach more classes, and you are no longer part of the YanLearn team. You can still claim the volunteering hours you have already earned.</li>
