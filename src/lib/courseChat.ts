@@ -54,6 +54,7 @@ export type ChatChannel = {
   title: string;
   role: CourseRole;
   unread: number;
+  tutorChatPolicy?: { showInstall: boolean; policyActive: boolean; startsAt?: string | null; chatStrikes: number | null };
   lastMessage: { authorName: string; preview: string; createdAt: string } | null;
 };
 

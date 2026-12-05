@@ -1,6 +1,7 @@
 import { checkLeadershipProtection } from "@/lib/accountProtection";
 import fs from "fs";
 import path from "path";
+import { tutorChatPolicyStart, tutorChatStrikeCounts } from "@/lib/tutorChatPolicy";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isExecutive, isFounder, resolveUserRole, resolveAccountRole, canAssignRole, leadershipProtectionMessage, type UserRole } from "@/lib/roles";
@@ -221,6 +222,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const chatStrikes = tutorChatPolicyStart()
+    ? await tutorChatStrikeCounts(adminClient, data.map((item) => String(item.id))).catch(() => null)
+    : null;
   const users = data.map((item) => ({
     id: item.id,
     email: item.email,
@@ -249,6 +253,7 @@ export async function GET(request: NextRequest) {
     grade: item.grade ?? "",
     school: item.school ?? "",
     strikeCount: item.strike_count || 0,
+    ...(chatStrikes ? { chatStrikeCount: chatStrikes.get(String(item.id)) ?? 0 } : {}),
     lateNoticeCount: item.late_notice_count || 0,
     legalName: item.legal_name ?? null,
     customRole: item.custom_role ?? null,

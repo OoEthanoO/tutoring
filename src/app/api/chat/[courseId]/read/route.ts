@@ -15,7 +15,8 @@ export async function POST(request: NextRequest, context: Context) {
     if (!isAllowedRequestOrigin(request)) {
       throw new ChatError("Invalid request origin.", 403);
     }
-    const result = await markChatRead(getAdminClient(), await getRequestUser(request), (await context.params).courseId);
+    const payload = await request.json().catch(() => null) as { throughMessageId?: unknown } | null;
+    const result = await markChatRead(getAdminClient(), await getRequestUser(request), (await context.params).courseId, payload?.throughMessageId);
     return NextResponse.json(result, { headers: noStore });
   } catch (error) {
     return chatFailure(error);

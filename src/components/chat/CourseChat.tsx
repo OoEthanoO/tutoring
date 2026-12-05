@@ -173,7 +173,9 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
     const newest = list[list.length - 1];
     if (!newest || markedRef.current === newest.id || document.visibilityState === "hidden") return;
     markedRef.current = newest.id;
-    request(`/api/chat/${courseId}/read`, { method: "POST" })
+    request(`/api/chat/${courseId}/read`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ throughMessageId: newest.id }),
+    })
       .then(() => window.dispatchEvent(new CustomEvent(chatUnreadEvent, { detail: { courseId } })))
       .catch(() => {
         markedRef.current = null;
@@ -192,7 +194,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         setViewer(data.viewer);
         apply(data.messages);
         const newest = data.messages[data.messages.length - 1];
-        if (newest && data.lastReadAt && !(Date.parse(newest.createdAt) > Date.parse(data.lastReadAt))) {
+        if (data.viewer.role !== "tutor" && newest && data.lastReadAt && !(Date.parse(newest.createdAt) > Date.parse(data.lastReadAt))) {
           markedRef.current = newest.id;
         } else {
           markRead();
@@ -206,6 +208,14 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
       cancelled = true;
     };
   }, [courseId, apply, markRead]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (pinnedRef.current) markRead();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [markRead]);
 
   const refresh = useCallback(async () => {
     const cursor = cursorRef.current;

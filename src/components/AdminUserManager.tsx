@@ -44,6 +44,7 @@ type AdminUser = {
   grade?: string;
   school?: string;
   strikeCount?: number;
+  chatStrikeCount?: number;
   // Late notices of a cancelled class (src/lib/lateNotices.ts); the fifth becomes a strike.
   lateNoticeCount?: number;
   legalName?: string | null;
@@ -2540,6 +2541,12 @@ export default function AdminUserManager() {
                             >
                               Clear
                             </button>
+                          ) : null}
+                          {(user.chatStrikeCount ?? 0) > 0 ? (
+                            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">{user.chatStrikeCount} chat strikes</span>
+                          ) : null}
+                          {(user.strikeCount ?? 0) < 2 && (user.strikeCount ?? 0) + (user.chatStrikeCount ?? 0) >= 2 ? (
+                            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Review chat strikes</span>
                           ) : null}
                           {(user.strikeCount ?? 0) >= 2 ? (
                             <span className="text-xs font-semibold uppercase tracking-wider text-red-500">
