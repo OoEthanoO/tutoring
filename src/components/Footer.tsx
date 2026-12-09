@@ -192,6 +192,10 @@ export default function Footer() {
           </span>
         </a>
 
+        <a href="/app" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
+          {t("Get the app")}
+        </a>
+
         <a href="/privacy" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
           {t("Privacy")}
         </a>

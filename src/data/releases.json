@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.1.0",
+      "date": "2026-12-09",
+      "notes": [
+        "There is a new Get the app page at learn.ethanyanxu.com/app, linked at the bottom of every page, with the YanLearn app for iPhone and iPad and a new YanLearn app for Android."
+      ],
+      "notes_zh": [
+        "新增“获取应用”页面（learn.ethanyanxu.com/app），每个页面底部都有链接，可下载 iPhone 和 iPad 版 YanLearn，以及全新的安卓版 YanLearn。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.0.11",
       "date": "2026-12-05",
       "notes": ["Tutors who teach on the website will see a reminder to install YanLearn on their iPhone so they can keep up with student messages."],

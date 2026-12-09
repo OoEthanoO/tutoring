@@ -86,6 +86,12 @@ export default function ChatMenu() {
             "One channel for each of your courses, shared by its tutors and students. The same chat appears beside the class when it meets."
           )}
         </p>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          <a href="/app" className="font-semibold text-[var(--foreground)] underline">
+            {t("Get the YanLearn app")}
+          </a>{" "}
+          {t("to chat and join classes from your phone.")}
+        </p>
       </header>
 
       <TutorChatPolicyNotice tutorPolicy={tutorPolicy} />
