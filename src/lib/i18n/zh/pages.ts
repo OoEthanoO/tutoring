@@ -55,6 +55,37 @@ const zh: Record<string, string> = {
   "Questions": "问题咨询",
   "Email {email} with any question about your information, or to see, correct or delete it. If this page changes, the date at the top changes too.":
     "如果您对自己的信息有任何疑问，或希望查看、更正或删除这些信息，请发邮件至 {email}。本页内容如有变更，顶部的日期也会随之更新。",
+
+  // /app
+  "Get the YanLearn app": "获取 YanLearn 应用",
+  "Get the app": "获取应用",
+  "to chat and join classes from your phone.": "即可在手机上聊天和上课。",
+  "Chat with your class and join your classes from your phone or tablet.": "在手机或平板上和同学聊天、进入您的课堂。",
+  "Chat with your class, get reminded before each class, and join classes held on the YanLearn website, all from your phone or tablet. It is free, and you sign in with your YanLearn account.":
+    "在手机或平板上和同学聊天、接收上课提醒，并进入在 YanLearn 网站上进行的课堂。应用免费，使用您的 YanLearn 账户登录即可。",
+  "For this device": "适用于此设备",
+  "iPhone and iPad": "iPhone 和 iPad",
+  "iOS 17 or later": "iOS 17 或更高版本",
+  "Get it on the App Store": "前往 App Store 下载",
+  "How to install": "安装步骤",
+  "Tap the button above, then tap Get in the App Store.": "点按上方按钮，然后在 App Store 中点按“获取”。",
+  "Open YanLearn and sign in with the same email and password as on this website.": "打开 YanLearn，使用与本网站相同的邮箱和密码登录。",
+  "Allow notifications when asked, so you hear about new messages and classes.": "系统询问时请允许通知，以便及时收到新消息和上课提醒。",
+  "Android": "安卓",
+  "Android 8 or later": "Android 8 或更高版本",
+  "Download for Android": "下载安卓版",
+  "version {version}, {size} MB": "版本 {version}，{size} MB",
+  "Not available yet": "暂未提供",
+  "Tap the button above, then open the file when it has downloaded.": "点按上方按钮，下载完成后打开该文件。",
+  "If your phone asks, allow your browser to install apps, then tap Install.": "如果手机询问，请允许浏览器安装应用，然后点按“安装”。",
+  "The Android app comes straight from YanLearn, not from Google Play, which is why your phone asks before installing it. To update, download it here again. It checks for new chat messages about every 15 minutes while closed.":
+    "安卓版应用由 YanLearn 直接提供，并非来自 Google Play，因此手机在安装前会先询问。如需更新，请在此重新下载。应用关闭时大约每 15 分钟检查一次新的聊天消息。",
+  "QR code for this page": "本页面的二维码",
+  "On a computer?": "正在使用电脑？",
+  "Point your phone's camera at this code to open this page on your phone, or type learn.ethanyanxu.com/app into its browser.":
+    "用手机相机扫描此二维码，即可在手机上打开本页面；也可以在手机浏览器中输入 learn.ethanyanxu.com/app。",
+  "You need a YanLearn account first. Accounts, enrollment and courses are managed on this website.":
+    "您需要先拥有 YanLearn 账户。账户、报名和课程均在本网站上管理。",
 };
 
 export default zh;
