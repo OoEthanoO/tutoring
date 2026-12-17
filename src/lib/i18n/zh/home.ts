@@ -19,6 +19,7 @@ const zh: Record<string, string> = {
     "YanLearn 是一个公益在线辅导平台。它于 2023 年 7 月以“Ethan's Coding Classroom”的名字创办，如今已有多位热心的导师，为 6 至 12 年级的学生教授多门学科。",
 
   // HomeMenu
+  "Donate to SickKids": "为 SickKids 捐款",
   "raised for SickKids": "为 SickKids 筹得",
   "tutors and team members": "导师和团队成员",
   "hours taught": "授课小时数",

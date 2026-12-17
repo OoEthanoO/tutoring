@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { fundraiserCampaignUrl } from "@/lib/fundraising";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 /** Splits translated text at a {token} placeholder so an element can sit there in either word order. */
@@ -15,7 +16,6 @@ function withElement(text: string, token: string, element: ReactNode): ReactNode
 }
 
 type HomeMenuProps = {
-  isSignedIn: boolean;
   onOpenTeamTab: () => void;
   onOpenCourses: () => void;
 };
@@ -28,7 +28,7 @@ type ImpactFigures = {
   raised: number | null;
 };
 
-export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: HomeMenuProps) {
+export default function HomeMenu({ onOpenTeamTab, onOpenCourses }: HomeMenuProps) {
   const { t, locale } = useI18n();
   const [impact, setImpact] = useState<ImpactFigures | null>(null);
 
@@ -67,9 +67,9 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
   const raised = impact?.raised ?? null;
   const teamCount = impact?.tutors ?? null;
 
-  const stats: { value: string; label: string }[] = impact
+  const stats: { value: string; label: string; href?: string }[] = impact
     ? [
-        ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: t("raised for SickKids") }] : []),
+        ...(impact.raised !== null ? [{ value: "$" + impact.raised.toLocaleString(), label: t("raised for SickKids"), href: fundraiserCampaignUrl }] : []),
         ...(impact.tutors !== null ? [{ value: impact.tutors.toLocaleString(), label: t("tutors and team members") }] : []),
         { value: hours ?? "", label: t("hours taught") },
         { value: enrollments ?? "", label: t("enrollments") },
@@ -124,13 +124,36 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
           >
             {t("Meet the team")}
           </button>
+          <a
+            href={fundraiserCampaignUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
+          >
+            {t("Donate to SickKids")}
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 12 12 4M4 4h8v8" />
+            </svg>
+          </a>
         </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
-            <dd className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">{stat.value}</dd>
+            <dd className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+              {stat.href ? (
+                <a
+                  href={stat.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${stat.value} ${stat.label} · ${t("Coding for SickKids")}`}
+                  className="underline decoration-1 underline-offset-4 hover:decoration-2"
+                >
+                  {stat.value}
+                </a>
+              ) : stat.value}
+            </dd>
             <dt className="mt-1 text-sm text-[var(--muted)]">{stat.label}</dt>
           </div>
         ))}
@@ -179,28 +202,17 @@ export default function HomeMenu({ isSignedIn, onOpenTeamTab, onOpenCourses }: H
           </p>
           {raised !== null ? (
             <p className="text-sm font-semibold text-[var(--foreground)]">
-              {!isSignedIn ? (
-                <>
-                  {withElement(
-                    t("{campaign} has raised {amount}", { amount: "$" + raised.toLocaleString() }),
-                    "campaign",
-                    <a
-                      href="https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline"
-                    >
-                      {t("Coding for SickKids")}
-                    </a>,
-                  )}
-                </>
-              ) : (
-                <>
-                  {t("{campaign} has raised {amount}", {
-                    campaign: t("Coding for SickKids"),
-                    amount: "$" + raised.toLocaleString(),
-                  })}
-                </>
+              {withElement(
+                t("{campaign} has raised {amount}", { amount: "$" + raised.toLocaleString() }),
+                "campaign",
+                <a
+                  href={fundraiserCampaignUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  {t("Coding for SickKids")}
+                </a>,
               )}
             </p>
           ) : null}

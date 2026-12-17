@@ -1,4 +1,4 @@
-const fundraiserCampaignUrl =
+export const fundraiserCampaignUrl =
   "https://give.sickkidsfoundation.com/fundraisers/codingforsickkids/ethan--s-coding-class";
 
 const parseDollarAmount = (value: string) => {

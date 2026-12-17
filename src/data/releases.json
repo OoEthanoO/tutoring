@@ -3,6 +3,17 @@
   "releases": [
     {
       "product": "website",
+      "version": "1.1.1",
+      "date": "2026-12-17",
+      "notes": [
+        "You can now open YanLearn’s SickKids fundraiser from the Donate to SickKids button or the amount raised on the home page, even when you’re signed out."
+      ],
+      "notes_zh": [
+        "现在，点击首页的“为 SickKids 捐款”按钮或已筹金额，即可打开 YanLearn 的 SickKids 筹款页面，无需登录。"
+      ]
+    },
+    {
+      "product": "website",
       "version": "1.1.0",
       "date": "2026-12-09",
       "notes": [

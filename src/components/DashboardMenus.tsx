@@ -606,7 +606,7 @@ export default function DashboardMenus() {
         </nav>
       </div>
 
-      {activeMenu === "home" ? <HomeMenu isSignedIn={Boolean(role)} onOpenTeamTab={() => navigateToMenu("our_team")} onOpenCourses={() => navigateToMenu("all_courses")} /> : null}
+      {activeMenu === "home" ? <HomeMenu onOpenTeamTab={() => navigateToMenu("our_team")} onOpenCourses={() => navigateToMenu("all_courses")} /> : null}
       {activeMenu === "all_courses" ? <CoursesMenu /> : null}
       {activeMenu === "all_courses_table" ? <AllCoursesTableMenu /> : null}
       {activeMenu === "our_team" ? <OurTeamMenu /> : null}
