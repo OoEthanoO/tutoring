@@ -26,7 +26,7 @@ const recordSeconds = 5;
 const noBoard: StageBoard = { open: false, strokes: [], live: new Map(), liveVersion: 0 };
 
 type Status = "idle" | "connecting" | "connected" | "reconnecting";
-type Recording = "idle" | "recording" | "playing";
+type Recording = "idle" | "recording";
 
 /** A short two-note chime through the speakers. */
 const playChime = async () => {
@@ -61,6 +61,10 @@ export default function PracticeRoom() {
   const [room, setRoom] = useState<Room | null>(null);
   const [level, setLevel] = useState(0);
   const [recording, setRecording] = useState<Recording>("idle");
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+  const [recordingNotice, setRecordingNotice] = useState("");
+  const player = useRef<HTMLAudioElement>(null);
+  const capture = useRef<{ cancel: () => void } | null>(null);
   const [deviceId] = useState(newDeviceId);
   const roomRef = useRef<Room | null>(null);
   const leaving = useRef(false);
@@ -123,6 +127,7 @@ export default function PracticeRoom() {
   useEffect(
     () => () => {
       leaving.current = true;
+      capture.current?.cancel();
       void roomRef.current?.disconnect();
     },
     []
@@ -196,40 +201,93 @@ export default function PracticeRoom() {
       t("Screen sharing did not start.")
     );
 
-  /** Records a few seconds from the microphone, as the class would hear it, and plays them back. */
-  const recordAndPlay = () =>
-    local &&
-    attempt(async () => {
+  useEffect(() => {
+    if (!recordingUrl) return;
+    return () => URL.revokeObjectURL(recordingUrl);
+  }, [recordingUrl]);
+
+  /** Keep this microphone sample on-device. Playback requires a separate click. */
+  const recordSample = async () => {
+    if (!local || capture.current) return;
+    let cancelled = false;
+    let stopCapture = () => {};
+    const current = { cancel: () => { cancelled = true; stopCapture(); } };
+    capture.current = current;
+    player.current?.pause();
+    setRecordingUrl(null);
+    setRecordingNotice("");
+    setRecording("recording");
+    try {
       if (!local.isMicrophoneEnabled) await local.setMicrophoneEnabled(true);
+      if (cancelled) return;
       const track = local.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack;
       if (!track) throw new Error("NoMicrophone");
       const recorder = new MediaRecorder(new MediaStream([track]));
       const chunks: Blob[] = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunks.push(event.data);
-      };
-      const stopped = new Promise<void>((resolve) => {
-        recorder.onstop = () => resolve();
+      const completed = await new Promise<Blob | null>((resolve, reject) => {
+        let timer: number | undefined;
+        function detach() {
+          window.clearTimeout(timer);
+          recorder.ondataavailable = null;
+          recorder.onstop = null;
+          recorder.onerror = null;
+        }
+        stopCapture = () => {
+          detach();
+          if (recorder.state !== "inactive") recorder.stop();
+          resolve(null);
+        };
+        recorder.ondataavailable = ({ data }) => {
+          if (data.size > 0) chunks.push(data);
+        };
+        recorder.onstop = () => {
+          detach();
+          resolve(new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type }));
+        };
+        recorder.onerror = () => {
+          detach();
+          reject(new Error("RecordingFailed"));
+        };
+        try {
+          recorder.start();
+          timer = window.setTimeout(() => {
+            if (recorder.state !== "inactive") recorder.stop();
+          }, recordSeconds * 1000);
+        } catch (error) {
+          detach();
+          reject(error);
+        }
       });
-      setRecording("recording");
-      recorder.start();
-      window.setTimeout(() => recorder.state !== "inactive" && recorder.stop(), recordSeconds * 1000);
-      await stopped;
-      const url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
-      const player = new Audio(url);
-      setRecording("playing");
-      await new Promise<void>((resolve) => {
-        player.onended = () => resolve();
-        player.onerror = () => resolve();
-        void player.play().catch(() => resolve());
-      });
-      URL.revokeObjectURL(url);
-    }, t("Your microphone could not be turned on. Check that this site may use it.")).finally(() =>
-      setRecording("idle")
-    );
+      if (cancelled) return;
+      if (!completed?.size) throw new Error("EmptyRecording");
+      setRecordingUrl(URL.createObjectURL(completed));
+    } catch {
+      if (!cancelled) setRecordingNotice(t("Could not record your microphone. Check that the mic level moves and try again."));
+    } finally {
+      if (capture.current === current) capture.current = null;
+      if (!cancelled) setRecording("idle");
+    }
+  };
+
+  const playRecording = () => {
+    const audio = player.current;
+    if (!audio) return;
+    setRecordingNotice("");
+    audio.currentTime = 0;
+    // Do not await anything before play(): Safari needs this exact button gesture.
+    void audio.play().catch(() => {
+      if (player.current === audio) setRecordingNotice(t("Could not play the recording. Try recording again."));
+    });
+  };
 
   const leave = async () => {
     leaving.current = true;
+    capture.current?.cancel();
+    capture.current = null;
+    player.current?.pause();
+    setRecording("idle");
+    setRecordingNotice("");
+    setRecordingUrl(null);
     await roomRef.current?.disconnect();
     roomRef.current = null;
     setRoom(null);
@@ -279,7 +337,7 @@ export default function PracticeRoom() {
     {
       done: false,
       text: t(
-        "Turn on your microphone and speak: the bar should move. Then press Record 5 seconds and listen to how you will sound in class."
+        "Turn on your microphone and speak: the bar should move. Press Record 5 seconds, then Play recording to hear how you will sound in class."
       ),
     },
     { done: false, text: t("Try your camera and Share screen if you will use them in class.") },
@@ -336,6 +394,7 @@ export default function PracticeRoom() {
         </aside>
       </div>
       {notice ? <p className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{notice}</p> : null}
+      {recordingNotice ? <p role="status" className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{recordingNotice}</p> : null}
       <footer className="flex flex-wrap items-center gap-2 border-t border-neutral-800 px-4 py-3">
         <button type="button" className={micOn ? active : idle} onClick={toggleMic}>
           {micOn ? t("Mute") : t("Unmute")}
@@ -350,13 +409,15 @@ export default function PracticeRoom() {
         >
           <div className="h-full bg-emerald-400 transition-[width] duration-75" style={{ width: `${Math.round(shownLevel * 100)}%` }} />
         </div>
-        <button type="button" className={idle} onClick={() => void recordAndPlay()} disabled={recording !== "idle"}>
-          {recording === "recording"
-            ? t("Recording… speak now")
-            : recording === "playing"
-              ? t("Playing it back…")
-              : t("Record 5 seconds")}
+        <button type="button" className={idle} onClick={() => void recordSample()} disabled={!local || recording !== "idle"}>
+          {recording === "recording" ? t("Recording… speak now") : t("Record 5 seconds")}
         </button>
+        {recordingUrl ? (
+          <>
+            <audio ref={player} src={recordingUrl} preload="metadata" />
+            <button type="button" className={active} onClick={playRecording}>{t("Play recording")}</button>
+          </>
+        ) : null}
         <button type="button" className={idle} onClick={() => void playChime()}>
           {t("Play test sound")}
         </button>
