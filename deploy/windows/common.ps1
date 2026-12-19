@@ -47,8 +47,11 @@ function Copy-DirectoryContents([string]$Source, [string]$Destination) {
     }
 }
 
-function Import-ProductionEnvironment([string]$Root) {
-    $values = Read-Json (Join-Path $Root 'secrets\production.json')
+function Import-ProductionEnvironment([string]$Root, [switch]$WebRelease) {
+    $settings = Join-Path $Root 'secrets\production.json'
+    $webSettings = Join-Path $Root 'secrets\web-production.json'
+    if ($WebRelease -and (Test-Path -LiteralPath $webSettings)) { $settings = $webSettings }
+    $values = Read-Json $settings
     if (-not $values) { throw 'Missing secrets\production.json. Import the production configuration before deploying.' }
     $required = @('SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY',
         'NEXT_PUBLIC_SITE_URL','CRON_SECRET','SMTP_USER','SMTP_PASSWORD','DISCORD_BOT_TOKEN',
@@ -71,7 +74,7 @@ function Import-ProductionEnvironment([string]$Root) {
     # Deployments on hosts with multiple databases must target the approved gateway.
     $hostConfig = Read-Json (Join-Path $Root 'server.json')
     $expectedGateway = [string]$hostConfig.expectedDatabaseUrl
-    if ($expectedGateway -and ([string]$values.SUPABASE_URL).TrimEnd('/') -cne $expectedGateway.TrimEnd('/')) {
+    if ($WebRelease -and $expectedGateway -and ([string]$values.SUPABASE_URL).TrimEnd('/') -cne $expectedGateway.TrimEnd('/')) {
         throw 'The database gateway does not match the target pinned in server.json.'
     }
     foreach ($name in @('DISCORD_CLIENT_ID','DISCORD_GUILD_ID')) {
@@ -84,6 +87,32 @@ function Import-ProductionEnvironment([string]$Root) {
     $env:VERCEL_GIT_COMMIT_REF = 'master'
     $env:VERCEL_GIT_REPO_OWNER = 'OoEthanoO'
     $env:VERCEL_GIT_REPO_SLUG = 'tutoring'
+    if ($WebRelease -and $hostConfig.manageWebZenGateway -eq $false) { $env:YANLEARN_MANAGE_ZEN_GATEWAY = '0' }
+}
+
+# Verify the real HTTPS route on this Caddy instance after switching.
+function Test-RoutedWebRelease([string]$Commit) {
+    try {
+        $arguments = @('--fail','--silent','--show-error','--max-time','10','--noproxy','learn.ethanyanxu.com',
+            '--resolve','learn.ethanyanxu.com:443:127.0.0.1','-H','Cache-Control: no-cache')
+        $suffix = '?deployProbe=' + [DateTime]::UtcNow.Ticks
+        $health = & curl.exe @arguments ("https://learn.ethanyanxu.com/api/health" + $suffix) 2>$null
+        if ($LASTEXITCODE -ne 0 -or ($health | ConvertFrom-Json).commit -ne $Commit) { return $false }
+        $courses = & curl.exe @arguments ("https://learn.ethanyanxu.com/api/courses" + $suffix) 2>$null
+        if ($LASTEXITCODE -ne 0) { return $false }
+        $property = ($courses | ConvertFrom-Json).PSObject.Properties['courses']
+        return ($null -ne $property -and $property.Value -is [array])
+    } catch { return $false }
+}
+
+function Get-StagingWebPort($Config, $Active) {
+    $ports = @(3100, 3101)
+    if ($null -ne $Config.webDeploymentPorts) { $ports = @($Config.webDeploymentPorts | ForEach-Object { [int]$_ }) }
+    if ($ports.Count -ne 2 -or $ports[0] -eq $ports[1] -or @($ports | Where-Object { $_ -lt 1024 -or $_ -gt 65535 }).Count) {
+        throw 'webDeploymentPorts must contain two distinct unprivileged TCP ports.'
+    }
+    if ($Active -and $Active.port -eq $ports[0]) { return $ports[1] }
+    return $ports[0]
 }
 
 function Invoke-Tool([string]$File, [string[]]$Arguments, [string]$Log) {
