@@ -124,17 +124,6 @@ export default function HomeMenu({ onOpenTeamTab, onOpenCourses }: HomeMenuProps
           >
             {t("Meet the team")}
           </button>
-          <a
-            href={fundraiserCampaignUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--foreground)]"
-          >
-            {t("Donate to SickKids")}
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 12 12 4M4 4h8v8" />
-            </svg>
-          </a>
         </div>
       </div>
 
