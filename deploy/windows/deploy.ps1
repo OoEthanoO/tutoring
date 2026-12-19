@@ -18,7 +18,7 @@ try {
     $commit = (& $config.git @gitOptions rev-parse --verify ($Ref + '^{commit}')).Trim()
     if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]{40}$') { throw 'Cannot resolve the requested revision.' }
     $active = Read-Json (Join-Path $Root 'active.json')
-    if ($active -and $active.commit -eq $commit -and (Test-Release $active 5)) { Write-Output "Already serving $commit"; exit 0 }
+    if ($active -and $active.commit -eq $commit -and (Test-Release $active 5) -and (Test-ReleaseDatabase $active)) { Write-Output "Already serving $commit"; exit 0 }
     $port = if ($active -and $active.port -eq 3100) { 3101 } else { 3100 }
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "Staging port $port is occupied; inspect status before deploying." }
     Invoke-Tool $config.git ($gitOptions + @('checkout','--detach',$commit)) $log

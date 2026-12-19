@@ -68,6 +68,12 @@ function Import-ProductionEnvironment([string]$Root) {
         -not ($database.Scheme -eq 'https' -or ($database.Scheme -eq 'http' -and $database.Host -eq '127.0.0.1'))) {
         throw 'Invalid SUPABASE_URL: use https, or http://127.0.0.1 for the self-hosted database.'
     }
+    # Deployments on hosts with multiple databases must target the approved gateway.
+    $hostConfig = Read-Json (Join-Path $Root 'server.json')
+    $expectedGateway = [string]$hostConfig.expectedDatabaseUrl
+    if ($expectedGateway -and ([string]$values.SUPABASE_URL).TrimEnd('/') -cne $expectedGateway.TrimEnd('/')) {
+        throw 'The database gateway does not match the target pinned in server.json.'
+    }
     foreach ($name in @('DISCORD_CLIENT_ID','DISCORD_GUILD_ID')) {
         if ([string]$values.$name -notmatch '^\d{17,20}$') { throw "Invalid Discord identifier: $name" }
     }
@@ -103,11 +109,17 @@ function Test-Release($State, [int]$Seconds = 60) {
     return $false
 }
 
-# A database-backed read: a release that cannot reach its database must not
-# take traffic. /api/health deliberately stays independent of the database.
+# A candidate must serve the actual course catalog, not just connect to any
+# database. The team count alone can succeed against an old schema.
 function Test-ReleaseDatabase($State) {
-    try { $null = Invoke-RestMethod -Uri ('http://127.0.0.1:{0}/api/team/count' -f $State.port) -TimeoutSec 20; return $true }
-    catch { return $false }
+    try {
+        $base = 'http://127.0.0.1:{0}' -f $State.port
+        $team = Invoke-RestMethod -Uri "$base/api/team/count" -TimeoutSec 20
+        if ($null -eq $team.count) { return $false }
+        $catalog = Invoke-RestMethod -Uri "$base/api/courses" -TimeoutSec 20
+        $property = $catalog.PSObject.Properties['courses']
+        return ($null -ne $property -and $property.Value -is [array])
+    } catch { return $false }
 }
 
 function Register-WebTask([string]$Root, $State) {
