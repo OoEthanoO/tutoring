@@ -244,30 +244,14 @@ DNS is on Cloudflare, with a local updater for the home address. See
 
 ## Conventions
 
-- Versions (December 2026): the website has a release number in
-  `package.json` (`version`, semantic: MAJOR.MINOR.PATCH, started at 1.0.0),
-  shown in the footer as "Version x.y.z", which opens the version history at
-  `/updates` (the release notes, below). Since 1.0.5 no commit count is shown
-  anywhere: `/commits` redirects to `/updates`, and the footer keeps polling
-  `/api/commits` only to notice a new deploy and offer a reload. Raise it in the same push as any change people
-  will notice: `npm run release:patch` for fixes, `release:minor` for new
-  features, `release:major` for a big rework. Each runs `npm version`, which
-  needs a clean working tree, commits "Release website x.y.z" and tags
-  `web-vx.y.z` (the `web-` prefix keeps it apart from the Recorder's
-  `recorder-v*` tags, which trigger its release workflow). Push with
-  `git push --follow-tags`. The iOS app has its own version (`~/yanlearn-app`).
-- Release notes and #updates (December 2026): YanBot posts each new version of
-  the website or the app in Discord's #updates (#commits until then, renamed
-  in place by `discordSync.ts`), with its notes from `src/data/releases.json`
-  (newest first; `src/lib/releaseAnnouncements.ts`, run by the class-reminders
-  cron). It no longer posts commits. Before `npm run release:*`, add the new
-  website version's entry and commit it: npm's `version` step runs
-  `scripts/check-release-notes.mjs`, which refuses a release without notes.
-  When an app version goes live on the App Store, add an `"app"` entry and
-  deploy. Write notes for tutors and families, one sentence each. A fresh
-  channel gets only each product's newest version; after that every newer
-  version is posted once, oldest first. `/updates` lists every version of both
-  products from the same file; add `notes_zh` (Simplified Chinese) for it.
+- The website deploys commits from `master`, with no semantic release bump or
+  web tag. Its footer shows the served SHA and links to `/commits`. The
+  exact running SHA is returned by `/api/health`; open pages check it to offer
+  a safe reload. Existing website notes remain archived at `/updates`.
+- Native apps retain separate versions and release procedures. Add an
+  `"app"` entry to `src/data/releases.json` when the app version goes live;
+  the existing #updates process is unchanged.
+
 - Live lists: there is no push channel (no Supabase Realtime on the
   self-hosted database), so a list that must stay current polls with
   `useLiveRefresh` (`src/lib/useLiveRefresh.ts`: every 5 s while the tab is

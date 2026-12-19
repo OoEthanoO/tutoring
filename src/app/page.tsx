@@ -4,6 +4,7 @@ import Link from "next/link";
 import AuthStatusActions from "@/components/AuthStatusActions";
 import DashboardMenus from "@/components/DashboardMenus";
 import Footer from "@/components/Footer";
+import { deployedCommit } from "@/lib/deployedCommit";
 import { getSessionUser } from "@/lib/authServer";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { getMaintenanceMode } from "@/lib/siteSettings";
@@ -72,7 +73,7 @@ export default async function Home() {
           </div>
         </div>
         <DashboardMenus />
-        <Footer />
+        <Footer siteCommit={deployedCommit()} />
       </div>
     </div>
   );

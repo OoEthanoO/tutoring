@@ -12,11 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/**
- * Version history (December 2026): every website and app version with its release
- * notes, from src/data/releases.json, the same notes YanBot posts in #updates. The
- * footer's version links here; it replaced the commit list at /commits.
- */
+/** Historical website release notes and current native app release notes. */
 export default async function UpdatesPage() {
   const [t, lang] = await Promise.all([getServerT(), getServerLang()]);
   const productName = { website: t("YanLearn website"), app: t("YanLearn app") };
@@ -39,6 +35,9 @@ export default async function UpdatesPage() {
           <p className="text-sm text-[var(--muted)]">
             {t("What changed in each version of the YanLearn website and app, newest first.")}
           </p>
+          <Link href="/commits" className="text-sm underline">
+            {t("Commit history")}
+          </Link>
         </div>
 
         <ol className="space-y-4">

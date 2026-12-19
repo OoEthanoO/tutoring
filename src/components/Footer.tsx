@@ -6,7 +6,7 @@ import { setHasUnsavedData, hasAnyUnsavedData } from "@/lib/unsavedData";
 import { readStorage, writeStorage } from "@/lib/browserStorage";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
-export default function Footer() {
+export default function Footer({ siteCommit }: { siteCommit: string | null }) {
   const { t } = useI18n();
   const [isCreditHovered, setIsCreditHovered] = useState(false);
   const [isFeedbackHovered, setIsFeedbackHovered] = useState(false);
@@ -19,72 +19,63 @@ export default function Footer() {
     message: string;
   }>({ type: "idle", message: "" });
 
-  // The commit count is never shown; a change in it means a newer deploy, which prompts a reload.
-  const [, setTotalCommits] = useState<number | null>(null);
-  const [siteVersion, setSiteVersion] = useState<string | null>(null);
-  const [pendingCommitCount, setPendingCommitCount] = useState<number | null>(null);
+  const [pendingCommit, setPendingCommit] = useState<string | null>(null);
+  const [reloadBlocked, setReloadBlocked] = useState(false);
   const [isCommitHovered, setIsCommitHovered] = useState(false);
   const [isSourceHovered, setIsSourceHovered] = useState(false);
-  const lastDismissedCommitCountRef = useRef<number | null>(null);
+  const dismissedCommitRef = useRef<string | null>(null);
   const backdropClickedRef = useRef(false);
 
   useEffect(() => {
-    lastDismissedCommitCountRef.current = Number(
-      readStorage("yanlearn_version_prompt_dismissed_commit_count") || ""
-    ) || null;
+    if (!siteCommit) return;
+    const dismissedKey = "yanlearn_dismissed_deploy_commit";
+    dismissedCommitRef.current = readStorage(dismissedKey);
+    const controller = new AbortController();
+    let timeout: number | undefined;
 
-    const checkCommits = async () => {
+    const checkCommit = async () => {
       try {
-        const response = await fetch(
-          `/api/commits?ts=${Date.now()}`,
-          { cache: "no-store" }
-        );
-        if (!response.ok) {
-          return;
-        }
-
-        const data = (await response.json()) as { total: number; version?: string };
-        if (typeof data.version === "string") setSiteVersion(data.version);
-
-        setTotalCommits((prev) => {
-          if (prev !== null && data.total !== prev) {
-            if (lastDismissedCommitCountRef.current !== data.total) {
-              setPendingCommitCount(data.total);
-            }
-          }
-          return data.total;
+        const response = await fetch("/api/health", {
+          cache: "no-store",
+          signal: controller.signal,
         });
+        if (!response.ok || controller.signal.aborted) return;
+        const { commit } = (await response.json()) as { commit?: unknown };
+        if (controller.signal.aborted || typeof commit !== "string" || !/^[a-f0-9]{40}$/.test(commit)) return;
+
+        setPendingCommit(
+          commit !== siteCommit && commit !== dismissedCommitRef.current
+            ? commit : null
+        );
       } catch {
-        // Ignore errors.
+        // Keep the current build label if the network is unavailable.
+      } finally {
+        if (!controller.signal.aborted) timeout = window.setTimeout(checkCommit, 15000);
       }
     };
 
-    checkCommits();
-    const interval = window.setInterval(checkCommits, 15000);
-    return () => window.clearInterval(interval);
-  }, []);
+    void checkCommit();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [siteCommit]);
 
   const handleReloadNow = () => {
     if (hasAnyUnsavedData()) {
-      setFeedbackStatus({
-        type: "error",
-        message: t("You have unsaved work. Finish that first, then reload when ready."),
-      });
+      setReloadBlocked(true);
       return;
     }
-
     window.location.reload();
   };
 
   const handleDismissUpdate = () => {
-    if (pendingCommitCount !== null) {
-      writeStorage(
-        "yanlearn_version_prompt_dismissed_commit_count",
-        String(pendingCommitCount)
-      );
-      lastDismissedCommitCountRef.current = pendingCommitCount;
+    if (pendingCommit !== null) {
+      writeStorage("yanlearn_dismissed_deploy_commit", pendingCommit);
+      dismissedCommitRef.current = pendingCommit;
     }
-    setPendingCommitCount(null);
+    setReloadBlocked(false);
+    setPendingCommit(null);
   };
 
   useEffect(() => {
@@ -147,13 +138,15 @@ export default function Footer() {
   return (
     <>
       <div aria-hidden="true" className="h-16" />
-      {pendingCommitCount !== null ? (
+      {pendingCommit !== null ? (
         <div className="fixed bottom-20 left-1/2 z-[100] w-[min(92vw,34rem)] -translate-x-1/2 rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 shadow-xl backdrop-blur-md">
           <div className="flex flex-row items-center justify-between gap-3">
             <div className="text-left">
-              <p className="text-sm font-semibold text-[var(--foreground)]">{t("A newer version is available")}</p>
+              <p className="text-sm font-semibold text-[var(--foreground)]">{t("A different website build is available")}</p>
               <p className="text-xs text-[var(--muted)]">
-                {t("You can reload now, or keep working and reload later when it is convenient.")}
+                {reloadBlocked
+                  ? t("You have unsaved work. Finish that first, then reload when ready.")
+                  : t("You can reload now, or keep working and reload later when it is convenient.")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -200,9 +193,8 @@ export default function Footer() {
           {t("Privacy")}
         </a>
 
-        {siteVersion !== null ? (
           <a
-            href="/updates"
+            href="/commits"
             className="transition-colors"
             onMouseEnter={() => setIsCommitHovered(true)}
             onMouseLeave={() => setIsCommitHovered(false)}
@@ -210,12 +202,9 @@ export default function Footer() {
             onBlur={() => setIsCommitHovered(false)}
           >
             <span style={{ color: isCommitHovered ? "#3b82f6" : "var(--muted)" }}>
-              {t("Version {version}", { version: siteVersion })}
+              {siteCommit ? t("Commit {commit}", { commit: siteCommit.slice(0, 7) }) : t("Commit history")}
             </span>
           </a>
-        ) : (
-          <span>{t("Loading...")}</span>
-        )}
 
         <a
           href="https://github.com/OoEthanoO/tutoring"

@@ -1,5 +1,5 @@
 {
-  "_comment": "Release notes for #updates on Discord (src/lib/releaseAnnouncements.ts). Newest first. Add an entry BEFORE `npm run release:*` (the website) or when an app version goes live on the App Store; scripts/check-release-notes.mjs refuses a website release without one. Write each note for tutors and families: what changed for them, one sentence.",
+  "_comment": "Historical website release notes and native app notes. Add an app entry when an app version goes live. Keep website history as-is; new website builds are identified by commit.",
   "releases": [
     {
       "product": "website",

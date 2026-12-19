@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import commitData from "@/generated/commits.json";
-import packageJson from "../../../../package.json";
+import { deployedCommit } from "@/lib/deployedCommit";
 
-const siteVersion = packageJson.version;
+export const dynamic = "force-dynamic";
 
 type CommitStat = {
   hash: string;
@@ -31,10 +31,9 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     total: data.total,
-    // The website's release (package.json, raised with npm run release:*), beside the commit count.
-    version: siteVersion,
+    commit: deployedCommit(),
     page,
     totalPages,
     commits: pageCommits,
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
