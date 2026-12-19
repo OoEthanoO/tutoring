@@ -760,25 +760,25 @@ export default function CoursesMenu() {
           >
             <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto">
               <div
-                className="course-banner flex items-start gap-4 px-6 py-5"
+                className="course-banner grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-4 sm:flex sm:gap-4 sm:px-6 sm:py-5"
                 style={{ "--subject": courseSubject(selectedCourse.title).color } as CSSProperties}
               >
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--subject)] shadow-sm">
-                  <SubjectIcon subject={courseSubject(selectedCourse.title).key} className="h-7 w-7" />
+                <span className="col-start-1 row-start-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--subject)] shadow-sm sm:h-12 sm:w-12">
+                  <SubjectIcon subject={courseSubject(selectedCourse.title).key} className="h-5 w-5 sm:h-7 sm:w-7" />
                 </span>
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="col-span-2 row-start-2 min-w-0 flex-1 space-y-1">
                   <p className="text-xs font-bold uppercase tracking-wider text-[var(--subject)]">
                     {t(courseSubject(selectedCourse.title).label)}
                     {selectedCourse.grade_level ? ` · ${t("Grade {grade}", { grade: selectedCourse.grade_level })}` : ""}
                   </p>
-                  <h3 className="text-xl font-semibold leading-snug text-[var(--foreground)]">
+                  <h3 className="overflow-x-auto whitespace-nowrap text-lg font-semibold leading-snug text-[var(--foreground)] sm:text-xl">
                     {selectedCourse.title}
                   </h3>
                   <p className="text-sm text-[var(--muted)]">
                     {t("Taught by {tutor}", { tutor: getTutorDisplayName(selectedCourse) })}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-2 justify-self-end">
                   {isFounderUser ? (
                     <button
                       type="button"
