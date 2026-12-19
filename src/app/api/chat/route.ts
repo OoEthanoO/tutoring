@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
   try {
     const channels = await listChatChannels(getAdminClient(), await getRequestUser(request), {
       app: isAppRequest(request.headers.get("user-agent")),
+      includeSchedule: request.nextUrl.searchParams.get("view") === "organized",
     });
     return NextResponse.json({ channels }, { headers: noStore });
   } catch (error) {

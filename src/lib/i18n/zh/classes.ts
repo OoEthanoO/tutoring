@@ -3,6 +3,14 @@ import { chatMaxLength } from "@/lib/courseChat";
 // My classes, class recordings, class exercises, breakout rooms, the course
 // chat and the website class room (src/app/meet).
 const zh: Record<string, string> = {
+  "Live and up next": "正在进行和即将开始",
+  "Active course chats": "当前课程聊天",
+  "Past course chats": "往期课程聊天",
+  "Search course chats": "搜索课程聊天",
+  "No course chats match your search.": "没有符合搜索条件的课程聊天。",
+  "Next class: {time}": "下节课：{time}",
+  "Last class: {date}": "最近一节课：{date}",
+  "Unread schedule update": "未读的课表更新",
   // My classes
   "Today": "今天",
   "Tomorrow": "明天",

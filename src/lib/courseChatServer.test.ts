@@ -192,6 +192,29 @@ describe("access", () => {
   });
 });
 
+describe("organized website channel metadata", () => {
+  it("returns only accessible schedules and distinguishes unread conversation from bot notices", async () => {
+    add(null, "Recording is ready", 1);
+    add(null, "Schedule update for Python (times are America/Toronto):\nClass cancelled.", 2);
+    add(tutor.id, "Welcome", 3);
+    add(student.id, "My own message", 0);
+    const result = await listChatChannels(db, student, { includeSchedule: true });
+    const current = result.find((c) => c.courseId === course);
+    expect(current).toMatchObject({
+      schedule: { liveStart: null, nextStart: tables.course_classes[0].starts_at, lastEnd: null },
+      hasUnreadHumanMessage: true,
+      hasUnreadScheduleUpdate: true,
+      unread: 3,
+    });
+    expect(result.map((c) => c.courseId)).not.toContain(otherCourse);
+    const app = await listChatChannels(db, student, { app: true, includeSchedule: true });
+    expect(app.find((c) => c.courseId === course)).not.toHaveProperty("schedule");
+    await markChatRead(db, student, course);
+    expect((await listChatChannels(db, student, { includeSchedule: true })).find((c) => c.courseId === course))
+      .toMatchObject({ hasUnreadHumanMessage: false, hasUnreadScheduleUpdate: false });
+  });
+});
+
 describe("messages", () => {
   it("returns names and course badges, never emails", async () => {
     add(tutor.id, "welcome", 5);

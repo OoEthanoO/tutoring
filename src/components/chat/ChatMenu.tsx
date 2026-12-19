@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CourseChat from "@/components/chat/CourseChat";
 import TutorChatPolicyNotice from "@/components/chat/TutorChatPolicyNotice";
 import { chatUnreadEvent, unreadLabel, type ChatChannel } from "@/lib/courseChat";
+import { groupChatChannels } from "@/lib/courseChatOrdering";
 import { isUuid } from "@/lib/courseAccess";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -40,14 +41,18 @@ export default function ChatMenu() {
 
   const [channels, setChannels] = useState<ChatChannel[] | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [pastOpen, setPastOpen] = useState<boolean | null>(null);
+  const [now, setNow] = useState(Date.now);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/chat", { cache: "no-store" });
+    const response = await fetch("/api/chat?view=organized", { cache: "no-store" });
     const data = (await response.json().catch(() => null)) as { channels?: ChatChannel[]; error?: string } | null;
     if (!response.ok || !data?.channels) {
       throw new Error(data?.error ?? "Your chats could not be loaded.");
     }
     setChannels(data.channels);
+    setNow(Date.now());
     setError("");
   }, []);
 
@@ -64,7 +69,7 @@ export default function ChatMenu() {
     return () => window.removeEventListener(chatUnreadEvent, onUnread);
   }, [load]);
 
-  useLiveRefresh(load, { enabled: channels !== null });
+  useLiveRefresh(load, { enabled: channels !== null, intervalMs: 15_000 });
 
   const open = (courseId: string | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -76,6 +81,78 @@ export default function ChatMenu() {
 
   const selected = channels?.find((channel) => channel.courseId === selectedId) ?? null;
   const tutorPolicy = channels?.find((channel) => channel.tutorChatPolicy)?.tutorChatPolicy;
+  const groups = groupChatChannels(channels ?? [], query, now, locale);
+  const searching = Boolean(query.trim());
+  const showPast = searching || (pastOpen ?? groups.past.some((channel) => channel.courseId === selectedId));
+  const noResults = searching && Boolean(channels?.length) &&
+    groups.upcoming.length + groups.active.length + groups.past.length === 0;
+  const scheduleTime = new Intl.DateTimeFormat(locale, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+
+  const channelList = (items: ChatChannel[]) => (
+    <ul>
+      {items.map((channel) => {
+        const isOpen = channel.courseId === selectedId;
+        const unread = isOpen ? 0 : channel.unread;
+        const schedule = channel.schedule;
+        return (
+          <li key={channel.courseId}>
+            <button
+              type="button"
+              aria-current={isOpen ? "page" : undefined}
+              onClick={() => open(channel.courseId)}
+              className={`flex w-full flex-col gap-0.5 border-b border-[var(--border)] px-4 py-3 text-left transition hover:bg-[var(--surface-muted)] ${
+                isOpen ? "bg-[var(--surface-muted)]" : ""
+              }`}
+            >
+              <span className="flex w-full min-w-0 items-center gap-2">
+                <span
+                  className={`min-w-0 flex-1 truncate text-sm text-[var(--foreground)] ${
+                    unread > 0 || isOpen ? "font-semibold" : "font-medium"
+                  }`}
+                  title={channel.title}
+                >
+                  {channel.title}
+                </span>
+                {unread > 0 ? (
+                  <span
+                    aria-label={t("{count} unread", { count: unreadLabel(unread) })}
+                    className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-bold leading-none text-white"
+                  >
+                    {unreadLabel(unread)}
+                  </span>
+                ) : channel.lastMessage ? (
+                  <span className="shrink-0 text-xs text-[var(--muted)]">{shortTime(channel.lastMessage.createdAt, locale)}</span>
+                ) : null}
+              </span>
+              {schedule?.liveStart ? (
+                <span className="text-xs font-semibold text-[var(--foreground)]">{t("Live now")}</span>
+              ) : schedule?.nextStart ? (
+                <span className="text-xs font-semibold text-[var(--foreground)]">
+                  {t("Next class: {time}", { time: scheduleTime.format(new Date(schedule.nextStart)) })}
+                </span>
+              ) : schedule?.lastEnd ? (
+                <span className="text-xs text-[var(--muted)]">
+                  {t("Last class: {date}", {
+                    date: new Date(schedule.lastEnd).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" }),
+                  })}
+                </span>
+              ) : null}
+              {channel.hasUnreadScheduleUpdate && !isOpen ? (
+                <span className="text-xs font-semibold text-[var(--foreground)]">{t("Unread schedule update")}</span>
+              ) : null}
+              <span className="w-full truncate text-xs text-[var(--muted)]">
+                {channel.lastMessage
+                  ? `${channel.lastMessage.authorName}: ${channel.lastMessage.preview}`
+                  : t("No messages yet")}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <section className="space-y-4">
@@ -107,6 +184,16 @@ export default function ChatMenu() {
           aria-label={t("Course channels")}
           className={`min-h-0 overflow-y-auto border-[var(--border)] md:block md:border-r ${selectedId ? "hidden" : "block"}`}
         >
+          <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+            <input
+              type="search"
+              aria-label={t("Search course chats")}
+              placeholder={t("Search course chats")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-offset-2"
+            />
+          </div>
           {channels === null && !error ? (
             <p className="px-4 py-6 text-sm text-[var(--muted)]">{t("Loading your courses…")}</p>
           ) : null}
@@ -115,49 +202,46 @@ export default function ChatMenu() {
               {t("You have no course chats yet. Enroll in a course and its chat appears here.")}
             </p>
           ) : null}
-          <ul>
-            {(channels ?? []).map((channel) => {
-              const isOpen = channel.courseId === selectedId;
-              const unread = isOpen ? 0 : channel.unread;
-              return (
-                <li key={channel.courseId}>
+          {noResults ? (
+            <p className="px-4 py-6 text-sm text-[var(--muted)]">{t("No course chats match your search.")}</p>
+          ) : null}
+          {groups.upcoming.length ? (
+            <section aria-labelledby="chat-upcoming">
+              <h3 id="chat-upcoming" className="px-4 pb-1 pt-3 text-xs font-semibold text-[var(--muted)]">
+                {t("Live and up next")}
+              </h3>
+              {channelList(groups.upcoming)}
+            </section>
+          ) : null}
+          {groups.active.length ? (
+            <section aria-labelledby="chat-active">
+              <h3 id="chat-active" className="px-4 pb-1 pt-3 text-xs font-semibold text-[var(--muted)]">
+                {t("Active course chats")}
+              </h3>
+              {channelList(groups.active)}
+            </section>
+          ) : null}
+          {groups.past.length ? (
+            <section aria-labelledby="chat-past">
+              <h3 id="chat-past" className="px-4 pb-1 pt-3 text-xs font-semibold text-[var(--muted)]">
+                {searching ? t("Past course chats") : (
                   <button
                     type="button"
-                    aria-current={isOpen ? "page" : undefined}
-                    onClick={() => open(channel.courseId)}
-                    className={`flex w-full flex-col gap-0.5 border-b border-[var(--border)] px-4 py-3 text-left transition hover:bg-[var(--surface-muted)] ${
-                      isOpen ? "bg-[var(--surface-muted)]" : ""
-                    }`}
+                    aria-expanded={showPast}
+                    aria-controls="chat-past-list"
+                    onClick={() => setPastOpen(!showPast)}
+                    className="flex w-full items-center gap-2 py-1.5 text-left"
                   >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className={`min-w-0 flex-1 truncate text-sm text-[var(--foreground)] ${
-                          unread > 0 || isOpen ? "font-semibold" : "font-medium"
-                        }`}
-                      >
-                        {channel.title}
-                      </span>
-                      {unread > 0 ? (
-                        <span
-                          aria-label={t("{count} unread", { count: unreadLabel(unread) })}
-                          className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-bold leading-none text-white"
-                        >
-                          {unreadLabel(unread)}
-                        </span>
-                      ) : channel.lastMessage ? (
-                        <span className="shrink-0 text-xs text-[var(--muted)]">{shortTime(channel.lastMessage.createdAt, locale)}</span>
-                      ) : null}
-                    </span>
-                    <span className="truncate text-xs text-[var(--muted)]">
-                      {channel.lastMessage
-                        ? `${channel.lastMessage.authorName}: ${channel.lastMessage.preview}`
-                        : t("No messages yet")}
-                    </span>
+                    <span aria-hidden="true">{showPast ? "▾" : "▸"}</span>
+                    {t("Past course chats")} ({groups.past.length})
                   </button>
-                </li>
-              );
-            })}
-          </ul>
+                )}
+              </h3>
+              <div id="chat-past-list" hidden={!showPast}>
+                {showPast ? channelList(groups.past) : null}
+              </div>
+            </section>
+          ) : null}
         </nav>
 
         <div className={`min-h-0 min-w-0 flex-col md:flex ${selectedId ? "flex" : "hidden"}`}>

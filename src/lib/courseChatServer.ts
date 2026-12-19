@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionUser } from "@/lib/authServer";
 import { classEndMs } from "@/lib/classTiming";
+import { chatSchedules, type ChatClassRow } from "@/lib/courseChatOrdering";
 import { tutorChatPolicyStart, websiteTutorPolicyNotice } from "@/lib/tutorChatPolicy";
 import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
 import {
@@ -421,17 +422,20 @@ const scanColumns = "id, course_id, author_id, kind, body, created_at, deleted_a
  * The channels someone can open: every course they tutor or are enrolled in,
  * and for management every course with a class that ended in the last 30
  * days or is still to come. Each has its last message and an unread count.
- * Busiest first.
+ * Busiest first for legacy clients. The web sidebar can request schedule and priority metadata.
  */
 export const listChatChannels = async (
   db: SupabaseClient,
   sessionUser: SessionUser | null,
-  options: { app?: boolean } = {}
+  options: { app?: boolean; includeSchedule?: boolean } = {}
 ): Promise<ChatChannel[]> => {
   if (!sessionUser) throw new ChatError("Sign in to use the chat.", 401);
   const user = sessionUser;
-  const courses = new Map<string, { course: AccessCourse; role: CourseRole }>();
-  const add = (course: AccessCourse | null, enrolled: boolean) => {
+  const organize = options.includeSchedule && !options.app;
+  type ChannelCourse = AccessCourse & { is_completed?: boolean | null };
+  const columns = organize ? `${accessCourseColumns}, is_completed` : accessCourseColumns;
+  const courses = new Map<string, { course: ChannelCourse; role: CourseRole }>();
+  const add = (course: ChannelCourse | null, enrolled: boolean) => {
     if (!course || course.deleted_at) return;
     const role = courseRoleOf(user, course, enrolled);
     // In the app an unlisted course is its students' alone (src/lib/unlistedCourses.ts).
@@ -444,15 +448,15 @@ export const listChatChannels = async (
   const [taught, enrolled] = await Promise.all([
     db
       .from("courses")
-      .select(accessCourseColumns)
+      .select(columns)
       .is("deleted_at", null)
       .or(`created_by.eq.${user.id},co_tutor_id.eq.${user.id}`),
-    db.from("course_enrollments").select(`course:courses(${accessCourseColumns})`).eq("student_id", user.id),
+    db.from("course_enrollments").select(`course:courses(${columns})`).eq("student_id", user.id),
   ]);
   fail(taught.error, "Chat taught courses failed");
   fail(enrolled.error, "Chat enrolled courses failed");
-  for (const course of (taught.data ?? []) as AccessCourse[]) add(course, false);
-  for (const row of (enrolled.data ?? []) as unknown as { course: AccessCourse | null }[]) add(row.course, true);
+  for (const course of (taught.data ?? []) as unknown as ChannelCourse[]) add(course, false);
+  for (const row of (enrolled.data ?? []) as unknown as { course: ChannelCourse | null }[]) add(row.course, true);
 
   if (isFounder(resolveAccountRole(user))) {
     const now = Date.now();
@@ -475,14 +479,31 @@ export const listChatChannels = async (
     }
     const wanted = [...active].filter((id) => !courses.has(id) || courses.get(id)?.role === "student");
     for (const batch of chunks(wanted, idChunkSize)) {
-      const { data, error } = await db.from("courses").select(accessCourseColumns).is("deleted_at", null).in("id", batch);
+      const { data, error } = await db.from("courses").select(columns).is("deleted_at", null).in("id", batch);
       fail(error, "Chat management courses failed");
-      for (const course of (data ?? []) as AccessCourse[]) add(course, false);
+      for (const course of (data ?? []) as unknown as ChannelCourse[]) add(course, false);
     }
   }
 
   const courseIds = [...courses.keys()];
   if (courseIds.length === 0) return [];
+
+  // Scope date-only metadata to courses the viewer can already open. If dates
+  // cannot load, retain access to the chats and fall back to unscheduled rows.
+  const schedulePromise = organize
+    ? Promise.all(
+        chunks(courseIds, idChunkSize).map((batch) =>
+          fetchAllRows<ChatClassRow>((from, to) =>
+            db
+              .from("course_classes")
+              .select("course_id, starts_at, duration_hours")
+              .in("course_id", batch)
+              .order("id")
+              .range(from, to)
+          )
+        )
+      ).then((pages) => chatSchedules(pages.flat(), Date.now())).catch(() => null)
+    : Promise.resolve(null);
 
   const scanned = new Map<string, ScanRow[]>();
   let windowFull = false;
@@ -542,15 +563,32 @@ export const listChatChannels = async (
 
   const websiteTutor = [...courses.values()].some(({ course, role }) => role === "tutor" && course.meeting_method === "web" && !course.unlisted);
   const tutorChatPolicy = websiteTutor && !options.app ? await websiteTutorPolicyNotice(db, user.id) : null;
+  const schedules = await schedulePromise;
   const channels: ChatChannel[] = [...courses.entries()].map(([courseId, { course, role }]) => {
     const last = latest.get(courseId);
+    const rows = scanned.get(courseId) ?? [];
+    const readAt = reads.get(courseId) ?? null;
+    const schedule = schedules?.get(courseId);
     return {
       courseId,
       title: course.title,
       role,
       ...(role === "tutor" && course.meeting_method === "web" && !course.unlisted && tutorChatPolicy
         ? { tutorChatPolicy } : {}),
-      unread: countUnread(scanned.get(courseId) ?? [], reads.get(courseId) ?? null, user.id),
+      unread: countUnread(rows, readAt, user.id),
+      ...(organize
+        ? {
+            schedule,
+            courseCompleted: course.is_completed === true,
+            hasUnreadHumanMessage: countUnread(
+              rows.filter((row) => row.kind === "message" && row.author_id !== null), readAt, user.id, 1
+            ) > 0,
+            // Matches the schedule digest posted by YanBot, not ordinary class/recording reminders.
+            hasUnreadScheduleUpdate: countUnread(
+              rows.filter((row) => row.kind === "system" && row.body.startsWith("Schedule update for ")), readAt, user.id, 1
+            ) > 0,
+          }
+        : {}),
       lastMessage: last
         ? { authorName: authorOf(last, authors).name, preview: chatPreview(last.body), createdAt: last.created_at }
         : null,

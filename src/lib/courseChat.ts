@@ -1,4 +1,5 @@
 import type { CourseRole } from "@/lib/courseAccess";
+import type { ChatSchedule } from "@/lib/courseChatOrdering";
 
 /**
  * Course chat rules shared by the server and the page. Pure: no database, no
@@ -54,6 +55,11 @@ export type ChatChannel = {
   title: string;
   role: CourseRole;
   unread: number;
+  // Optional on the website’s organized channel list; not required by mobile clients.
+  schedule?: ChatSchedule;
+  courseCompleted?: boolean;
+  hasUnreadHumanMessage?: boolean;
+  hasUnreadScheduleUpdate?: boolean;
   tutorChatPolicy?: { showInstall: boolean; policyActive: boolean; startsAt?: string | null; chatStrikes: number | null };
   lastMessage: { authorName: string; preview: string; createdAt: string } | null;
 };
