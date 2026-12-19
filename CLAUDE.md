@@ -250,7 +250,8 @@ DNS is on Cloudflare, with a local updater for the home address. See
   a safe reload. Existing website notes remain archived at `/updates`.
 - Native apps retain separate versions and release procedures. Add an
   `"app"` entry to `src/data/releases.json` when the app version goes live;
-  the existing #updates process is unchanged.
+  its historical notes remain available at `/updates`. YanBot announces deployed
+  commits in `#commits` using the original author, timestamp, and diff format.
 
 - Live lists: there is no push channel (no Supabase Realtime on the
   self-hosted database), so a list that must stay current polls with

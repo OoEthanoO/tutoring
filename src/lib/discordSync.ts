@@ -14,7 +14,7 @@ import { trialStatus, trialGuestsForClass, withTrialOverwrites, canStillJoinVoic
 import { loadClassTrials } from "@/lib/classTrialsServer";
 import { loadZenPolicies, syncZenMode, ZenBusyError } from "@/lib/zenModeServer";
 import { applyZenPermissions, snapshotZenPermissions } from "@/lib/zenMode";
-import { updatesChannelName } from "@/lib/releaseAnnouncements";
+import { commitsChannelName, isCommitChannelAlias } from "@/lib/githubSync";
 import { lateNoticeDecayCutoff } from "@/lib/lateNotices";
 
 const discordApiBase = "https://discord.com/api/v10";
@@ -1497,8 +1497,6 @@ export const runDiscordSync = async ({
   const tasksChannelName =
     String(process.env.DISCORD_TASKS_CHANNEL_NAME ?? "").trim() ||
     defaultTasksChannelName;
-  // #updates: YanBot's release notes (src/lib/releaseAnnouncements.ts); #commits until December 2026.
-  const commitsChannelName = updatesChannelName();
   const websiteVoiceChannelName =
     String(process.env.DISCORD_URL_VOICE_CHANNEL_NAME ?? "").trim() ||
     defaultWebsiteVoiceChannelName;
@@ -3049,9 +3047,15 @@ export const runDiscordSync = async ({
     ),
   });
 
-  const commitsChannel = await ensureFixedChannel({
+  const commitChannelCandidates = mutableChannels.filter(
+    (channel) => channel.type === discordTextChannelType && isCommitChannelAlias(channel.name)
+  );
+  if (commitChannelCandidates.length > 1) {
+    result.errors.push("Multiple Discord commit/update channels exist; left them intact rather than choosing or deleting one.");
+  }
+  const commitsChannel = commitChannelCandidates.length > 1 ? null : await ensureFixedChannel({
     name: commitsChannelName,
-    oldName: "commits",
+    oldName: commitChannelCandidates[0]?.name,
     channelType: discordTextChannelType,
     parentId: null,
     permissionOverwrites: buildCommitsPermissionOverwrites(
@@ -3597,6 +3601,11 @@ export const runDiscordSync = async ({
   }
   if (commitsChannel) {
     allowedTextChannelIds.add(commitsChannel.id);
+  }
+  // Preserve both histories on a name conflict, and preserve the existing
+  // #updates channel if Discord rejects a rename (e.g. rate limit).
+  for (const channel of commitChannelCandidates) {
+    allowedTextChannelIds.add(channel.id);
   }
   if (everyoneChatChannel) {
     allowedTextChannelIds.add(everyoneChatChannel.id);

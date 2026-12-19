@@ -32,7 +32,7 @@ import {
   reminderTargets,
   type ReminderType,
 } from "@/lib/reminderSchedule";
-import { runReleaseAnnouncements, type ReleaseAnnouncementResult } from "@/lib/releaseAnnouncements";
+import { runGithubSync, type GithubSyncResult } from "@/lib/githubSync";
 import { fetchFundraisingRaisedAmount } from "@/lib/fundraising";
 import {
   isFounder as isFounderRole,
@@ -3304,9 +3304,10 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     }
   }
 
-  let releaseAnnouncements: ReleaseAnnouncementResult | null = null;
+  let githubSync: GithubSyncResult | null = null;
   try {
-    releaseAnnouncements = await runReleaseAnnouncements();
+    // Resume after the last version-era deployment without replaying the backlog.
+    githubSync = await runGithubSync({ sinceCommit: "fa94ba36e9eeb01b1d17775ee39a0b347515f062" });
       
       // Update daily fundraising total
       const raised = await fetchFundraisingRaisedAmount();
@@ -3323,15 +3324,15 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
       }
 
   } catch (error) {
-    console.error("Failed to post release notes from cron:", error);
-    releaseAnnouncements = {
+    console.error("Failed to post commits from cron:", error);
+    githubSync = {
       success: false,
       processed: 0,
       skippedReason: null,
       errors: [
         error instanceof Error
           ? error.message
-          : "Unknown runtime exception in release announcements",
+          : "Unknown runtime exception in commit announcements",
       ],
     };
   }
@@ -3823,7 +3824,7 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     reminderSkippedReason,
     discordReminderSkippedReason,
     discordSync,
-    releaseAnnouncements,
+    githubSync,
   });
 }
 
