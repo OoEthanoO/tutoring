@@ -145,10 +145,6 @@ export default function HelpMenu() {
                         })}
                     </p>
                     <p className="text-sm text-[var(--foreground)] leading-relaxed">
-                        <Link href="/python-practice" className="font-semibold underline decoration-2 underline-offset-4">{t("Open Python practice")}</Link>
-                        {" "}{t("Write and run Python between classes. Practice code stays in your browser.")}
-                    </p>
-                    <p className="text-sm text-[var(--foreground)] leading-relaxed">
                         {fill(t("When a course ends, a short, optional feedback form appears at the top of {myEnrollments} for 30 days, and we send one email about it. Every question is optional. Your tutor sees your answers without your name; YanLearn's leadership sees your name, so we can follow up if something went wrong."), {
                             myEnrollments: bold(t("\"My enrollments\"")),
                         })}

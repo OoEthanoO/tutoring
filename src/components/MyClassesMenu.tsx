@@ -206,11 +206,6 @@ export default function MyClassesMenu() {
         </Link>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3">
-        <p className="text-sm">{t("Write and run Python between classes. Practice code stays in your browser.")}</p>
-        <Link href="/python-practice" className="shrink-0 rounded-full border border-[var(--foreground)] px-4 py-2 text-xs font-semibold">{t("Open Python practice")}</Link>
-      </div>
-
       {status.type === "error" ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
           {t(status.message)}

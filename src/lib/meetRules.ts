@@ -130,12 +130,12 @@ export const practiceRoomMaxParticipants = 4;
 export const practiceRoomEmptyTimeoutSeconds = 60;
 
 /**
- * A signed-in person can try screen-share annotation in their own practice room.
- * The silent companion may subscribe and send ink but cannot publish audio or video.
+ * Everything a tutor may send in a class, so a student can try it too, except data:
+ * there is no whiteboard in the practice room.
  */
-export const practicePermissions = (companion = false): MeetingPermissions => ({
-  canPublish: !companion,
-  canPublishSources: companion ? [] : ["camera", "microphone", "screen_share", "screen_share_audio"],
-  canPublishData: true,
+export const practicePermissions = (): MeetingPermissions => ({
+  canPublish: true,
+  canPublishSources: ["camera", "microphone", "screen_share", "screen_share_audio"],
+  canPublishData: false,
   canSubscribe: true,
 });

@@ -106,19 +106,11 @@ describe("practice room", () => {
   it("is one private room per account", () => {
     expect(practiceRoomName("0b0c4e2a-1111-4222-8333-944455556666")).toBe("practice_0b0c4e2a-1111-4222-8333-944455556666");
   });
-  it("lets the signed-in user practice audio, video and annotation in their own room", () => {
+  it("lets anyone try a microphone, camera and screen, but never send data", () => {
     expect(practicePermissions()).toEqual({
       canPublish: true,
       canPublishSources: ["camera", "microphone", "screen_share", "screen_share_audio"],
-      canPublishData: true,
-      canSubscribe: true,
-    });
-  });
-  it("lets a silent companion annotate but never publish video or audio", () => {
-    expect(practicePermissions(true)).toEqual({
-      canPublish: false,
-      canPublishSources: [],
-      canPublishData: true,
+      canPublishData: false,
       canSubscribe: true,
     });
   });

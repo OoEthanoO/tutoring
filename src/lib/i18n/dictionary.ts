@@ -6,7 +6,6 @@ import home from "./zh/home";
 import courses from "./zh/courses";
 import account from "./zh/account";
 import classes from "./zh/classes";
-import python from "./zh/python";
 import pages from "./zh/pages";
 
 export const zh: Readonly<Record<string, string>> = {
@@ -15,6 +14,5 @@ export const zh: Readonly<Record<string, string>> = {
   ...courses,
   ...account,
   ...classes,
-  ...python,
   ...pages,
 };

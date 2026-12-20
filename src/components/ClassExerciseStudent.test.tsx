@@ -6,13 +6,6 @@ import ClassExerciseStudent from "./ClassExerciseStudent";
 import type { ExerciseState } from "@/lib/classExercises";
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 
-vi.mock("@/components/PythonWorkbench", () => ({ default: ({ code, onCodeChange, onValidationChange }: {
-  code: string; onCodeChange: (value: string) => void; onValidationChange: (validation: unknown) => void;
-}) => <div>
-  <textarea aria-label="Test Python draft" value={code} onChange={e => onCodeChange(e.target.value)}/>
-  <button type="button" onClick={()=>onValidationChange({code, mode:"check", result:{status:"ok"}})}>Check only</button>
-  <button type="button" onClick={()=>onValidationChange({code, mode:"run", result:{status:code.includes("bad") ? "python-error" : "ok"}})}>Test run</button>
-</div> }));
 let root: Root, container: HTMLDivElement, fixture: ExerciseState;
 type FixtureFetch = (url: string, options?: { method?: string; body?: string }) => Promise<Response>;
 let fetchMock: ReturnType<typeof vi.fn<FixtureFetch>>;
@@ -139,27 +132,5 @@ describe("student exercise page", () => {
     expect(answerInput().disabled).toBe(false);
     expect(answerInput().value).toBe("def answer():\n    return 42");
     expect(container.textContent).not.toContain("Failed to fetch");
-  });
-  it("uses starter code, requires a successful current run, and respects tutor overrides", async () => {
-    Object.assign(fixture.questions[0],{language:"python",starter_code:"print(1)",allow_errors:false});
-    await act(async()=>{await vi.advanceTimersByTimeAsync(2100);});
-    const code = container.querySelector<HTMLTextAreaElement>('[aria-label="Test Python draft"]')!;
-    const submitButton = () => container.querySelector<HTMLButtonElement>('button[type="submit"], form button:not([type])')!;
-    const click = (name:string) => act(async()=>[...container.querySelectorAll("button")].find(b=>b.textContent===name)!.click());
-    expect(code.value).toBe("print(1)");
-    expect(submitButton().disabled).toBe(true);
-    await click("Check only"); expect(submitButton().disabled).toBe(true);
-    await click("Test run"); expect(submitButton().disabled).toBe(false);
-    await act(async()=>{
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(code,"bad()");
-      code.dispatchEvent(new Event("input",{bubbles:true}));
-    });
-    expect(submitButton().disabled).toBe(true);
-    await click("Test run"); expect(submitButton().disabled).toBe(true);
-    fixture.questions[0].allow_errors=true;
-    await act(async()=>{await vi.advanceTimersByTimeAsync(2100);});
-    expect(submitButton().disabled).toBe(false);
-    await send();
-    expect(fixture.submissions[0].answer).toBe("bad()");
   });
 });

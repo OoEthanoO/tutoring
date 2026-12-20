@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, type ExerciseState } from "@/lib/classExercises";
-import PythonWorkbench from "@/components/PythonWorkbench";
-import { ExerciseCodeReview } from "@/components/ExerciseCodeReview";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const card = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7";
@@ -12,14 +10,13 @@ const code = "whitespace-pre-wrap break-words font-mono text-sm leading-relaxed 
 const button = "rounded-full border border-[var(--border)] px-5 py-2 text-sm font-semibold disabled:opacity-40";
 type LoadFailure = { kind: "signin" | "enrollment" | "missing" | "connection"; message: string };
 
-export default function ClassExerciseStudent({ classId, embedded = false }: { classId: string; embedded?: boolean }) {
+export default function ClassExerciseStudent({ classId }: { classId: string }) {
   const { t, locale } = useI18n();
   const [data, setData] = useState<ExerciseState | null>(null);
   const [error, setError] = useState("");
   const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [verified, setVerified] = useState<{ question: string; answer: string } | null>(null);
   const [now, setNow] = useState(0);
   const clock = useRef({ server: 0, received: 0 });
   const requestId = useRef<{ question: string; answer: string; id: string } | null>(null);
@@ -80,15 +77,12 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
   const open = exerciseOpen(question, data?.currentQuestionId ?? null, now);
   const remaining = exerciseSecondsLeft(question, data?.currentQuestionId ?? null, now);
   const canSubmit = !!data?.canSubmit && !loadFailure && exerciseCanSubmit(open, latest);
-  const answer = question ? drafts[question.id] ?? latest?.answer ?? question.starter_code ?? "" : "";
-  const isPython = question?.language === "python";
-  const needsRun = isPython && !question?.allow_errors;
-  const canSendCode = !needsRun || (verified?.question === question?.id && verified?.answer === answer);
-  const setAnswer = (value: string) => { setVerified(null); if (question) setDrafts(previous => ({ ...previous, [question.id]: value })); };
+  const answer = question ? drafts[question.id] ?? (latest?.status === "incorrect" ? latest.answer : "") : "";
+  const setAnswer = (value: string) => { if (question) setDrafts(previous => ({ ...previous, [question.id]: value })); };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!question || !canSubmit || busy || !canSendCode || !answer.trim()) return;
+    if (!question || !canSubmit || busy) return;
     setBusy(true);
     setError("");
     generation.current++; // An older poll must not overwrite a saved attempt.
@@ -105,22 +99,20 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       if (!response.ok) throw new Error(value.error || "Your answer was not submitted. Try again.");
       generation.current++;
       accept(value);
-      requestId.current = null; setVerified(null);
+      requestId.current = null;
       setDrafts(previous => { const next = { ...previous }; delete next[question.id]; return next; });
     } catch (err) { setError(err instanceof Error ? err.message : "Your answer was not submitted. Try again."); }
     finally { setBusy(false); void refresh(); }
   };
 
-  const Wrapper = embedded ? "section" : "main";
-  const panel = embedded ? "min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5" : card;
-  return <Wrapper className={embedded ? "min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" : "mx-auto min-h-screen max-w-4xl space-y-6 px-5 py-8 pb-24 text-[var(--foreground)]"}>
-    {!embedded && <nav className="flex items-center justify-between"><Link href="/" className="text-lg font-semibold">YanLearn</Link><span className="text-sm text-[var(--muted)]">{t("Class exercises")}</span></nav>}
-    {!embedded && <header className="space-y-2">
+  return <main className="mx-auto min-h-screen max-w-4xl space-y-6 px-5 py-8 pb-24 text-[var(--foreground)]">
+    <nav className="flex items-center justify-between"><Link href="/" className="text-lg font-semibold">YanLearn</Link><span className="text-sm text-[var(--muted)]">{t("Class exercises")}</span></nav>
+    <header className="space-y-2">
       <h1 className="text-2xl font-semibold">{data?.courseTitle || t("In-class exercises")}</h1>
       {data && <p className="text-[var(--muted)]">{data.classTitle} · {new Date(data.startsAt).toLocaleDateString(locale)}</p>}
       <p className="text-sm text-[var(--muted)]">{t("Keep this page open for every question. Your answers are private to you and your tutors.")}</p>
-    </header>}
-    {loadFailure && <div role="status" className={panel}>
+    </header>
+    {loadFailure && <div role="status" className={card}>
       {loadFailure.kind === "signin" ? <>
         <p>{t("Sign in to answer this class's exercises.")}</p>
         <Link className={`${button} mt-4 inline-block`} href={`/login?next=${encodeURIComponent(`/class-exercises/${classId}`)}`}>{t("Sign in to YanLearn")}</Link>
@@ -138,8 +130,8 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       </>}
     </div>}
     {!data && !loadFailure && <p role="status">{t("Loading class…")}</p>}
-    {data && !question && <section className={panel}><h2 className="text-lg font-semibold">{t("Waiting for your tutor")}</h2><p className="mt-2 text-[var(--muted)]">{t("The first question will appear here when your tutor shares it.")}</p></section>}
-    {question && <section className={`${panel} space-y-3`}>
+    {data && !question && <section className={card}><h2 className="text-lg font-semibold">{t("Waiting for your tutor")}</h2><p className="mt-2 text-[var(--muted)]">{t("The first question will appear here when your tutor shares it.")}</p></section>}
+    {question && <section className={`${card} space-y-5`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 aria-live="polite" className="text-lg font-semibold">{t("Question {number}", { number: question.number })}</h2>
         <span role="timer" aria-label={open ? t("{seconds} seconds remaining", { seconds: remaining }) : t("Submissions closed")} className="rounded-full border border-[var(--border)] px-4 py-2 font-mono text-lg tabular-nums">
@@ -148,21 +140,13 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       </div>
       <pre className={code}>{question.prompt}</pre>
       {!open && <p className="text-sm text-[var(--muted)]">{t("This question is frozen. Your tutor can still mark answers and give feedback.")}</p>}
-      {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">{t("Tutor preview. Enrolled students can submit here; manage responses from the meeting Exercises panel or Recorder.")}</p>}
+      {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">{t("Tutor preview. Enrolled students can submit here; manage responses in Recorder.")}</p>}
       {latest && <div aria-live="polite" className="space-y-2 rounded-xl bg-[var(--surface-muted)] p-4">
         <p className="font-semibold">{latest.status === "correct" ? t("Correct — you’re done!") : latest.status === "incorrect" ? t("Incorrect — review your tutor’s feedback") : t("Answer received — waiting for feedback")}</p>
         {latest.feedback && <pre className={code}>{latest.feedback}</pre>}
-        {!!latest.code_comments?.length && <ExerciseCodeReview answer={latest.answer} comments={latest.code_comments}/>}
         {latest.status === "incorrect" && <p className="text-sm text-[var(--muted)]">{open ? t("You can revise your answer and resubmit before the timer ends.") : t("The timer has ended. No more submissions are allowed for this question.")}</p>}
       </div>}
-      {data?.canSubmit && isPython && canSubmit && <form className="min-w-0 space-y-3" onSubmit={submit}>
-        <PythonWorkbench key={question.id} code={answer} onCodeChange={setAnswer} maxLength={30000} disabled={busy}
-          onValidationChange={validation => setVerified(validation?.mode === "run" && validation.result.status === "ok" ? {question:question.id,answer:validation.code} : null)}/>
-        <p className="text-xs text-[var(--muted)]" aria-live="polite">{needsRun ? canSendCode ? t("Latest code ran without errors.") : t("Run your current draft without Python errors to submit.") : t("Your tutor allows submission even if Python reports an error.")}</p>
-        <button type="submit" className={button} disabled={busy||!answer.trim()||!canSendCode}>{busy ? t("Submitting…") : latest ? t("Resubmit code") : t("Submit code")}</button>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
-      </form>}
-      {data?.canSubmit && !isPython && <form className="space-y-3" onSubmit={submit}>
+      {data?.canSubmit && <form className="space-y-3" onSubmit={submit}>
         <label className="block font-semibold" htmlFor="exercise-answer">{t("Your answer")}</label>
         <textarea id="exercise-answer" rows={10} maxLength={30000} spellCheck={false} autoCapitalize="off" autoCorrect="off"
           className={`${code} w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 disabled:opacity-60`}
@@ -182,18 +166,16 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       </form>}
     </section>}
     {!!data?.submissions.length && <section className="space-y-3"><h2 className="text-lg font-semibold">{t("Your answers & feedback")}</h2>
-      {[...data.submissions].reverse().map(submission => <details key={submission.id} className={panel}>
+      {[...data.submissions].reverse().map(submission => <details key={submission.id} className={card}>
         <summary className="cursor-pointer font-medium">{t("Question {number} · Attempt {attempt} · {status}", {
           number: data.questions.find(q => q.id === submission.question_id)?.number ?? "",
           attempt: submission.attempt,
           status: submission.status === "correct" ? t("correct") : submission.status === "incorrect" ? t("incorrect") : t("pending"),
         })}</summary>
         <pre className={`${code} mt-4 text-[var(--muted)]`}>{data.questions.find(q => q.id === submission.question_id)?.prompt}</pre>
-        {submission.code_comments?.length
-          ? <div className="mt-4"><ExerciseCodeReview answer={submission.answer} comments={submission.code_comments}/></div>
-          : <pre className={`${code} mt-4`}>{submission.answer}</pre>}
+        <pre className={`${code} mt-4`}>{submission.answer}</pre>
         {submission.feedback && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="mb-2 font-semibold">{t("Tutor feedback")}</p><pre className={code}>{submission.feedback}</pre></div>}
       </details>)}
     </section>}
-  </Wrapper>;
+  </main>;
 }

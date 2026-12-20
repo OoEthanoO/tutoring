@@ -4,9 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Room, RoomEvent } from "livekit-client";
 import CourseChat from "@/components/chat/CourseChat";
-import MeetingExercises from "@/components/MeetingExercises";
-import { isSafari, screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
-import { useScreenShareInk } from "@/components/meet/useScreenShareInk";
 import { RoomAudio, Stage, useRoomMedia } from "@/components/meet/roomMedia";
 import { useBoard } from "@/components/meet/useBoard";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -45,7 +42,6 @@ type Info = {
   rooms?: number[];
   recording?: boolean;
   students?: Student[];
-  currentExerciseId?: string | null;
 };
 
 type Status = "idle" | "connecting" | "connected" | "reconnecting";
@@ -55,6 +51,7 @@ type T = ReturnType<typeof useI18n>["t"];
 const roomLabel = (key: string, t: T) => (key === "main" ? t("Main room") : t("Room {number}", { number: key.slice(1) }));
 const clock = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+const isSafari = () => /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 const newDeviceId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
 const button =
@@ -76,11 +73,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const [roomKey, setRoomKey] = useState("main");
   const [status, setStatus] = useState<Status>("idle");
   const [boardSignal, setBoardSignal] = useState(0);
-  const [panel, setPanel] = useState<"chat" | "people" | "rooms" | "exercises" | null>(null);
-  const [exercisesVisited, setExercisesVisited] = useState(false);
-  const [exerciseUnread, setExerciseUnread] = useState(false);
-  const panelRef = useRef<typeof panel>(null);
-  const seenExerciseIds = useRef(new Set<string>());
+  const [chatOpen, setChatOpen] = useState(true);
+  const [panel, setPanel] = useState<"people" | "rooms" | null>(null);
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
   // Full board, on this device only: everything but the board and its pen bar is hidden.
   const [boardMax, setBoardMax] = useState(false);
@@ -135,7 +129,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
         // Ask for as many pixels as the picture really covers, on high-density screens too.
         adaptiveStream: { pixelDensity: "screen" },
         dynacast: true,
-
+        publishDefaults: {
+          // A shared screen is text: one sharp 1080p stream at a modest frame rate, and when
+          // the connection struggles, drop frames before sharpness.
+          screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 },
+          screenShareSimulcastLayers: [],
+          degradationPreference: "maintain-resolution",
+        },
       });
       next.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
         if (topic !== nudgeTopic) return;
@@ -191,17 +191,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
       void roomRef.current?.disconnect();
       return;
     }
-    const exerciseId = (data as Info).currentExerciseId;
-    if (data.window === "open" && !data.staff && exerciseId && !seenExerciseIds.current.has(exerciseId)) {
-      seenExerciseIds.current.add(exerciseId);
-      if (panelRef.current === null) {
-        setExerciseUnread(false);
-        setExercisesVisited(true);
-        setPanel("exercises");
-      } else if (panelRef.current !== "exercises") {
-        setExerciseUnread(true);
-      }
-    }
     // Moved to another room (or the room this device was in has closed).
     if (data.roomKey && data.roomKey !== wantedRoom.current && !connecting.current) {
       wantedRoom.current = data.roomKey;
@@ -212,7 +201,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
   useEffect(() => {
     connectRef.current = connect;
     refreshRef.current = refresh;
-    panelRef.current = panel;
     companionRef.current = companion;
     discreetRef.current = discreet;
     courseIdRef.current = info?.courseId ?? "";
@@ -231,7 +219,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const media = useRoomMedia(room);
   // A discreet visit watches and listens only: no staff controls, even for management.
   const staff = info?.staff === true && !discreet;
-  const ink = useScreenShareInk(room, staff);
   const board = useBoard({
     room,
     loadUrl: joined && status !== "idle" ? `${base}/board?room=${roomKey}` : null,
@@ -266,7 +253,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
     joinedRef.current = true;
     companionRef.current = companion;
     setJoined(true);
-    setPanel(!companion && window.matchMedia("(min-width: 64rem)").matches ? "chat" : null);
+    setChatOpen(!companion);
     void connect();
   };
 
@@ -329,11 +316,17 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const toggleScreen = () =>
     local &&
     attempt(
-      () => local.setScreenShareEnabled(
-        !local.isScreenShareEnabled,
-        screenShareCaptureOptions(navigator.userAgent),
-        screenSharePublishOptions,
-      ),
+      // `audio` asks the browser to include the shared tab's or screen's sound.
+      () =>
+        local.setScreenShareEnabled(!local.isScreenShareEnabled, {
+          audio: true,
+          // Safari answers a size limit with a 640-pixel-wide capture (seen in the media
+          // server's log on 2026-11-28). Leaving the size out is not enough: the media library
+          // then adds its own 1080p limit, except on Safari 17. A size of 0 is its way of
+          // saying "no limit", so Safari sends its own full-size capture.
+          resolution: isSafari() ? { width: 0, height: 0 } : { width: 1920, height: 1080, frameRate: 15 },
+          contentHint: "detail",
+        }),
       t("Screen sharing did not start.")
     );
 
@@ -422,7 +415,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
                 />
                 <span>
                   {t(
-                    "This is my second device (for example a tablet for drawing on the screen share or whiteboard). It joins with no sound and no microphone, so it does not echo."
+                    "This is my second device (for example a tablet for the whiteboard). It joins with no sound and no microphone, so it does not echo."
                   )}
                 </span>
               </label>
@@ -458,14 +451,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const rooms = info.rooms ?? [];
   const students = info.students ?? [];
   const boardOpen = board.state.isOpen;
-  const panelTitle = panel === "chat" ? t("Chat") : panel === "rooms" ? t("Breakout rooms") : t("People");
-  const togglePanel = (value: NonNullable<typeof panel>) => {
-    if (value === "exercises") {
-      setExercisesVisited(true);
-      setExerciseUnread(false);
-    }
-    setPanel((current) => current === value ? null : value);
-  };
 
   return (
     <div
@@ -473,7 +458,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       style={{ overscrollBehavior: "none", WebkitTouchCallout: "none" }}
     >
       <RoomAudio media={media} silent={companion} />
-      <header className={`${boardMax ? "hidden" : "flex"} shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2`}>
+      <header className={`${boardMax ? "hidden" : "flex"} flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2`}>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{info.classTitle}</p>
           <p className="truncate text-xs text-neutral-400">
@@ -500,8 +485,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${boardMax ? "p-2" : "p-3"}`}>
+      <div className="flex min-h-0 flex-1">
+        <main className={`flex min-w-0 flex-1 flex-col ${boardMax ? "p-2" : "p-3"}`}>
           {staff && boardOpen ? (
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               {boardColours.map((value) => (
@@ -580,8 +565,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
           <div className="min-h-0 flex-1">
             <Stage
               media={media}
-              ink={ink}
-              allowScreenFullscreen
               board={{
                 open: boardOpen,
                 strokes: board.pageStrokes,
@@ -601,169 +584,138 @@ export default function MeetRoom({ classId }: { classId: string }) {
           ) : null}
         </main>
 
-        {panel && panel !== "exercises" && !boardMax ? (
-          <aside
-            id="meeting-panel"
-            aria-label={panelTitle}
-            className={`flex min-h-0 min-w-0 shrink-0 basis-[42%] select-text flex-col overflow-hidden border-t border-neutral-800
-              lg:w-[min(33%,22rem)] lg:basis-auto lg:border-l lg:border-t-0 ${panel === "chat"
-                ? "bg-[var(--background)] text-[var(--foreground)]" : "bg-neutral-950"}`}
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
-              <h2 className="min-w-0 truncate text-sm font-semibold">{panelTitle}</h2>
-              <button type="button" className="shrink-0 rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20" onClick={() => setPanel(null)}>
-                {t("Close panel")}
-              </button>
-            </div>
-            {panel === "chat" ? (
-              <div className="min-h-0 flex-1"><CourseChat courseId={info.courseId} variant="panel" /></div>
+        {panel && !boardMax ? (
+          <aside className="w-72 shrink-0 overflow-y-auto border-l border-neutral-800 p-3 text-sm">
+            {panel === "people" ? (
+              <>
+                <p className="mb-2 font-semibold">{t("In this room ({count})", { count: media.people.length })}</p>
+                <ul className="space-y-1">
+                  {media.people.map((person) => (
+                    <li key={person.userId} className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${person.speaking ? "bg-emerald-400" : person.micOn ? "bg-neutral-300" : "bg-neutral-700"}`}
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {person.name}
+                        {person.isLocal ? t(" (you)") : ""}
+                      </span>
+                      <span className="text-xs text-neutral-400">
+                        {person.staff
+                          ? person.devices > 1
+                            ? t("Tutor · {count} devices", { count: person.devices })
+                            : t("Tutor")
+                          : person.micOn
+                            ? t("Mic on")
+                            : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto p-3 text-sm">
-                {panel === "people" ? (
-                  <>
-                    <p className="mb-2 font-semibold">{t("In this room ({count})", { count: media.people.length })}</p>
+              <>
+                <p className="mb-2 font-semibold">{t("Breakout rooms")}</p>
+                {rooms.length === 0 ? (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2">
+                      {t("Rooms")}
+                      <input
+                        type="number"
+                        min={1}
+                        max={maxBreakoutRooms}
+                        value={roomCount}
+                        onChange={(event) => setRoomCount(Number(event.target.value))}
+                        className="w-16 rounded bg-neutral-800 px-2 py-1"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={active}
+                      disabled={busy}
+                      onClick={async () => {
+                        await breakout({ action: "open", count: roomCount });
+                        await breakout({ action: "split" });
+                      }}
+                    >
+                      {t("Open rooms and split the class")}
+                    </button>
+                    <p className="text-xs text-neutral-400">
+                      {t(
+                        "Students who are here are dealt evenly into the rooms. You can move anyone afterwards. Breakout rooms are not recorded."
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {["main", ...rooms.map((number) => `b${number}`)].map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          disabled={status !== "connected"}
+                          className={key === roomKey ? active : idle}
+                          onClick={() => visit(key)}
+                        >
+                          {key === roomKey
+                            ? t("In {room}", { room: roomLabel(key, t) })
+                            : t("Visit {room}", { room: roomLabel(key, t) })}
+                        </button>
+                      ))}
+                    </div>
                     <ul className="space-y-1">
-                      {media.people.map((person) => (
-                        <li key={person.userId} className="flex items-center gap-2">
+                      {students.map((student) => (
+                        <li key={student.userId} className="flex items-center gap-2">
                           <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${person.speaking ? "bg-emerald-400" : person.micOn ? "bg-neutral-300" : "bg-neutral-700"}`}
+                            className={`h-2 w-2 shrink-0 rounded-full ${student.connectedIn ? "bg-emerald-400" : "bg-neutral-700"}`}
+                            title={student.connectedIn ? t("In the class") : t("Not in the class")}
                           />
-                          <span className="min-w-0 flex-1 truncate">
-                            {person.name}
-                            {person.isLocal ? t(" (you)") : ""}
-                          </span>
-                          <span className="text-xs text-neutral-400">
-                            {person.staff
-                              ? person.devices > 1
-                                ? t("Tutor · {count} devices", { count: person.devices })
-                                : t("Tutor")
-                              : person.micOn
-                                ? t("Mic on")
-                                : ""}
-                          </span>
+                          <span className="min-w-0 flex-1 truncate">{student.name}</span>
+                          <select
+                            aria-label={t("Room for {name}", { name: student.name })}
+                            className="rounded bg-neutral-800 px-1 py-1 text-xs"
+                            disabled={busy}
+                            value={student.assigned ?? "main"}
+                            onChange={(event) =>
+                              void breakout({
+                                action: "assign",
+                                userId: student.userId,
+                                room: event.target.value === "main" ? null : Number(event.target.value),
+                              })
+                            }
+                          >
+                            <option value="main">{t("Main")}</option>
+                            {rooms.map((number) => (
+                              <option key={number} value={number}>
+                                {t("Room {number}", { number })}
+                              </option>
+                            ))}
+                          </select>
                         </li>
                       ))}
                     </ul>
-                  </>
-                ) : (
-                  <>
-                    {rooms.length === 0 ? (
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2">
-                          {t("Rooms")}
-                          <input
-                            type="number"
-                            min={1}
-                            max={maxBreakoutRooms}
-                            value={roomCount}
-                            onChange={(event) => setRoomCount(Number(event.target.value))}
-                            className="w-16 rounded bg-neutral-800 px-2 py-1"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className={active}
-                          disabled={busy}
-                          onClick={async () => {
-                            await breakout({ action: "open", count: roomCount });
-                            await breakout({ action: "split" });
-                          }}
-                        >
-                          {t("Open rooms and split the class")}
-                        </button>
-                        <p className="text-xs text-neutral-400">
-                          {t(
-                            "Students who are here are dealt evenly into the rooms. You can move anyone afterwards. Breakout rooms are not recorded."
-                          )}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap gap-2">
-                          {["main", ...rooms.map((number) => `b${number}`)].map((key) => (
-                            <button
-                              key={key}
-                              type="button"
-                              disabled={status !== "connected"}
-                              className={key === roomKey ? active : idle}
-                              onClick={() => visit(key)}
-                            >
-                              {key === roomKey
-                                ? t("In {room}", { room: roomLabel(key, t) })
-                                : t("Visit {room}", { room: roomLabel(key, t) })}
-                            </button>
-                          ))}
-                        </div>
-                        <ul className="space-y-1">
-                          {students.map((student) => (
-                            <li key={student.userId} className="flex items-center gap-2">
-                              <span
-                                className={`h-2 w-2 shrink-0 rounded-full ${student.connectedIn ? "bg-emerald-400" : "bg-neutral-700"}`}
-                                title={student.connectedIn ? t("In the class") : t("Not in the class")}
-                              />
-                              <span className="min-w-0 flex-1 truncate">{student.name}</span>
-                              <select
-                                aria-label={t("Room for {name}", { name: student.name })}
-                                className="rounded bg-neutral-800 px-1 py-1 text-xs"
-                                disabled={busy}
-                                value={student.assigned ?? "main"}
-                                onChange={(event) =>
-                                  void breakout({
-                                    action: "assign",
-                                    userId: student.userId,
-                                    room: event.target.value === "main" ? null : Number(event.target.value),
-                                  })
-                                }
-                              >
-                                <option value="main">{t("Main")}</option>
-                                {rooms.map((number) => (
-                                  <option key={number} value={number}>
-                                    {t("Room {number}", { number })}
-                                  </option>
-                                ))}
-                              </select>
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={idle} disabled={busy} onClick={() => void breakout({ action: "split" })}>
-                            {t("Shuffle")}
-                          </button>
-                          <button type="button" className={danger} disabled={busy} onClick={() => void breakout({ action: "close" })}>
-                            {t("Close rooms")}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={idle} disabled={busy} onClick={() => void breakout({ action: "split" })}>
+                        {t("Shuffle")}
+                      </button>
+                      <button type="button" className={danger} disabled={busy} onClick={() => void breakout({ action: "close" })}>
+                        {t("Close rooms")}
+                      </button>
+                    </div>
+                  </div>
                 )}
-              </div>
+              </>
             )}
           </aside>
         ) : null}
-        {/* Keep an opened editor alive when switching to chat or people. */}
-        {exercisesVisited ? (
-          <aside
-            id="meeting-exercises-panel"
-            aria-label={t("Class exercises")}
-            className={`${panel !== "exercises" || boardMax ? "hidden" : "flex"} min-h-0 min-w-0 shrink-0 basis-[64%]
-              select-text flex-col overflow-hidden border-t border-neutral-800 bg-[var(--background)] text-[var(--foreground)]
-              lg:w-[min(47%,42rem)] lg:basis-auto lg:border-l lg:border-t-0`}
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
-              <h2 className="min-w-0 truncate text-sm font-semibold">{t("Class exercises")}</h2>
-              <button type="button" className="shrink-0 rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20" onClick={() => setPanel(null)}>
-                {t("Close panel")}
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <MeetingExercises classId={classId} staff={staff} />
-            </div>
+
+        {chatOpen && !boardMax ? (
+          <aside className="flex w-80 shrink-0 select-text flex-col border-l border-neutral-800 bg-[var(--background)] text-[var(--foreground)] max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10">
+            <CourseChat courseId={info.courseId} variant="panel" />
           </aside>
         ) : null}
       </div>
 
-      <footer className={`${boardMax ? "hidden" : "flex"} shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-neutral-800 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}>
+      <footer className={`${boardMax ? "hidden" : "flex"} flex-wrap items-center justify-center gap-2 border-t border-neutral-800 px-3 py-2`}>
         {discreet ? (
           <span className="text-xs text-neutral-400">{t("Watching discreetly")}</span>
         ) : companion ? (
@@ -805,9 +757,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
             <button
               type="button"
               className={panel === "rooms" ? active : idle}
-              aria-expanded={panel === "rooms"}
-              aria-controls={panel === "rooms" ? "meeting-panel" : undefined}
-              onClick={() => togglePanel("rooms")}
+              onClick={() => setPanel(panel === "rooms" ? null : "rooms")}
             >
               {t("Breakout rooms")}
             </button>
@@ -819,27 +769,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
         <button
           type="button"
           className={panel === "people" ? active : idle}
-          aria-expanded={panel === "people"}
-          aria-controls={panel === "people" ? "meeting-panel" : undefined}
-          onClick={() => togglePanel("people")}
+          onClick={() => setPanel(panel === "people" ? null : "people")}
         >
           {t("People ({count})", { count: media.people.length })}
         </button>
-        <button type="button" className={panel === "chat" ? active : idle} aria-expanded={panel === "chat"}
-          aria-controls={panel === "chat" ? "meeting-panel" : undefined} onClick={() => togglePanel("chat")}>
+        <button type="button" className={chatOpen ? active : idle} onClick={() => setChatOpen(!chatOpen)}>
           {t("Chat")}
         </button>
-        <button type="button" className={panel === "exercises" ? active : idle} aria-label={t("Class exercises")}
-          aria-expanded={panel === "exercises"} aria-controls={exercisesVisited ? "meeting-exercises-panel" : undefined}
-          onClick={() => togglePanel("exercises")}>
-          {t("Class exercises")}
-          {exerciseUnread ? (
-            <span aria-hidden="true" className="ml-1.5 rounded bg-emerald-500/30 px-1.5 py-0.5 text-xs text-emerald-100">
-              {t("New exercise")}
-            </span>
-          ) : null}
-        </button>
-        <span role="status" className="sr-only">{exerciseUnread ? t("New exercise") : ""}</span>
         <button type="button" className={danger} onClick={leave}>
           {t("Leave")}
         </button>
