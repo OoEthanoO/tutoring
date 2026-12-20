@@ -15,7 +15,7 @@ export default function PythonPractice() {
     setCode(next);
     try {sessionStorage.setItem("yanlearn.practice",next);} catch {}
   }
-  return <main className="mx-auto min-h-screen max-w-5xl space-y-6 px-4 py-8 pb-16 text-[var(--foreground)] sm:px-6">
+  return <main className="mx-auto min-h-screen max-w-[96rem] space-y-4 px-4 py-5 [&_.cm-scroller]:!min-h-[55dvh] pb-16 text-[var(--foreground)] sm:px-6">
     <nav><Link className="text-lg font-semibold" href="/">YanLearn</Link></nav>
     <header className="space-y-2">
       <h1 className="text-3xl font-semibold">{t("Python practice")}</h1>

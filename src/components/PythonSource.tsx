@@ -27,8 +27,8 @@ export default function PythonSource(props:Props) {
         ...(filename.endsWith(".py")?[python(),bracketMatching(),closeBrackets(),autocompletion()]:[]),
         keymap.of([{key:"Mod-Enter",run:()=>{current.current.run();return true;}},...closeBracketsKeymap,...completionKeymap,indentWithTab,...defaultKeymap,...historyKeymap]),
         oneDark,EditorView.theme({
-          "&":{fontSize:"14px",backgroundColor:"#141c29"},
-          ".cm-scroller":{overflow:"auto",minHeight:"13rem",maxHeight:"min(50dvh,32rem)",fontFamily:"ui-monospace, Menlo, monospace",lineHeight:"1.65"},
+          "&":{fontSize:"clamp(15px,1.2vw,18px)",backgroundColor:"#141c29"},
+          ".cm-scroller":{overflow:"auto",minHeight:"clamp(18rem,40dvh,42rem)",maxHeight:"65dvh",fontFamily:"ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",lineHeight:"1.65"},
           ".cm-content":{padding:"12px 0"}, ".cm-gutters":{backgroundColor:"#141c29",color:"#95a3b8"},
           ".cm-line":{padding:"0 12px"}, ".cm-activeLine, .cm-activeLineGutter":{backgroundColor:"#213044"},
         }),

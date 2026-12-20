@@ -84,6 +84,10 @@ it("retains unsent code and the same editor node when switching panels", async (
   await click("Class exercises");
   const editor = container.querySelector<HTMLTextAreaElement>("[aria-label='Exercise editor']")!;
   editor.value = "print('a tuple')";
+  await click("Expand editor");
+  expect(container.querySelector("main")?.classList.contains("hidden")).toBe(true);
+  expect(container.querySelector("footer")?.classList.contains("hidden")).toBe(false);
+  await click("Show class");
   await click("Chat");
   expect(editor.closest("aside")?.classList.contains("hidden")).toBe(true);
   await click("Class exercises");

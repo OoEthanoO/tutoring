@@ -276,6 +276,8 @@ const zh: Record<string, string> = {
   "Stop camera": "关闭摄像头",
   "Camera": "摄像头",
   "Stop sharing": "停止共享",
+  "Expand editor": "展开编辑器",
+  "Show class": "显示课堂",
   "Fit": "适应屏幕",
   "Left window": "左侧窗口",
   "Right window": "右侧窗口",

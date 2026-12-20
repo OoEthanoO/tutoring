@@ -77,6 +77,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [boardSignal, setBoardSignal] = useState(0);
   const [panel, setPanel] = useState<"chat" | "people" | "rooms" | "exercises" | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [exercisesVisited, setExercisesVisited] = useState(false);
   const [exerciseUnread, setExerciseUnread] = useState(false);
   const panelRef = useRef<typeof panel>(null);
@@ -500,7 +501,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${boardMax ? "p-2" : "p-3"}`}>
+        <main className={`${expanded && panel === "exercises" && !boardMax ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col ${boardMax ? "p-2" : "p-3"}`}>
           {staff && boardOpen ? (
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               {boardColours.map((value) => (
@@ -744,12 +745,14 @@ export default function MeetRoom({ classId }: { classId: string }) {
           <aside
             id="meeting-exercises-panel"
             aria-label={t("Class exercises")}
-            className={`${panel !== "exercises" || boardMax ? "hidden" : "flex"} min-h-0 min-w-0 shrink-0 basis-[64%]
+            className={`${panel !== "exercises" || boardMax ? "hidden" : "flex"} min-h-0 min-w-0 shrink-0 ${expanded ? "basis-full w-full" : "basis-[72%] lg:w-[min(50%,48rem)] lg:basis-auto"}
               select-text flex-col overflow-hidden border-t border-neutral-800 bg-[var(--background)] text-[var(--foreground)]
-              lg:w-[min(47%,42rem)] lg:basis-auto lg:border-l lg:border-t-0`}
+              lg:border-l lg:border-t-0`}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
               <h2 className="min-w-0 truncate text-sm font-semibold">{t("Class exercises")}</h2>
+              <button type="button" className="ml-auto rounded border border-[var(--border)] px-2 py-1 text-xs" aria-pressed={expanded}
+                onClick={()=>setExpanded(value=>!value)}>{t(expanded ? "Show class" : "Expand editor")}</button>
               <button type="button" className="shrink-0 rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20" onClick={() => setPanel(null)}>
                 {t("Close panel")}
               </button>
