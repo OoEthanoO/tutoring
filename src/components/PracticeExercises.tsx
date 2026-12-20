@@ -142,7 +142,7 @@ export default function PracticeExercises() {
             : t("Practice submissions are closed.")}</p>
           {eligible && <>
             <PythonWorkbench key={`${question.id}:${attempts.length}`} code={code} onCodeChange={setCode} onValidationChange={setValidation} />
-            {!allowErrors && !ran && <p className="text-sm text-[var(--muted)]">{t("Run this code without Python errors before submitting, or enable the tutor override.")}</p>}
+            {!allowErrors && !ran && <p className="text-sm text-[var(--muted)]">{t("Run your current draft without Python errors to submit.")}</p>}
             <button className={button} type="button" disabled={!canSubmit} onClick={submit}>
               {attempts.length ? t("Resubmit practice code") : t("Submit practice code")}
             </button>

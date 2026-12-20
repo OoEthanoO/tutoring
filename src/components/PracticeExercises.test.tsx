@@ -63,6 +63,10 @@ describe("practice Python exercises", () => {
     await set("Paste one Python question","Use a loop\nthen print the total.");
     await click("Publish practice question");
     expect(student().textContent).toContain("Use a loop\nthen print the total.");
+    const guidance = "Run your current draft without Python errors to submit.";
+    expect(student().textContent).toContain(guidance);
+    expect(student().textContent).not.toMatch(/override/i);
+    expect(student().querySelector('input[type="checkbox"]')).toBeNull();
     await set("Test Python code","print(");
     await click("Test run");
     expect(button("Submit practice code").disabled).toBe(true);
@@ -71,6 +75,8 @@ describe("practice Python exercises", () => {
     const override = tutor().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => override.click());
     await click("Practice student view");
+    expect(student().textContent).not.toContain(guidance);
+    expect(button("Submit practice code").disabled).toBe(false);
     await click("Submit practice code");
     expect(student().textContent).toContain("submitted for review");
     expect(button("Approve practice attempt").disabled).toBe(false);

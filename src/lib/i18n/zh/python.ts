@@ -47,7 +47,6 @@ const zh: Record<string, string> = {
   "The practice question will appear here when you publish it.": "发布后，练习题会显示在这里。",
   "Practice time left: {time}": "练习剩余时间：{time}",
   "Practice submissions are closed.": "练习提交已关闭。",
-  "Run this code without Python errors before submitting, or enable the tutor override.": "提交前请先运行代码，确保没有 Python 错误。导师也可以允许带错误的提交。",
   "Resubmit practice code": "重新提交练习代码",
   "Submit practice code": "提交练习代码",
   "Practice attempt approved.": "练习提交已通过。",
