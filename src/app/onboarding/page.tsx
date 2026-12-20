@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { broadcastAuthChange } from "@/lib/authClient";
-import { exerciseReturnTo } from "@/lib/classExercises";
+import { loginReturnTo } from "@/lib/courseLinks";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import LanguageToggle from "@/lib/i18n/LanguageToggle";
 
@@ -44,7 +44,7 @@ export default function OnboardingPage() {
     broadcastAuthChange();
     setStatus(t("Thanks! Your profile is updated."));
     setIsSubmitting(false);
-    router.replace(exerciseReturnTo(new URLSearchParams(window.location.search).get("next")));
+    router.replace(loginReturnTo(new URLSearchParams(window.location.search).get("next")));
   };
 
   return (

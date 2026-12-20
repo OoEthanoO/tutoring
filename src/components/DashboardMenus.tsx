@@ -152,6 +152,7 @@ export default function DashboardMenus() {
       if (!opts?.keepDeepLinkParams) {
         params.delete("event_id");
         params.delete("form_id");
+        params.delete("course_id");
       }
       // The open chat channel only means something on the Chat tab.
       if (key !== "chat") {
@@ -607,7 +608,7 @@ export default function DashboardMenus() {
       </div>
 
       {activeMenu === "home" ? <HomeMenu onOpenTeamTab={() => navigateToMenu("our_team")} onOpenCourses={() => navigateToMenu("all_courses")} /> : null}
-      {activeMenu === "all_courses" ? <CoursesMenu /> : null}
+      {activeMenu === "all_courses" ? <CoursesMenu initialCourseId={searchParams.get("course_id")} /> : null}
       {activeMenu === "all_courses_table" ? <AllCoursesTableMenu /> : null}
       {activeMenu === "our_team" ? <OurTeamMenu /> : null}
       {activeMenu === "enrolled_courses" ? <EnrolledCoursesMenu /> : null}

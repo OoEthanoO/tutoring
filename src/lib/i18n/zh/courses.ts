@@ -11,6 +11,11 @@ const zh: Record<string, string> = {
   "Course": "课程",
 
   // Courses list (CoursesMenu)
+  "Sign in to apply": "登录后报名",
+  "Copy course link": "复制课程链接",
+  "Course link copied": "课程链接已复制",
+  "Course link": "课程链接",
+  "This course is no longer listed. Browse the other courses below.": "该课程已下架，请浏览下方的其他课程。",
   "Tutor Hidden": "导师已隐藏",
   "Not Determined": "待定",
   "{first} and {second}": "{first} 和 {second}",

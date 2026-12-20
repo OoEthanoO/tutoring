@@ -4,10 +4,10 @@ import LoginPageClient from "@/components/LoginPageClient";
 import { getSessionUser } from "@/lib/authServer";
 import { isFounder, resolveUserRole } from "@/lib/roles";
 import { getMaintenanceMode } from "@/lib/siteSettings";
-import { exerciseReturnTo } from "@/lib/classExercises";
+import { loginReturnTo } from "@/lib/courseLinks";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const returnTo = exerciseReturnTo((await searchParams).next);
+  const returnTo = loginReturnTo((await searchParams).next);
   const cookieStore = await cookies();
   const token = cookieStore.get("session")?.value;
   const user = await getSessionUser(token);

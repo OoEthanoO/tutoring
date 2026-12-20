@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from "react-dom";
 import { ClientUser, getCurrentUser, onAuthChange } from "@/lib/authClient";
 import { setHasUnsavedData } from "@/lib/unsavedData";
+import { coursePath } from "@/lib/courseLinks";
 import { classEndMs } from "@/lib/classTiming";
 import { MarkdownText } from "@/lib/parseMarkdown";
 import { useNotification } from "./Notification";
@@ -245,12 +246,52 @@ function CourseSection({
   );
 }
 
-export default function CoursesMenu() {
+function CourseLink({ id }: { id: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [manualLink, setManualLink] = useState("");
+  const copy = async () => {
+    const url = new URL(coursePath(id), window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setManualLink("");
+    } catch {
+      setManualLink(url);
+    }
+  };
+  return (
+    <div className="min-w-0">
+      <button type="button" onClick={copy} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-[var(--foreground)] hover:underline">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4">
+          <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
+        </svg>
+        <span aria-live="polite">{copied ? t("Course link copied") : t("Copy course link")}</span>
+      </button>
+      {manualLink && (
+        <input readOnly autoFocus aria-label={t("Course link")} value={manualLink}
+          onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()}
+          className="block w-full rounded border border-[var(--border)] p-2 text-sm" />
+      )}
+    </div>
+  );
+}
+
+export default function CoursesMenu({ initialCourseId = null }: { initialCourseId?: string | null }) {
   const { t, locale } = useI18n();
   const [user, setUser] = useState<ClientUser | null>(null);
   const userId = user?.id ?? null;
   const [courses, setCourses] = useState<Course[]>([]);
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [selectedId, setSelectedId] = useState(initialCourseId);
+  const selectedCourse = courses.find(course => course.id === selectedId) ?? null;
+  const setSelectedCourse = (course: Course | null) => {
+    setSelectedId(course?.id ?? null);
+    const url = new URL(window.location.href);
+    if (course) url.searchParams.set("course_id", course.id);
+    else url.searchParams.delete("course_id");
+    window.history.replaceState(null, "", url);
+  };
+  const protectApplication = Boolean(userId && selectedCourse);
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [hasOpenedDonationLink, setHasOpenedDonationLink] = useState(false);
   const [hasSentPayment, setHasSentPayment] = useState(false);
@@ -283,9 +324,9 @@ export default function CoursesMenu() {
   const backdropClickedRef = useRef(false);
 
   useEffect(() => {
-    setHasUnsavedData("courses-menu", selectedCourse !== null);
+    setHasUnsavedData("courses-menu", protectApplication);
     return () => setHasUnsavedData("courses-menu", false);
-  }, [selectedCourse]);
+  }, [protectApplication]);
 
   useEffect(() => {
     if (selectedCourse && modalScrollRef.current) {
@@ -309,7 +350,7 @@ export default function CoursesMenu() {
   }, [selectedCourse]);
 
   useEffect(() => {
-    if (!selectedCourse) {
+    if (!protectApplication) {
       return;
     }
 
@@ -322,7 +363,7 @@ export default function CoursesMenu() {
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [selectedCourse]);
+  }, [protectApplication]);
 
   useEffect(() => {
     const load = async () => {
@@ -523,7 +564,10 @@ export default function CoursesMenu() {
     [subjectFilter, openOnly, query, isFullCourse, isFounderUser, hideTutorNames]
   );
   const shownAvailable = useMemo(() => availableCourses.filter(matchesFilters), [availableCourses, matchesFilters]);
-  const shownUpcoming = useMemo(() => upcomingCourses.filter(matchesFilters), [upcomingCourses, matchesFilters]);
+  const shownUpcoming = useMemo(
+    () => (openOnly ? [] : upcomingCourses.filter(matchesFilters)),
+    [upcomingCourses, matchesFilters, openOnly]
+  );
   // "Spots available" is about joining, and a finished course can't be joined.
   const shownCompleted = useMemo(
     () => (openOnly ? [] : completedCourses.filter(matchesFilters)),
@@ -606,6 +650,9 @@ export default function CoursesMenu() {
         </div>
       ) : null}
 
+      {selectedId && !selectedCourse && !isLoadingCourses && courses.length > 0 && status.type !== "error" && (
+        <p role="status" className="text-sm text-[var(--muted)]">{t("This course is no longer listed. Browse the other courses below.")}</p>
+      )}
       {!isLoadingCourses && courses.length > 0 ? (
         <div className="space-y-3">
           <div className="relative">
@@ -755,6 +802,7 @@ export default function CoursesMenu() {
           }}
         >
           <div
+            role="dialog" aria-modal="true" aria-labelledby="course-detail-title"
             className="w-full md:w-[50vw] max-h-full flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden min-h-0"
             onClick={(e) => e.stopPropagation()}
           >
@@ -771,7 +819,7 @@ export default function CoursesMenu() {
                     {t(courseSubject(selectedCourse.title).label)}
                     {selectedCourse.grade_level ? ` · ${t("Grade {grade}", { grade: selectedCourse.grade_level })}` : ""}
                   </p>
-                  <h3 className="overflow-x-auto whitespace-nowrap text-lg font-semibold leading-snug text-[var(--foreground)] sm:text-xl">
+                  <h3 id="course-detail-title" className="break-words text-lg font-semibold leading-snug text-[var(--foreground)] sm:text-xl">
                     {selectedCourse.title}
                   </h3>
                   <p className="text-sm text-[var(--muted)]">
@@ -799,6 +847,7 @@ export default function CoursesMenu() {
                   <button
                     onClick={() => setSelectedCourse(null)}
                     className="rounded-full bg-[var(--surface)] p-2 text-[var(--muted)] transition hover:bg-[var(--border)] hover:text-[var(--foreground)]"
+                    autoFocus
                     aria-label={t("Close course details")}
                   >
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -968,7 +1017,7 @@ export default function CoursesMenu() {
                 )
               )}
 
-              {!isEnrollmentClosed && (
+              {!isGuest && !isEnrollmentClosed && (
                 <StudentApplicationForm
                   initialGrade={user?.grade}
                   initialSchool={user?.school}
@@ -1024,6 +1073,19 @@ export default function CoursesMenu() {
               )}
 
               </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-3 sm:px-6">
+              <CourseLink key={selectedCourse.id} id={selectedCourse.id} />
+              {isGuest && !isEnrollmentClosed && (
+                isFullCourse(selectedCourse) ? (
+                  <span className="text-sm text-[var(--muted)]">{t("Course Full")}</span>
+                ) : (
+                  <a href={`/login?next=${encodeURIComponent(coursePath(selectedCourse.id))}`}
+                    className="inline-flex min-h-10 items-center rounded-full bg-[var(--foreground)] px-4 text-sm font-semibold text-[var(--background)] hover:opacity-90">
+                    {t("Sign in to apply")}
+                  </a>
+                )
+              )}
             </div>
           </div>
         </div>
