@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ExercisePanel from "./ExercisePanel";
 import PracticeExercises from "@/components/PracticeExercises";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
@@ -60,6 +61,7 @@ export default function PracticeRoom() {
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const [panel, setPanel] = useState<"checklist" | "exercises" | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [exercisesVisited, setExercisesVisited] = useState(false);
   const [notice, setNotice] = useState("");
   const [room, setRoom] = useState<Room | null>(null);
@@ -388,7 +390,7 @@ export default function PracticeRoom() {
         </div>
       </header> : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <main className={`min-h-0 min-w-0 flex-1 ${room ? "p-3" : ""}`}>
+        <main className={`${expanded && panel === "exercises" ? "hidden" : ""} min-h-0 min-w-0 flex-1 ${room ? "p-3" : ""}`}>
           {room ? <Stage media={media} board={noBoard} allowScreenFullscreen showScreenDimensions /> : lobby}
         </main>
         {room && panel === "checklist" ? (
@@ -410,19 +412,12 @@ export default function PracticeRoom() {
           </p>
         </aside>
         ) : null}
-        {exercisesVisited ? (
-          <aside id="practice-exercises" aria-label={t("Class exercises")}
-            className={`${panel === "exercises" ? "flex" : "hidden"} min-h-0 min-w-0 shrink-0 basis-[62%]
-              flex-col overflow-hidden border-t border-neutral-800 bg-[var(--background)] text-[var(--foreground)]
-              lg:w-[min(48%,42rem)] lg:basis-auto lg:border-l lg:border-t-0`}>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
-              <h2 className="text-sm font-semibold">{t("Class exercises")}</h2>
-              <button type="button" className="rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20"
-                onClick={() => setPanel(null)}>{t("Close panel")}</button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto"><PracticeExercises /></div>
-          </aside>
-        ) : null}
+        {exercisesVisited && (
+          <ExercisePanel id="practice-exercises" visible={panel === "exercises"} expanded={expanded}
+            onToggle={() => setExpanded(value => !value)} onClose={() => setPanel(null)}>
+            <PracticeExercises />
+          </ExercisePanel>
+        )}
       </div>
       {room && notice ? <p className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{notice}</p> : null}
       {room && recordingNotice ? <p role="status" className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{recordingNotice}</p> : null}

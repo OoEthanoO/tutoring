@@ -57,6 +57,12 @@ it("opens local exercises without a media connection and retains drafts through 
   await click("Start the test");
   expect(container.querySelector('[aria-label="Mock exercise editor"]')).toBe(editor);
   expect(container.querySelector("aside")?.parentElement?.nextElementSibling?.tagName).toBe("FOOTER");
+  await click("Expand editor");
+  expect(editor.closest("aside")?.classList.contains("w-full")).toBe(true);
+  expect(container.querySelector("main")?.classList.contains("hidden")).toBe(true);
+  expect(container.querySelector("footer")?.classList.contains("hidden")).toBe(false);
+  await click("Show class");
+  expect(editor.closest("aside")?.classList.contains("lg:w-[70%]")).toBe(true);
   await click("Checklist");
   expect(editor.closest("aside")?.classList.contains("hidden")).toBe(true);
   await click("Class exercises");

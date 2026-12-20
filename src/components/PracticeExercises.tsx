@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ExerciseCodeReview, ExerciseCommentEditor } from "@/components/ExerciseCodeReview";
 import PythonWorkbench from "@/components/PythonWorkbench";
 import { exerciseCommentsValid, type ExerciseCodeComment } from "@/lib/classExercises";
@@ -19,6 +19,11 @@ type Attempt = { answer: string; feedback: string; comments: ExerciseCodeComment
 export default function PracticeExercises() {
   const { t } = useI18n();
   const id = useId();
+  const [studentView, setStudentView] = useState(false);
+  const switcher = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    switcher.current?.scrollIntoView?.({ block: "nearest" });
+  }, [studentView]);
   const [prompt, setPrompt] = useState("");
   const [question, setQuestion] = useState<Question | null>(null);
   const [code, setCode] = useState("");
@@ -55,6 +60,7 @@ export default function PracticeExercises() {
 
   function publish() {
     if (!prompt.trim()) return;
+    setStudentView(true);
     setQuestion(previous => ({ id: (previous?.id ?? 0) + 1, prompt }));
     setPrompt("");
     setCode("");
@@ -69,6 +75,7 @@ export default function PracticeExercises() {
 
   function submit() {
     if (!canSubmit || Date.now() >= deadline) return;
+    setStudentView(false);
     setAttempts(previous => !previous.length || previous.at(-1)?.status === "returned"
       ? [...previous, { answer: code, feedback: "", comments: [], status: "pending" }]
       : previous);
@@ -81,6 +88,7 @@ export default function PracticeExercises() {
       setReviewError(t("Select complete characters before adding a code comment."));
       return;
     }
+    setStudentView(true);
     setAttempts(previous => previous.at(-1)?.status === "pending"
       ? [...previous.slice(0, -1), { ...latest, status, feedback: feedback.trim(), comments }]
       : previous);
@@ -89,14 +97,17 @@ export default function PracticeExercises() {
     setComments([]);
   }
 
-  return <section className="min-w-0 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-[var(--foreground)] sm:p-4" aria-label={t("Practice Python exercises")}>
-    <header className="space-y-1">
-      <h2 className="text-lg font-semibold">{t("Practice Python exercises")}</h2>
-      <p className="text-sm text-[var(--muted)]">{t("Try both sides of an exercise on this device. Nothing is saved, graded, or sent to a real class.")}</p>
-    </header>
-    <div className="grid grid-cols-1 gap-3 min-[1150px]:grid-cols-2">
-      <section className={card} aria-label={t("Practice tutor view")}>
-        <h3 className="font-semibold">{t("Practice tutor view")}</h3>
+  return <section className="min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" aria-label={t("Practice Python exercises")}>
+    <div ref={switcher} className="flex flex-wrap gap-1" role="group" aria-label={t("Practice Python exercises")}>
+      {[false, true].map(student => <button type="button" key={String(student)} aria-pressed={studentView === student}
+        className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-[var(--surface-muted)] aria-pressed:bg-emerald-700 aria-pressed:text-white"
+        onClick={() => setStudentView(student)}>
+        {t(student ? "Practice student view" : "Practice tutor view")}
+      </button>)}
+    </div>
+    {!question && <p className="text-sm text-[var(--muted)]">{t("Try both sides of an exercise on this device. Nothing is saved, graded, or sent to a real class.")}</p>}
+    <div className="min-w-0">
+      <section hidden={studentView} className={card} aria-label={t("Practice tutor view")}>
         <div className="space-y-2">
           <label htmlFor={id+"prompt"} className="block text-sm font-medium">{t("Paste one Python question")}</label>
           <textarea id={id+"prompt"} className={field} rows={3} maxLength={16000} value={prompt} onChange={event => setPrompt(event.target.value)} />
@@ -123,8 +134,7 @@ export default function PracticeExercises() {
           </div>
         </div>}
       </section>
-      <section className={card} aria-label={t("Practice student view")}>
-        <h3 className="font-semibold">{t("Practice student view")}</h3>
+      <section hidden={!studentView} className={card} aria-label={t("Practice student view")}>
         {!question ? <p className="text-sm text-[var(--muted)]">{t("The practice question will appear here when you publish it.")}</p> : <>
           <p className="whitespace-pre-wrap break-words rounded-lg bg-[var(--surface-muted)] p-2 text-sm">{question.prompt}</p>
           <p className="text-sm text-[var(--muted)]">{open

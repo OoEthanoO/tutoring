@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ExercisePanel from "./ExercisePanel";
 import { Room, RoomEvent } from "livekit-client";
 import CourseChat from "@/components/chat/CourseChat";
 import { lazy, Suspense } from "react";
@@ -740,29 +741,14 @@ export default function MeetRoom({ classId }: { classId: string }) {
           </aside>
         ) : null}
         {/* Keep an opened editor alive when switching to chat or people. */}
-        {exercisesVisited ? (
-          <aside
-            id="meeting-exercises-panel"
-            aria-label={t("Class exercises")}
-            className={`${panel !== "exercises" || boardMax ? "hidden" : "flex"} min-h-0 min-w-0 shrink-0 ${expanded ? "basis-full w-full" : "basis-[72%] lg:w-[min(50%,48rem)] lg:basis-auto"}
-              select-text flex-col overflow-hidden border-t border-neutral-800 bg-[var(--background)] text-[var(--foreground)]
-              lg:border-l lg:border-t-0`}
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
-              <h2 className="min-w-0 truncate text-sm font-semibold">{t("Class exercises")}</h2>
-              <button type="button" className="ml-auto rounded border border-[var(--border)] px-2 py-1 text-xs" aria-pressed={expanded}
-                onClick={()=>setExpanded(value=>!value)}>{t(expanded ? "Show class" : "Expand editor")}</button>
-              <button type="button" className="shrink-0 rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20" onClick={() => setPanel(null)}>
-                {t("Close panel")}
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <Suspense fallback={<p className="p-3" role="status">Loading exercises…</p>}>
-                <MeetingExercises classId={classId} staff={staff} />
-              </Suspense>
-            </div>
-          </aside>
-        ) : null}
+        {exercisesVisited && (
+          <ExercisePanel id="meeting-exercises-panel" visible={panel === "exercises" && !boardMax} expanded={expanded}
+            onToggle={() => setExpanded(value => !value)} onClose={() => setPanel(null)}>
+            <Suspense fallback={<p className="p-3" role="status">Loading exercises…</p>}>
+              <MeetingExercises classId={classId} staff={staff} />
+            </Suspense>
+          </ExercisePanel>
+        )}
       </div>
 
       <footer className={`${boardMax ? "hidden" : "flex"} shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-neutral-800 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}>

@@ -67,8 +67,10 @@ describe("practice Python exercises", () => {
     await click("Test run");
     expect(button("Submit practice code").disabled).toBe(true);
 
+    await click("Practice tutor view");
     const override = tutor().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => override.click());
+    await click("Practice student view");
     await click("Submit practice code");
     expect(student().textContent).toContain("submitted for review");
     expect(button("Approve practice attempt").disabled).toBe(false);
@@ -89,7 +91,9 @@ describe("practice Python exercises", () => {
     expect(student().textContent).toContain("Close the call before retrying.");
     expect(student().textContent).toContain("Check your parentheses.");
 
+    await click("Practice tutor view");
     await act(async () => override.click());
+    await click("Practice student view");
     await set("Test Python code","print(42)");
     expect(button("Resubmit practice code").disabled).toBe(true);
     await click("Test run");
@@ -101,11 +105,32 @@ describe("practice Python exercises", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("gives each role the whole panel and preserves the editor when switching roles", async () => {
+    expect(student().hasAttribute("hidden")).toBe(true);
+    await set("Paste one Python question","Print a number");
+    await click("Publish practice question");
+    expect(tutor().hasAttribute("hidden")).toBe(true);
+    expect(student().hasAttribute("hidden")).toBe(false);
+    await set("Test Python code","print(3)");
+    const editor = textarea("Test Python code");
+    await click("Practice tutor view");
+    expect(student().hasAttribute("hidden")).toBe(true);
+    await click("Practice student view");
+    expect(textarea("Test Python code")).toBe(editor);
+    expect(editor.value).toBe("print(3)");
+    await click("Test run");
+    await click("Submit practice code");
+    expect(tutor().hasAttribute("hidden")).toBe(false);
+    await click("Approve practice attempt");
+    expect(student().hasAttribute("hidden")).toBe(false);
+  });
+
   it("closes on expiry and can reopen the same pasted question", async () => {
     await set("Paste one Python question","Print the sum");
     await click("Publish practice question");
     await act(async () => { await vi.advanceTimersByTimeAsync(180000); });
     expect(student().textContent).toContain("Practice submissions are closed.");
+    await click("Practice tutor view");
     await click("Reopen practice submissions");
     expect(student().textContent).toContain("Print the sum");
     expect(student().textContent).toContain("Practice time left: 3:00");

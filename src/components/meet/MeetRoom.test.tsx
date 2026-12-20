@@ -101,6 +101,13 @@ it("opens a new student exercise once and notifies without replacing another pan
   fixture.currentExerciseId = "exercise-1";
   await refresh();
   expect(button("Class exercises")?.getAttribute("aria-expanded")).toBe("true");
+  const panel = container.querySelector("#meeting-exercises-panel")!;
+  expect(panel.classList.contains("lg:w-[70%]")).toBe(true);
+  await click("Expand editor");
+  expect(panel.classList.contains("w-full")).toBe(true);
+  expect(container.querySelector("footer")?.classList.contains("hidden")).toBe(false);
+  await click("Show class");
+  expect(container.querySelector("main")?.classList.contains("hidden")).toBe(false);
   await click("Close panel");
   await refresh();
   expect(button("Class exercises")?.getAttribute("aria-expanded")).toBe("false");

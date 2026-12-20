@@ -15,7 +15,7 @@ The execution time limit pauses while students type. The class deadline continue
 
 ## Test classroom
 
-Open **[/meet/test](https://learn.ethanyanxu.com/meet/test)** → **Class exercises** to rehearse the paste, run, submit, comment, return and resubmit flow independently of the database. Practice attempts stay in the current tab. Sign into YanLearn on a second device with the same account and join as a companion to try annotating the primary device's share. The test room never sends Discord messages or touches live exercise submissions.
+Open **[/meet/test](https://learn.ethanyanxu.com/meet/test)** → **Class exercises** to rehearse the paste, run, submit, comment, return and resubmit flow independently of the database. The practice room switches between the tutor and student views as you publish, submit, and return work. Use the two view buttons to switch manually. In either room, **Expand editor** uses the full meeting width while keeping call controls available. **Show class** restores the video alongside the exercise. Practice attempts stay in the current tab. Sign into YanLearn on a second device with the same account and join as a companion to try annotating the primary device's share. The test room never sends Discord messages or touches live exercise submissions.
 
 ## Using Recorder
 
