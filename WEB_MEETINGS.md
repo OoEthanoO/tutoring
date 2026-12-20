@@ -113,10 +113,17 @@ level bar, "Record 5 seconds" (plays back what the microphone sends, echo cancel
 included), a test sound, the camera and screen sharing. Each account has its own room,
 `practice_<userId>` (`practiceRoomName` in `meetRules.ts`), so nobody meets anyone else;
 opening the page on a second device of the same account shows and plays the first, as
-a class would. The pass (`issuePracticeToken`, `api/meet/test`) lasts an hour, may
-send a camera, microphone and screen but never data, and the room closes a minute
-after the last device leaves and holds at most 4. Nothing touches the database: no
-session, attendance or recording.
+a class would. The pass (`issuePracticeToken`, `api/meet/test`) lasts an hour
+and permits annotation data in this account-only room. For two-device rehearsal,
+join on the Mac normally; on the second device, select the silent annotation
+option before joining. That companion can view and draw but cannot publish
+microphone, camera or screen media. The resolution badge reports the decoded
+video on the device viewing the share. The room closes a minute after the last
+device leaves and holds at most four; there is no class attendance or recording.
+
+**Class exercises** in the practice room starts a browser-local tutor/student
+simulation. It works before connecting to media and does not publish into a real
+lesson or store actual submissions or feedback on the server.
 
 ## Recording
 

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import PracticeExercises from "@/components/PracticeExercises";
+import { useScreenShareInk } from "@/components/meet/useScreenShareInk";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
 import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
@@ -58,6 +60,9 @@ export default function PracticeRoom() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
+  const [companion, setCompanion] = useState(false);
+  const [panel, setPanel] = useState<"checklist" | "exercises" | null>(null);
+  const [exercisesVisited, setExercisesVisited] = useState(false);
   const [notice, setNotice] = useState("");
   const [room, setRoom] = useState<Room | null>(null);
   const [level, setLevel] = useState(0);
@@ -71,6 +76,7 @@ export default function PracticeRoom() {
   const leaving = useRef(false);
   const connectRef = useRef<() => Promise<void>>(async () => {});
   const media = useRoomMedia(room);
+  const ink = useScreenShareInk(room, true);
   const local = room?.localParticipant ?? null;
   const micOn = local?.isMicrophoneEnabled ?? false;
   const otherDevices = room ? room.remoteParticipants.size : 0;
@@ -83,7 +89,7 @@ export default function PracticeRoom() {
       const response = await fetch("/api/meet/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ device: deviceId }),
+        body: JSON.stringify({ device: deviceId, companion }),
       });
       const data = (await response.json().catch(() => null)) as { url?: string; token?: string; error?: string } | null;
       if (response.status === 401) {
@@ -103,13 +109,15 @@ export default function PracticeRoom() {
         window.setTimeout(() => void connectRef.current(), 1500);
       });
       await next.connect(data.url, data.token);
+      const isFirstJoin = !roomRef.current;
       roomRef.current?.removeAllListeners();
       await roomRef.current?.disconnect();
       roomRef.current = next;
       setRoom(next);
       setStatus("connected");
       setError("");
-      await next.startAudio().catch(() => undefined);
+      if (!companion) await next.startAudio().catch(() => undefined);
+      if (isFirstJoin && window.matchMedia("(min-width: 64rem)").matches) setPanel((current) => current ?? "checklist");
     } catch {
       setError("Could not reach the class room. Trying again…");
       if (roomRef.current && !leaving.current) {
@@ -119,7 +127,7 @@ export default function PracticeRoom() {
         setStatus("idle");
       }
     }
-  }, [deviceId]);
+  }, [deviceId, companion]);
 
   useEffect(() => {
     connectRef.current = connect;
@@ -300,11 +308,13 @@ export default function PracticeRoom() {
     leaving.current = false;
   };
 
-  // --- Before joining -------------------------------------------------------------
+  const toggleExercises = () => {
+    setExercisesVisited(true);
+    setPanel((current) => current === "exercises" ? null : "exercises");
+  };
 
-  if (!room) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center overflow-auto bg-neutral-950 p-6">
+  const lobby = (
+      <div className="m-auto flex h-full min-h-0 items-start justify-center overflow-auto bg-neutral-950 p-4 sm:items-center">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-neutral-900 p-6 text-neutral-100">
           <p className="text-sm text-neutral-400">{t("Practice class room")}</p>
           <h1 className="text-2xl font-semibold text-white">{t("Test your class room")}</h1>
@@ -325,14 +335,24 @@ export default function PracticeRoom() {
               {status === "idle" ? t("Start the test") : t("Connecting…")}
             </button>
           )}
+          {!signedOut ? (
+            <label className="flex items-start gap-2 text-sm text-neutral-300">
+              <input type="checkbox" className="mt-1" checked={companion} disabled={status !== "idle"}
+                onChange={(event) => { setCompanion(event.target.checked); }} />
+              {t("Use this as a silent annotation device.")}
+            </label>
+          ) : null}
+          <button type="button" className={panel === "exercises" ? active : idle} onClick={toggleExercises}
+            aria-expanded={panel === "exercises"} aria-controls={exercisesVisited ? "practice-exercises" : undefined}>
+            {t("Class exercises")}
+          </button>
           {error ? <p className="text-sm text-red-300">{t(error)}</p> : null}
           <Link href="/?menu=my_classes" className="text-sm text-neutral-400 underline">
             {t("Back to YanLearn")}
           </Link>
         </div>
       </div>
-    );
-  }
+  );
 
   // --- In the practice room -------------------------------------------------------
 
@@ -356,8 +376,8 @@ export default function PracticeRoom() {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-neutral-950 text-neutral-100">
-      <RoomAudio media={media} />
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
+      <RoomAudio media={media} silent={companion} />
+      {room ? <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-neutral-800 px-4 py-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{t("Test your class room")}</p>
           <p className="truncate text-xs text-neutral-400">{t("Only your own devices can join. Nothing is recorded.")}</p>
@@ -376,12 +396,14 @@ export default function PracticeRoom() {
             </span>
           ) : null}
         </div>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main className="min-h-0 flex-1 p-3">
-          <Stage media={media} board={noBoard} allowScreenFullscreen />
+      </header> : null}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <main className={`min-h-0 min-w-0 flex-1 ${room ? "p-3" : ""}`}>
+          {room ? <Stage media={media} board={noBoard} ink={ink} allowScreenFullscreen showScreenDimensions /> : lobby}
         </main>
-        <aside className="w-full shrink-0 overflow-auto border-t border-neutral-800 p-4 lg:w-80 lg:border-l lg:border-t-0">
+        {room && panel === "checklist" ? (
+        <aside id="practice-checklist" aria-label={t("Checklist")}
+          className="min-h-0 shrink-0 basis-[36%] overflow-y-auto border-t border-neutral-800 p-3 lg:w-80 lg:basis-auto lg:border-l lg:border-t-0">
           <p className="mb-3 text-sm font-semibold">{t("Checklist")}</p>
           <ol className="space-y-3 text-sm text-neutral-300">
             {checks.map((check, index) => (
@@ -397,10 +419,25 @@ export default function PracticeRoom() {
             )}
           </p>
         </aside>
+        ) : null}
+        {exercisesVisited ? (
+          <aside id="practice-exercises" aria-label={t("Class exercises")}
+            className={`${panel === "exercises" ? "flex" : "hidden"} min-h-0 min-w-0 shrink-0 basis-[62%]
+              flex-col overflow-hidden border-t border-neutral-800 bg-[var(--background)] text-[var(--foreground)]
+              lg:w-[min(48%,42rem)] lg:basis-auto lg:border-l lg:border-t-0`}>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-700 px-3 py-1.5">
+              <h2 className="text-sm font-semibold">{t("Class exercises")}</h2>
+              <button type="button" className="rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/20"
+                onClick={() => setPanel(null)}>{t("Close panel")}</button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto"><PracticeExercises /></div>
+          </aside>
+        ) : null}
       </div>
-      {notice ? <p className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{notice}</p> : null}
-      {recordingNotice ? <p role="status" className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{recordingNotice}</p> : null}
-      <footer className="flex flex-wrap items-center gap-2 border-t border-neutral-800 px-4 py-3">
+      {room && notice ? <p className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{notice}</p> : null}
+      {room && recordingNotice ? <p role="status" className="border-t border-neutral-800 px-4 py-2 text-sm text-amber-200">{recordingNotice}</p> : null}
+      {room ? <footer className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-neutral-800 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        {companion ? <span className="text-xs text-neutral-400">{t("Second device: no sound")}</span> : <>
         <button type="button" className={micOn ? active : idle} onClick={toggleMic}>
           {micOn ? t("Mute") : t("Unmute")}
         </button>
@@ -432,10 +469,20 @@ export default function PracticeRoom() {
         <button type="button" className={local?.isScreenShareEnabled ? active : idle} onClick={toggleScreen}>
           {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
         </button>
+        </>}
+        <button type="button" className={panel === "checklist" ? active : idle} aria-expanded={panel === "checklist"}
+          aria-controls={panel === "checklist" ? "practice-checklist" : undefined}
+          onClick={() => setPanel((current) => current === "checklist" ? null : "checklist")}>
+          {t("Checklist")}
+        </button>
+        <button type="button" className={panel === "exercises" ? active : idle} aria-expanded={panel === "exercises"}
+          aria-controls={exercisesVisited ? "practice-exercises" : undefined} onClick={toggleExercises}>
+          {t("Class exercises")}
+        </button>
         <button type="button" className={`${danger} ml-auto`} onClick={() => void leave()}>
           {t("Leave")}
         </button>
-      </footer>
+      </footer> : null}
     </div>
   );
 }

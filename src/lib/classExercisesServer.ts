@@ -34,16 +34,33 @@ export async function getExerciseAccess(user: SessionUser | null, classId: strin
   return { db, user, lesson, enrolled: !!enrollment };
 }
 
+const legacyQuestionFields = "id, class_id, number, prompt, opened_at, closes_at, stopped_at";
+const pythonQuestionFields = "language, starter_code, allow_errors";
+const missingPythonColumns = (error: {code?: string; message?: string} | null) =>
+  !!error && ["42703", "PGRST204"].includes(error.code ?? "") &&
+  /\b(language|starter_code|allow_errors|code_comments)\b/.test(error.message ?? "");
+
+async function requirePythonExerciseSchema(access: ExerciseAccess) {
+  const { error } = await access.db.from("class_exercise_questions")
+    .select(pythonQuestionFields).eq("class_id", access.lesson.id).limit(1);
+  if (missingPythonColumns(error)) throw new ExerciseError("Python exercises for live classes are awaiting database setup. You can try them in the test classroom.", 503);
+  if (error) throw error;
+}
+
 export async function readExerciseState(access: ExerciseAccess, tutor: boolean, reviewQuestionId?: string | null): Promise<ExerciseState> {
   const { db, lesson, user } = access;
   const { data: room, error: roomError } = await db.from("class_exercise_rooms")
     .select("current_question_id, announced_at").eq("class_id", lesson.id).maybeSingle();
   if (roomError) throw roomError;
-  const { data: rows, error } = await db.from("class_exercise_questions")
-    .select("id, class_id, number, prompt, opened_at, closes_at, stopped_at, language, starter_code, allow_errors")
-    .eq("class_id", lesson.id).order("number", { ascending: false });
-  if (error) throw error;
-  const questions = (rows ?? []) as ExerciseQuestion[];
+  const getQuestions = (fields: string) => db.from("class_exercise_questions")
+    .select(fields).eq("class_id", lesson.id).order("number", { ascending: false });
+  let questionRows = await getQuestions(`${legacyQuestionFields}, ${pythonQuestionFields}`);
+  const pythonReady = !missingPythonColumns(questionRows.error);
+  // Keep the existing Reader/Recorder workflow working while the additive migration is pending.
+  // Unknown database failures still fail closed instead of looking like an empty class.
+  if (!pythonReady) questionRows = await getQuestions(legacyQuestionFields);
+  if (questionRows.error) throw questionRows.error;
+  const questions = (questionRows.data ?? []) as unknown as ExerciseQuestion[];
   // Tutors poll the active question and the one they are reviewing, rather than
   // downloading every student's full history for every question every two seconds.
   const questionIds = questions.filter(q => !tutor || q.id === room?.current_question_id || q.id === reviewQuestionId).map(q => q.id);
@@ -53,7 +70,7 @@ export async function readExerciseState(access: ExerciseAccess, tutor: boolean, 
     // Page through attempts so a large class never silently loses submissions.
     for (let offset = 0; ; offset += 500) {
       let query = db.from("class_exercise_submissions")
-        .select(`id, question_id, student_id, attempt, answer, status, feedback, code_comments, submitted_at, graded_at${tutor ? ", student:app_users!student_id(full_name, email)" : ""}`)
+        .select(`id, question_id, student_id, attempt, answer, status, feedback, submitted_at, graded_at${pythonReady ? ", code_comments" : ""}${tutor ? ", student:app_users!student_id(full_name, email)" : ""}`)
         .in("question_id", questionIds).order("submitted_at").order("id").range(offset, offset + 499);
       if (!tutor) query = query.eq("student_id", user.id);
       const { data, error: submissionError } = await query;
@@ -67,7 +84,7 @@ export async function readExerciseState(access: ExerciseAccess, tutor: boolean, 
     classId: lesson.id, classTitle: lesson.title, courseTitle: lesson.course.title, startsAt: lesson.starts_at,
     currentQuestionId: room?.current_question_id ?? null, questions, submissions,
     serverNow: Date.now(), canSubmit: access.enrolled, announced: !!room?.announced_at,
-    link: `/class-exercises/${lesson.id}`,
+    link: `/class-exercises/${lesson.id}`, pythonReady,
   };
 }
 
@@ -91,6 +108,11 @@ export async function mutateExercise(access: ExerciseAccess, body: Record<string
   const validation = validateExerciseAction(body.action, body, student);
   if (validation) throw new ExerciseError(validation);
   if (student && !access.enrolled) throw new ExerciseError("Enroll in the course to submit an answer.", 403);
+  if (!student && ((body.action === "publish" && body.language === "python") ||
+      body.action === "error_policy" || body.action === "reopen" ||
+      (body.action === "grade" && body.comments !== undefined))) {
+    await requirePythonExerciseSchema(access);
+  }
   // Parser result is computed here, never accepted from the student.
   let input = body;
   if (student) input = { ...body, syntaxValid: !hasPythonSyntaxErrors(String(body.answer)) };

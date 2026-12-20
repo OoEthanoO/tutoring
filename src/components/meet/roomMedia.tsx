@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { RoomEvent, Track, type Participant, type Room, type Track as MediaTrack } from "livekit-client";
 import { identityUserId } from "@/lib/meetRules";
 import BoardCanvas, { type DrawEvent } from "@/components/meet/BoardCanvas";
@@ -104,7 +104,13 @@ export function useRoomMedia(room: Room | null): RoomMedia {
   return useMemo(() => (room ? readMedia(room) : emptyMedia), [room, version]);
 }
 
-function Video({ track, mirrored = false, className }: { track: MediaTrack; mirrored?: boolean; className?: string }) {
+function Video({ track, mirrored = false, className, onDimensions }: {
+  track: MediaTrack; mirrored?: boolean; className?: string; onDimensions?: (width: number, height: number) => void;
+}) {
+  const dimensions = (event: SyntheticEvent<HTMLVideoElement>) => {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    if (videoWidth > 0 && videoHeight > 0) onDimensions?.(videoWidth, videoHeight);
+  };
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const element = ref.current;
@@ -120,6 +126,8 @@ function Video({ track, mirrored = false, className }: { track: MediaTrack; mirr
       autoPlay
       playsInline
       muted
+      onLoadedMetadata={onDimensions ? dimensions : undefined}
+      onResize={onDimensions ? dimensions : undefined}
       className={className}
       style={mirrored ? { transform: "scaleX(-1)" } : undefined}
     />
@@ -177,12 +185,13 @@ export type StageBoard = {
  * the people in the room.
  */
 export function Stage({
-  media, board, ink, allowScreenFullscreen = false,
+  media, board, ink, allowScreenFullscreen = false, showScreenDimensions = false,
 }: {
   media: RoomMedia;
   board: StageBoard;
   ink?: ScreenShareInkController;
   allowScreenFullscreen?: boolean;
+  showScreenDimensions?: boolean;
 }) {
   const { t } = useI18n();
   const maximized = board.open && board.maximized === true;
@@ -190,6 +199,7 @@ export function Stage({
   const screen = maximized ? null : (media.screens[0] ?? null);
   const showing = Boolean(screen) || board.open;
   const [focusedScreenKey, setFocusedScreenKey] = useState<string | null>(null);
+  const [screenSize, setScreenSize] = useState<{ feed: string; width: number; height: number } | null>(null);
   const fullscreen = screen !== null && focusedScreenKey === screen.key;
   useEffect(() => {
     if (!fullscreen) return;
@@ -207,7 +217,13 @@ export function Stage({
         <div className={fullscreen
           ? "fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black"
           : `relative flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
-          <Video key={screen.key} track={screen.track} className="h-full w-full rounded-lg bg-black object-contain" />
+          <Video key={screen.key} track={screen.track} className="h-full w-full rounded-lg bg-black object-contain"
+            onDimensions={showScreenDimensions ? (width, height) => setScreenSize({ feed: screen.key, width, height }) : undefined} />
+          {showScreenDimensions && screenSize?.feed === screen.key ? (
+            <output className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-neutral-900/90 px-2 py-1 text-xs text-white">
+              {t("Screen received: {width} × {height}", { width: screenSize.width, height: screenSize.height })}
+            </output>
+          ) : null}
           {ink ? <ScreenShareInk key={screen.key} feed={screen.key} ink={ink} /> : null}
           {allowScreenFullscreen ? (
             <button type="button" aria-pressed={fullscreen}

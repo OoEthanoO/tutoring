@@ -99,11 +99,12 @@ function TutorExercises({ classId }: {classId:string}) {
   return <section className="min-w-0 space-y-2 p-2.5 text-[var(--foreground)]" aria-label="Tutor exercises">
     <div className="flex flex-wrap items-center justify-between gap-2">
       {composer ? <h3 className="font-semibold">New Python exercise</h3> :
-        <button type="button" className={action} disabled={!data} onClick={() => setComposer(true)}>Start exercise</button>}
+        <button type="button" className={action} disabled={!data || data.pythonReady === false} onClick={() => setComposer(true)}>Start exercise</button>}
       <Link className="text-sm underline" href="/python-practice" target="_blank" rel="noreferrer">Python practice</Link>
     </div>
     {error && <p className="rounded border border-red-500/50 p-2 text-sm" role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading exercises…</p>}
+    {data?.pythonReady === false && <p role="status" className="text-sm">Python exercises for live classes are awaiting database setup. You can rehearse the full flow in the <Link href="/meet/test" className="underline" target="_blank" rel="noreferrer">test classroom</Link>.</p>}
 
     {composer && <form onSubmit={publish} className={box} aria-label="New Python exercise">
       <label className="block text-sm font-medium">Paste the question
@@ -124,7 +125,7 @@ function TutorExercises({ classId }: {classId:string}) {
       </details>
       {questionOpen && <p className="text-xs text-[var(--muted)]">Sharing a new exercise closes the current one.</p>}
       <div className="flex flex-wrap gap-2">
-        <button className={action} disabled={busy||!data||!prompt.trim()} type="submit">Share in meeting</button>
+        <button className={action} disabled={busy||!data||data.pythonReady===false||!prompt.trim()} type="submit">Share in meeting</button>
         <button className={small} disabled={busy} type="button" onClick={()=>setComposer(false)}>Close draft</button>
       </div>
     </form>}
@@ -134,7 +135,7 @@ function TutorExercises({ classId }: {classId:string}) {
         <h3 className="font-semibold">Exercise {current.number} · {questionOpen ? "Open" : "Closed"}</h3>
         {questionOpen
           ? <button type="button" className={small} disabled={busy} onClick={()=>void mutate({action:"stop",questionId:current.id})}>Close submissions</button>
-          : <button type="button" className={small} disabled={busy} onClick={()=>void mutate({action:"reopen",questionId:current.id,durationSeconds:900})}>Reopen for 15 min</button>}
+          : data?.pythonReady !== false && <button type="button" className={small} disabled={busy} onClick={()=>void mutate({action:"reopen",questionId:current.id,durationSeconds:900})}>Reopen for 15 min</button>}
       </div>
       <p className="whitespace-pre-wrap break-words text-sm">{current.prompt}</p>
       {current.language==="python" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={current.allow_errors ?? false} disabled={busy}

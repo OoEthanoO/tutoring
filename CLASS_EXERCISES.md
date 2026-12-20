@@ -11,6 +11,10 @@ recordings on or off, and does not depend on the tutor being in a voice channel.
 4. Open a student’s submission, highlight the relevant code, and add a comment. Mark it perfect or return it for revision. Anchors stay on the exact submitted attempt. Reopen the current exercise if needed.
 5. Outside the lesson, **[/python-practice](https://learn.ethanyanxu.com/python-practice)** opens a blank editor. Code runs in the browser and is never submitted. The runner supports console input/output and temporary files within a run, not access to YanLearn data.
 
+## Test classroom
+
+Open **[/meet/test](https://learn.ethanyanxu.com/meet/test)** → **Class exercises** to rehearse the paste, run, submit, comment, return and resubmit flow independently of the database. Practice attempts stay in the current tab. Sign into YanLearn on a second device with the same account and join as a companion to try annotating the primary device's share. The test room never sends Discord messages or touches live exercise submissions.
+
 ## Using Recorder
 
 1. Sign in to Recorder, choose **Class exercises**, and select the class.
@@ -50,7 +54,7 @@ messages and creates no public link.
 ## Deployment
 
 1. On the self-hosted YanLearn database, apply `20260915010000_class_exercises.sql` if absent, then `20261220201800_python_exercises.sql` with `ops/apply-migration.ps1`. Do not use the retired hosted Supabase database.
-2. Verify the migration before deploying website code to master. Smoke-test as a tutor and an enrolled student in the same meeting.
+2. Verify the migration, then smoke-test as a tutor and an enrolled student in the same meeting. If the site deploys before the migration, the test classroom and legacy Recorder flow remain available while real-class Python publishing is disabled.
 3. No new Recorder release is required for the website features.
 
 The existing Discord bot/guild settings are sufficient; there are no new secrets.

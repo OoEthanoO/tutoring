@@ -307,7 +307,8 @@ export const issueJoinToken = async (
  */
 export const issuePracticeToken = async (
   user: SessionUser | null,
-  deviceId: string | null
+  deviceId: string | null,
+  companion = false,
 ): Promise<JoinGrant> => {
   if (!user) throw new MeetError("Sign in to try the class room.", 401);
   if (!webMeetingsConfigured()) throw new MeetError("Classes on the website are not set up yet.", 503);
@@ -319,7 +320,7 @@ export const issuePracticeToken = async (
     ttl: practiceTokenTtl,
     metadata: JSON.stringify({ userId: user.id, practice: true }),
   });
-  const rules = practicePermissions();
+  const rules = practicePermissions(companion);
   token.addGrant({
     roomJoin: true,
     room,

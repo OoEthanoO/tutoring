@@ -15,9 +15,12 @@ it("enlarges the same attached stream and restores the stage on Escape", async (
   ] };
   const board: StageBoard = { open: false, strokes: [], live: new Map(), liveVersion: 0 };
   try {
-    await act(async () => root.render(<Stage media={media} board={board} allowScreenFullscreen />));
+    await act(async () => root.render(<Stage media={media} board={board} allowScreenFullscreen showScreenDimensions />));
     const button = host.querySelector("button")!;
     const video = host.querySelector("video")!;
+    Object.defineProperties(video, { videoWidth: { value: 2560, configurable: true }, videoHeight: { value: 1440, configurable: true } });
+    await act(async () => video.dispatchEvent(new Event("loadedmetadata")));
+    expect(host.querySelector("output")?.textContent).toBe("Screen received: 2560 × 1440");
     await act(async () => button.click());
     expect(button.textContent).toBe("Back to class view");
     expect(video.parentElement?.className).toContain("fixed inset-0");

@@ -306,6 +306,8 @@ const zh: Record<string, string> = {
   "Try your microphone, speakers and camera before class in a practice room only you can join.": "上课前，可以在只有您自己能进入的练习课堂里测试麦克风、扬声器和摄像头。",
   "Test your class room": "测试在线课堂",
   "Practice class room": "练习课堂",
+  "Use this as a silent annotation device.": "将此设备用作无声标注设备。",
+  "Screen received: {width} × {height}": "收到的共享分辨率：{width} × {height}",
   "Check before your class that this device can join, and that your microphone, speakers, camera and screen sharing work. This room is only yours: nobody else can join it, and nothing is recorded.": "上课前，请检查这台设备能否进入课堂，以及麦克风、扬声器、摄像头和屏幕共享是否正常。这个课堂只属于您：其他人无法进入，也不会录像。",
   "Sign in to try the class room.": "请先登录，再测试在线课堂。",
   "Classes on the website are not set up yet.": "网站上课功能尚未开通。",
