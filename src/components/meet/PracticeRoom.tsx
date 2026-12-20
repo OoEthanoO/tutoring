@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Room, RoomEvent, Track } from "livekit-client";
+import { screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
 import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -197,7 +198,11 @@ export default function PracticeRoom() {
   const toggleScreen = () =>
     local &&
     attempt(
-      () => local.setScreenShareEnabled(!local.isScreenShareEnabled, { audio: true, contentHint: "detail" }),
+      () => local.setScreenShareEnabled(
+        !local.isScreenShareEnabled,
+        screenShareCaptureOptions(navigator.userAgent),
+        screenSharePublishOptions,
+      ),
       t("Screen sharing did not start.")
     );
 
@@ -374,7 +379,7 @@ export default function PracticeRoom() {
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <main className="min-h-0 flex-1 p-3">
-          <Stage media={media} board={noBoard} />
+          <Stage media={media} board={noBoard} allowScreenFullscreen />
         </main>
         <aside className="w-full shrink-0 overflow-auto border-t border-neutral-800 p-4 lg:w-80 lg:border-l lg:border-t-0">
           <p className="mb-3 text-sm font-semibold">{t("Checklist")}</p>

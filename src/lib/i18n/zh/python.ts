@@ -1,0 +1,26 @@
+const zh: Record<string, string> = {
+  "Python editor": "Python 编辑器",
+  "Python code": "Python 代码",
+  "Run Python": "运行 Python",
+  "Check syntax": "检查语法",
+  "Stop execution": "停止运行",
+  "Tab indents. Shift+Tab moves focus out. Ctrl/⌘+Enter runs your code.": "Tab 键缩进，Shift+Tab 键移出编辑器，Ctrl/⌘+Enter 键运行代码。",
+  "Test input (optional)": "测试输入（可选）",
+  "Enter one line for each call to input().": "每次调用 input() 对应一行。",
+  "Python output": "Python 输出",
+  "Loading the Python engine…": "正在加载 Python 引擎……",
+  "Running Python…": "正在运行 Python……",
+  "Run your code to see the result here.": "运行代码后，结果将显示在这里。",
+  "Syntax check passed.": "语法检查通过。",
+  "Finished with no Python errors.": "运行完成，未发现 Python 错误。",
+  "Execution stopped.": "运行已停止。",
+  "Python found an error.": "Python 检测到错误。",
+  "Execution took too long.": "运行超时。",
+  "Could not run Python.": "无法运行 Python。",
+  "Output was shortened.": "输出已截断。",
+  "Python practice": "Python 练习",
+  "Write and test intermediate Python without joining a class. Your code runs on this device and is not submitted to YanLearn.": "无需加入课堂，即可编写和测试中级 Python 代码。代码仅在此设备上运行，不会提交到 YanLearn。",
+  "Python’s standard library is available. The editor cannot reach the network, and files created by your code reset between runs.": "可以使用 Python 标准库。编辑器无法访问网络，代码创建的文件会在下次运行前清除。",
+};
+
+export default zh;

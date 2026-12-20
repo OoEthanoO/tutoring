@@ -18,7 +18,7 @@ let enrolled: boolean;
 let dbError: unknown;
 const rpc = vi.fn();
 const context = { params: Promise.resolve({ classId }) };
-const request = (body?: unknown) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+const request = (body?: unknown, staff = false) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}${staff ? "?view=tutor" : ""}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
 
 beforeEach(() => {
   vi.clearAllMocks(); queries = []; enrolled = true; dbError = null;
@@ -118,5 +118,19 @@ describe("private exercise endpoints", () => {
     const response = await tutorPost(request({ action: "publish", id: questionId, prompt: "Hello", durationSeconds: 180 }), context);
     expect(response.status).toBe(502); expect((await response.json()).error).toContain("question is live");
     expect(rpc).toHaveBeenCalledWith("class_exercise_action", expect.objectContaining({ p_action: "finish_announcement", p_input: { claim: "claim", sent: false } }));
+  });
+  it("authorizes meeting tutor access server-side and never announces on publish", async () => {
+    expect((await studentGet(request(undefined, true), context)).status).toBe(403);
+    mocks.getRequestUser.mockResolvedValue({ ...user, id: "tutor-id", role: "executive" });
+    const response = await studentPost(request({ action:"publish",id:questionId,prompt:"Write a loop.",durationSeconds:180,language:"python" }, true), context);
+    expect(response.status).toBe(200);
+    expect(mocks.announce).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("class_exercise_action", expect.objectContaining({p_action:"publish",p_actor:"tutor-id"}));
+  });
+  it("does not trust student-provided validation status", async () => {
+    const answer = "def test(\n";
+    const response = await studentPost(request({ action:"submit",id:questionId,questionId,answer,syntaxValid:true }),context);
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("class_exercise_action",expect.objectContaining({p_input:expect.objectContaining({answer,syntaxValid:false})}));
   });
 });

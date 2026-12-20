@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getAdminClient, type SessionUser } from "@/lib/authServer";
 import { isFounder, resolveAccountRole } from "@/lib/roles";
-import { exerciseIdValid, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission, type ExerciseState } from "@/lib/classExercises";
+import { exerciseCommentsValid, exerciseIdValid, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission, type ExerciseState } from "@/lib/classExercises";
 import { sendDiscordCourseRoleMessage } from "@/lib/notificationsServer";
+import { hasPythonSyntaxErrors } from "@/lib/pythonSyntax";
 import { escapeDiscordMarkdown } from "@/lib/courseNeeds";
 
 export class ExerciseError extends Error {
@@ -39,7 +40,7 @@ export async function readExerciseState(access: ExerciseAccess, tutor: boolean, 
     .select("current_question_id, announced_at").eq("class_id", lesson.id).maybeSingle();
   if (roomError) throw roomError;
   const { data: rows, error } = await db.from("class_exercise_questions")
-    .select("id, class_id, number, prompt, opened_at, closes_at, stopped_at")
+    .select("id, class_id, number, prompt, opened_at, closes_at, stopped_at, language, starter_code, allow_errors")
     .eq("class_id", lesson.id).order("number", { ascending: false });
   if (error) throw error;
   const questions = (rows ?? []) as ExerciseQuestion[];
@@ -52,7 +53,7 @@ export async function readExerciseState(access: ExerciseAccess, tutor: boolean, 
     // Page through attempts so a large class never silently loses submissions.
     for (let offset = 0; ; offset += 500) {
       let query = db.from("class_exercise_submissions")
-        .select(`id, question_id, student_id, attempt, answer, status, feedback, submitted_at, graded_at${tutor ? ", student:app_users!student_id(full_name, email)" : ""}`)
+        .select(`id, question_id, student_id, attempt, answer, status, feedback, code_comments, submitted_at, graded_at${tutor ? ", student:app_users!student_id(full_name, email)" : ""}`)
         .in("question_id", questionIds).order("submitted_at").order("id").range(offset, offset + 499);
       if (!tutor) query = query.eq("student_id", user.id);
       const { data, error: submissionError } = await query;
@@ -86,20 +87,32 @@ export async function announceExerciseLink(access: ExerciseAccess) {
   if (!sent) throw new ExerciseError("The question is live, but Discord could not post the link. Copy the link or retry the announcement.", 502);
 }
 
-export async function mutateExercise(access: ExerciseAccess, body: Record<string, unknown>, student: boolean) {
+export async function mutateExercise(access: ExerciseAccess, body: Record<string, unknown>, student: boolean, options: { announce?: boolean } = {}) {
   const validation = validateExerciseAction(body.action, body, student);
   if (validation) throw new ExerciseError(validation);
   if (student && !access.enrolled) throw new ExerciseError("Enroll in the course to submit an answer.", 403);
+  // Parser result is computed here, never accepted from the student.
+  let input = body;
+  if (student) input = { ...body, syntaxValid: !hasPythonSyntaxErrors(String(body.answer)) };
+  if (body.action === "grade" && body.comments !== undefined) {
+    const { data, error } = await access.db.from("class_exercise_submissions")
+      .select("answer, question:class_exercise_questions!inner(class_id)")
+      .eq("id", body.submissionId).eq("question.class_id", access.lesson.id).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ExerciseError("Submission not found.", 404);
+    if (!exerciseCommentsValid(body.comments, data.answer)) throw new ExerciseError("A comment is outside the submitted code.");
+    input = { ...body, comments: body.comments.map(({start, end, text}) => ({start, end, text})) };
+  }
   if (body.action !== "announce") {
     const { error } = await access.db.rpc("class_exercise_action", {
-      p_class_id: access.lesson.id, p_actor: access.user.id, p_action: body.action, p_input: body,
+      p_class_id: access.lesson.id, p_actor: access.user.id, p_action: body.action, p_input: input,
     });
     if (error) {
       if (error.code === "P0001") throw new ExerciseError(error.message, 409);
       throw error;
     }
   }
-  if (body.action === "publish" || body.action === "announce") await announceExerciseLink(access);
+  if (options.announce !== false && (body.action === "publish" || body.action === "announce")) await announceExerciseLink(access);
 }
 
 export const exerciseJson = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });

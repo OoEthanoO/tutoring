@@ -87,6 +87,24 @@ into one room, and the pass says what that browser may send.
   class the server nudges the room so it refreshes at once. There is no
   separate meeting chat.
 
+## Showing code and documents
+
+On a half-width window, chat and exercises stack between the presentation and
+call controls; on a wider window they dock beside the presentation. Only one
+panel is shown at a time, and a started exercise editor keeps its draft while
+the student briefly switches to chat.
+
+The live and practice rooms ask Safari for its native capture size rather than
+setting a size constraint. Other browsers get a 2560×1440 ideal capture request.
+The stream targets up to 6 Mb/s at 15 fps and prioritizes resolution over frame
+rate so code and document text stay legible. Choose **Enlarge screen share**
+to fill the meeting window, then press Escape or **Back to class view**.
+The app only sees the sources the browser picker provides; if Safari combines
+the VS Code and Docs windows into one video, their individual size still
+depends on Safari. Rehearse at normal zoom using **Test your class room** on
+two devices. If the combined view is too small, share one larger window at a
+time rather than exposing a whole display.
+
 ## Practice room
 
 `/meet/test` (linked from My classes and Help) lets anyone signed in try the class
@@ -219,3 +237,18 @@ With a test course set to "Website" and two or three accounts:
   beyond the unread dot.
 - `HelpMenu`, `HomeMenu` and the public pages still describe classes as being on
   Discord.
+
+## Annotating a shared screen
+
+While sharing a window from the computer, open the same meeting on the second
+device under the tutor account and choose **This is my second device** to keep it
+silent. Optionally enlarge the shared view, then choose **Annotate share** and
+draw with a finger, pen, or mouse. **Done annotating** stops drawing without
+hiding the existing marks. Use **Clear share ink** to remove them for everyone.
+
+Marks are live overlays scoped to the shared video, not the whiteboard or its
+saved pages. They are visible to students while the share is active and to the
+recording viewer when it receives them live. Ending the share clears that
+annotation session. Test with a real Safari Mac and a second device before
+class: verify the same mark stays in place at different window widths, then
+stop and re-share to confirm the previous marks no longer appear.

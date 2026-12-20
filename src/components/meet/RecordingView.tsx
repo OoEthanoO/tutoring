@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Room, RoomEvent } from "livekit-client";
 import { RoomAudio, Stage, useRoomMedia } from "@/components/meet/roomMedia";
+import { useScreenShareInk } from "@/components/meet/useScreenShareInk";
 import { useBoard } from "@/components/meet/useBoard";
 
 /**
@@ -42,6 +43,7 @@ export default function RecordingView() {
   }, [url, token]);
 
   const media = useRoomMedia(room);
+  const ink = useScreenShareInk(room, false);
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const board = useBoard({
     room,
@@ -55,6 +57,7 @@ export default function RecordingView() {
       <RoomAudio media={media} />
       <Stage
         media={media}
+        ink={ink}
         board={{
           open: board.state.isOpen,
           strokes: board.pageStrokes,

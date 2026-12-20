@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RoomEvent, Track, type Participant, type Room, type Track as MediaTrack } from "livekit-client";
 import { identityUserId } from "@/lib/meetRules";
 import BoardCanvas, { type DrawEvent } from "@/components/meet/BoardCanvas";
+import ScreenShareInk from "@/components/meet/ScreenShareInk";
+import type { ScreenShareInkController } from "@/components/meet/useScreenShareInk";
 import type { Stroke } from "@/lib/whiteboard";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -174,17 +176,46 @@ export type StageBoard = {
  * side; the tutor's camera in the corner; and when nothing is being shown,
  * the people in the room.
  */
-export function Stage({ media, board }: { media: RoomMedia; board: StageBoard }) {
+export function Stage({
+  media, board, ink, allowScreenFullscreen = false,
+}: {
+  media: RoomMedia;
+  board: StageBoard;
+  ink?: ScreenShareInkController;
+  allowScreenFullscreen?: boolean;
+}) {
   const { t } = useI18n();
   const maximized = board.open && board.maximized === true;
   // A full board has the stage to itself: no shared screen beside it and no camera over the corner it is drawn in.
   const screen = maximized ? null : (media.screens[0] ?? null);
   const showing = Boolean(screen) || board.open;
+  const [focusedScreenKey, setFocusedScreenKey] = useState<string | null>(null);
+  const fullscreen = screen !== null && focusedScreenKey === screen.key;
+  useEffect(() => {
+    if (!fullscreen) return;
+    const leaveFullscreen = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setFocusedScreenKey(null);
+    };
+    window.addEventListener("keydown", leaveFullscreen);
+    return () => window.removeEventListener("keydown", leaveFullscreen);
+  }, [fullscreen]);
   return (
     <div className="relative flex h-full min-h-0 w-full items-center justify-center gap-3 overflow-hidden">
       {screen ? (
-        <div className={`flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
-          <Video track={screen.track} className="h-full w-full rounded-lg bg-black object-contain" />
+        <div className={fullscreen
+          ? "fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black"
+          : `relative flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
+          <Video key={screen.key} track={screen.track} className="h-full w-full rounded-lg bg-black object-contain" />
+          {ink ? <ScreenShareInk key={screen.key} feed={screen.key} ink={ink} /> : null}
+          {allowScreenFullscreen ? (
+            <button type="button" aria-pressed={fullscreen}
+              className="absolute top-2 right-2 z-10 rounded bg-neutral-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow ring-1 ring-white/20 hover:bg-neutral-700"
+              onClick={() => setFocusedScreenKey(fullscreen ? null : screen.key)}>
+              {fullscreen ? t("Back to class view") : t("Enlarge screen share")}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {board.open ? (
