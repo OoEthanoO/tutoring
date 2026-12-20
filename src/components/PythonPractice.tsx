@@ -3,17 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import PythonWorkbench from "@/components/PythonWorkbench";
+import { readStorage, writeStorage } from "@/lib/browserStorage";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+
+const draftKey = "yanlearn.practice";
 
 export default function PythonPractice() {
   const { t } = useI18n();
   const [code, setCode] = useState("");
-  useEffect(()=>{
-    try { const draft=sessionStorage.getItem("yanlearn.practice"); if(draft) queueMicrotask(()=>setCode(draft)); } catch {}
-  },[]);
-  function save(next:string) {
+  useEffect(() => {
+    const draft = readStorage(draftKey, "tab");
+    if (draft) queueMicrotask(() => setCode(draft));
+  }, []);
+  function save(next: string) {
     setCode(next);
-    try {sessionStorage.setItem("yanlearn.practice",next);} catch {}
+    writeStorage(draftKey, next, "tab");
   }
   return <main className="mx-auto min-h-screen max-w-[96rem] space-y-4 px-4 py-5 [&_.cm-scroller]:!min-h-[55dvh] pb-16 text-[var(--foreground)] sm:px-6">
     <nav><Link className="text-lg font-semibold" href="/">YanLearn</Link></nav>

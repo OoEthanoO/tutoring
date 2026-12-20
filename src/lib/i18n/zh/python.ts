@@ -1,4 +1,5 @@
 const zh: Record<string, string> = {
+  "Add a .txt file for reading exercises or a .py file for imports. Your draft stays in this tab. Each run starts with a fresh copy of your files.": "添加 .txt 文件练习读取数据，或添加 .py 文件练习导入模块。草稿仅保存在当前标签页中。每次运行都会使用一份新的文件副本。",
   "Python editor": "Python 编辑器",
   "Python code": "Python 代码",
   "Run Python": "运行 Python",

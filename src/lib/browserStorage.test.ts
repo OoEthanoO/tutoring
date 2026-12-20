@@ -31,9 +31,28 @@ describe("browser storage", () => {
     expect(readStorage("missing")).toBeNull();
   });
 
+  it("keeps tab drafts separate from persistent preferences", () => {
+    const values = new Map<string, string>();
+    const persistentWrite = vi.fn();
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+      localStorage: { getItem: () => "preference", setItem: persistentWrite },
+    });
+    writeStorage("draft", "print(42)", "tab");
+    expect(readStorage("draft", "tab")).toBe("print(42)");
+    expect(readStorage("draft")).toBe("preference");
+    expect(persistentWrite).not.toHaveBeenCalled();
+  });
+
   it("acts as empty when the browser blocks the site's data", () => {
     // What Edge/Chrome do on any access once cookies and site data are blocked.
     vi.stubGlobal("window", {
+      get sessionStorage() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
       get localStorage() {
         throw new DOMException("Access is denied for this document.", "SecurityError");
       },
@@ -41,6 +60,8 @@ describe("browser storage", () => {
 
     expect(() => writeStorage("dismissed", "true")).not.toThrow();
     expect(readStorage("dismissed")).toBeNull();
+    expect(() => writeStorage("draft", "print(42)", "tab")).not.toThrow();
+    expect(readStorage("draft", "tab")).toBeNull();
   });
 
   it("is the only way the app touches storage", () => {
