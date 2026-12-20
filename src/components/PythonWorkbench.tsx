@@ -1,0 +1,144 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { createPythonRunner, type PythonRunMode, type PythonValidation } from "@/lib/pythonRunner";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+import PythonSource from "./PythonSource";
+import { pack, unpack, validFilename } from "@/lib/pythonProject";
+
+const field = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2";
+const button = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
+
+export type PythonWorkbenchProps = {
+  code: string;
+  onCodeChange: (code: string) => void;
+  onValidationChange?: (value: PythonValidation | null) => void;
+  disabled?: boolean;
+  maxLength?: number;
+};
+
+export default function PythonWorkbench({
+  code, onCodeChange, onValidationChange, disabled = false, maxLength = 30000,
+}: PythonWorkbenchProps) {
+  const { t } = useI18n();
+  const instance = useRef<ReturnType<typeof createPythonRunner> | null>(null);
+  const generation = useRef(0);
+  const [tab,setTab] = useState("main.py");
+  const [adding,setAdding] = useState(false);
+  const [filename,setFilename] = useState("");
+  const [warning,setWarning] = useState("");
+  const files = (() => { try { return unpack(code); } catch { return [{name:"main.py",source:code}]; } })();
+  const file = files.find(f=>f.name===tab) ?? files[0];
+  function addFile() {
+    const name = filename.trim();
+    if(!validFilename(name) || files.some(f=>f.name===name)) {
+      setWarning("Choose a unique .py, .txt, .csv or .json name, such as mymath.py.");return;
+    }
+    const next=pack([...files,{name,source:""}]);
+    if(next.length>maxLength) {setWarning("Project is too long.");return;}
+    update(next);setTab(name);setFilename("");setAdding(false);
+  }
+  const [stdin, setStdin] = useState("");
+  const [phase, setPhase] = useState<"loading" | "running" | null>(null);
+  const [last, setLast] = useState<(PythonValidation & { stdin: string }) | null>(null);
+  const id = useId();
+  const visible = last?.code === code && last.stdin === stdin ? last : null;
+
+
+  useEffect(() => () => {
+    generation.current++;
+    instance.current?.cancel();
+  }, []);
+
+  function resetValidation() {
+    generation.current++;
+    instance.current?.cancel();
+    setPhase(null);
+    setLast(null);
+    onValidationChange?.(null);
+  }
+
+  function update(next: string) {
+    resetValidation();
+    setWarning(""); onCodeChange(next);
+  }
+
+  async function execute(mode: PythonRunMode) {
+    if (disabled || phase || !files[0].source.trim()) return;
+    const version = ++generation.current;
+    setPhase("loading");
+    setLast(null);
+    onValidationChange?.(null);
+    const runner = instance.current ??= createPythonRunner();
+    const result = await runner.execute({
+      code, stdin, mode,
+      onReady: () => { if (version === generation.current) setPhase("running"); },
+    });
+    if (version !== generation.current) return;
+    setLast({ code, stdin, mode, result });
+    setPhase(null);
+    onValidationChange?.({ code, mode, result });
+  }
+
+  return <section className="min-w-0 space-y-3" aria-label={t("Python editor")}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="font-semibold">{t("Python code")}</span>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={`${button} !bg-emerald-700 !text-white hover:!bg-emerald-600`}
+          disabled={disabled || !!phase || !files[0].source.trim()} onClick={() => void execute("run")}>{t("Run Python")}</button>
+        <button type="button" className={button} disabled={disabled || !!phase || !files[0].source.trim()}
+          onClick={() => void execute("check")}>{t("Check syntax")}</button>
+        {phase && <button type="button" className={button} onClick={() => instance.current?.cancel()}>{t("Stop execution")}</button>}
+      </div>
+    </div>
+    <div className="overflow-hidden rounded-xl bg-[#101723] text-slate-100">
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-700 p-1 text-xs">
+        {files.map(f=><button type="button" key={f.name} aria-pressed={file===f} onClick={()=>setTab(f.name)}
+          className="max-w-full truncate rounded px-2.5 py-2 font-mono text-slate-300 aria-pressed:bg-slate-700 aria-pressed:text-white">{f.name}</button>)}
+        <button type="button" className="rounded px-2 py-2 text-emerald-300" disabled={disabled||files.length>=10}
+          onClick={()=>setAdding(!adding)}>+ File</button>
+        {file!==files[0] && <button type="button" className="ml-auto px-2 py-2 text-rose-300" disabled={disabled}
+          onClick={()=>{if(window.confirm("Remove "+file.name+"?")){update(pack(files.filter(f=>f!==file)));setTab("main.py");}}}>Remove</button>}
+      </div>
+      {adding && <div className="flex gap-2 p-2 text-sm">
+        <input aria-label="New filename" value={filename} placeholder="mymath.py" className="min-w-0 flex-1 rounded bg-slate-700 px-2"
+          onChange={e=>setFilename(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addFile();}}}/>
+        <button type="button" disabled={disabled} className="rounded bg-emerald-700 px-3 py-2" onClick={addFile}>Create</button>
+      </div>}
+      <PythonSource filename={file.name} value={file.source} limit={maxLength-code.length+file.source.length} disabled={disabled}
+        onEdit={source=>update(pack(files.map(f=>f===file?{...f,source}:f)))} run={()=>void execute("run")} warn={setWarning}/>
+      <div className="flex justify-between gap-2 px-3 py-2 text-xs text-slate-300">
+        <span>Python 3 · {code.length.toLocaleString("en-US")} / 30,000</span>
+        <a className="underline" download={file.name} href={"data:text/plain;charset=utf-8,"+encodeURIComponent(file.source)}>Download file</a>
+      </div>
+    </div>
+    {warning && <p role="alert" className="text-sm text-red-600">{warning}</p>}
+    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py.</p>
+    <details className={field}>
+      <summary className="cursor-pointer text-sm font-semibold">{t("Test input (optional)")}</summary>
+      <label htmlFor={id + "-input"} className="mt-2 block text-xs text-[var(--muted)]">{t("Enter one line for each call to input().")}</label>
+      <textarea id={id + "-input"} value={stdin} maxLength={12000} rows={3}
+        disabled={disabled} onChange={event => { resetValidation(); setStdin(event.target.value); }}
+        className="mt-2 w-full resize-y rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-sm"
+        spellCheck={false} autoCorrect="off" autoCapitalize="off" />
+    </details>
+    <div className={`${field} space-y-2`} aria-live="polite" aria-atomic="false">
+      <p className="text-sm font-semibold">{t("Python output")}</p>
+      {phase && <p role="status" className="text-sm text-[var(--muted)]">{phase === "loading" ? t("Loading the Python engine…") : t("Running Python…")}</p>}
+      {!phase && !visible && <p className="text-sm text-[var(--muted)]">{t("Run your code to see the result here.")}</p>}
+      {visible && <>
+        <p role="status" className="text-sm">
+          {visible.result.status === "ok"
+            ? visible.mode === "check" ? t("Syntax check passed.") : t("Finished with no Python errors.")
+            : visible.result.status === "cancelled" ? t("Execution stopped.")
+            : visible.result.status === "python-error" ? t("Python found an error.")
+            : visible.result.status === "timeout" ? t("Execution took too long.") : t("Could not run Python.")}
+        </p>
+        {!!visible.result.stdout && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm">{visible.result.stdout}</pre>}
+        {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
+        {visible.result.truncated && <p className="text-xs text-[var(--muted)]">{t("Output was shortened.")}</p>}
+      </>}
+    </div>
+  </section>;
+}

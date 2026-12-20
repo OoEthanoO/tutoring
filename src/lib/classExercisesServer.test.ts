@@ -16,19 +16,21 @@ type Query = { table: string; filters: Record<string, unknown>; select: string }
 let queries: Query[];
 let enrolled: boolean;
 let dbError: unknown;
+let preMigration: boolean;
 const rpc = vi.fn();
 const context = { params: Promise.resolve({ classId }) };
-const request = (body?: unknown) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+const request = (body?: unknown, staff = false) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}${staff ? "?view=tutor" : ""}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
 
 beforeEach(() => {
-  vi.clearAllMocks(); queries = []; enrolled = true; dbError = null;
+  vi.clearAllMocks(); queries = []; enrolled = true; dbError = null; preMigration = false;
   mocks.getRequestUser.mockResolvedValue(user);
   mocks.getRecorderUser.mockResolvedValue({ ...user, id: "tutor-id", role: "executive" });
   mocks.announce.mockResolvedValue(true);
   rpc.mockResolvedValue({ data: null, error: null });
   mocks.getAdminClient.mockReturnValue({ rpc, from: (table: string) => {
     const q: Query = { table, filters: {}, select: "" }; queries.push(q);
-    const result = () => ({ error: dbError, data: table === "course_classes" ? lesson
+    const result = () => ({ error: dbError ?? (preMigration && /(?:language|code_comments)/.test(q.select)
+      ? {code:"42703",message:"column class_exercise_questions.language does not exist"} : null), data: table === "course_classes" ? lesson
       : table === "course_enrollments" ? (enrolled ? { id: "enrolled" } : null)
       : table === "class_exercise_rooms" ? { current_question_id: questionId, announced_at: "2026-09-13" }
       : table === "class_exercise_questions" ? [{ id: questionId, class_id: classId, number: 1, prompt: "Hello", opened_at: "2026-09-13T20:00:00Z", closes_at: "2026-09-13T20:03:00Z", stopped_at: null }]
@@ -37,7 +39,7 @@ beforeEach(() => {
       select: (value: string) => { q.select = value; return builder; },
       eq: (key: string, value: unknown) => { q.filters[key] = value; return builder; },
       in: (key: string, value: unknown) => { q.filters[key] = value; return builder; },
-      order: () => builder, range: () => builder, maybeSingle: () => Promise.resolve(result()),
+      order: () => builder, range: () => builder, limit: () => builder, maybeSingle: () => Promise.resolve(result()),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve),
     };
     return builder;
@@ -118,5 +120,33 @@ describe("private exercise endpoints", () => {
     const response = await tutorPost(request({ action: "publish", id: questionId, prompt: "Hello", durationSeconds: 180 }), context);
     expect(response.status).toBe(502); expect((await response.json()).error).toContain("question is live");
     expect(rpc).toHaveBeenCalledWith("class_exercise_action", expect.objectContaining({ p_action: "finish_announcement", p_input: { claim: "claim", sent: false } }));
+  });
+  it("authorizes meeting tutor access server-side and never announces on publish", async () => {
+    expect((await studentGet(request(undefined, true), context)).status).toBe(403);
+    mocks.getRequestUser.mockResolvedValue({ ...user, id: "tutor-id", role: "executive" });
+    const response = await studentPost(request({ action:"publish",id:questionId,prompt:"Write a loop.",durationSeconds:180,language:"python" }, true), context);
+    expect(response.status).toBe(200);
+    expect(mocks.announce).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("class_exercise_action", expect.objectContaining({p_action:"publish",p_actor:"tutor-id"}));
+  });
+  it("does not trust student-provided validation status", async () => {
+    const answer = "def test(\n";
+    const response = await studentPost(request({ action:"submit",id:questionId,questionId,answer,syntaxValid:true }),context);
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("class_exercise_action",expect.objectContaining({p_input:expect.objectContaining({answer,syntaxValid:false})}));
+  });
+  it("keeps legacy exercise reads and grades working, but pauses Python publishing before migration", async () => {
+    preMigration = true;
+    const student = await studentGet(request(), context);
+    expect(student.status).toBe(200);
+    expect(await student.json()).toMatchObject({ pythonReady:false, submissions:[{ student_id:user.id }] });
+    expect(queries.some(q => q.table==="class_exercise_submissions" && q.select.includes("code_comments"))).toBe(false);
+    mocks.getRequestUser.mockResolvedValue({ ...user, id:"tutor-id", role:"executive" });
+    const make = await studentPost(request({action:"publish",id:questionId,prompt:"Write Python",durationSeconds:180,language:"python"},true),context);
+    expect(make.status).toBe(503);
+    expect(rpc).not.toHaveBeenCalled();
+    const mark = await studentPost(request({action:"grade",submissionId:questionId,status:"correct",feedback:"Good"},true),context);
+    expect(mark.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("class_exercise_action",expect.objectContaining({p_action:"grade"}));
   });
 });

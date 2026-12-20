@@ -189,14 +189,14 @@ export const readmeParts: Part[] = [
         id: "exercises",
         title: "In-class exercises",
         body: <>
-          <p>Ask the class timed questions and mark each student’s answer. Exercises live in YanLearn Recorder’s <strong>Class exercises</strong> panel, and work whether or not the course is recorded.</p>
+          <p>In a website class, open <strong>Class exercises</strong> in the meeting controls. Exercises work whether or not the class is recorded.</p>
           <ol className={stepsStyle}>
-            <li>In YanLearn Recorder, choose <strong>Class exercises</strong> and select the class.</li>
-            <li>Type a question, choose a time limit (3 minutes by default) and press <strong>Share question &amp; start timer</strong>.</li>
-            <li>With the first question, YanBot posts the class’s exercise link in the course channel, mentioning the course role. <strong>Copy class link</strong> gives you the same link. Students open it, sign in to their enrolled YanLearn account, and see each new question with its countdown.</li>
-            <li>Answers appear with each student’s name. Press <strong>Mark correct &amp; send feedback</strong> or <strong>Mark incorrect &amp; send feedback</strong>. A student can revise an incorrect answer while the timer runs.</li>
-            <li>The question closes when its timer runs out, when you press <strong>Stop timer &amp; freeze submissions</strong>, or when you share the next question. You can still mark answers and send feedback afterwards.</li>
+            <li>Press <strong>Start exercise</strong>, choose one of the 40 Python Intermediate questions or enter your own, and press <strong>Share in meeting</strong>. The prompt and timer appear for students in the call. Open <strong>Exercise options</strong> to add starter code or change the timer.</li>
+            <li>Students write and run Python in the panel. By default the current code must run without errors before submission. Enable <strong>Allow submissions with Python errors</strong> when you want to review broken code.</li>
+            <li>Open a submission, highlight the code and add a comment. Choose <strong>Mark perfect</strong> or <strong>Return for revision</strong>. A returned student can retry while submissions are open. Reopen the current exercise if time has ended.</li>
+            <li>Students can run Python between classes in the <Link href="/python-practice" className={linkStyle}>Python practice lab</Link>. Use + File for modules and data files. Practice isn’t submitted.</li>
           </ol>
+          <p>For Recorder or Discord classes, the existing <strong>Class exercises</strong> panel and class-link workflow still work.</p>
           <p className={noteStyle}>Students see only their own answers and feedback, never their classmates’. Trial students cannot answer, because exercises need an enrolled YanLearn account. You can practise in the Recorder’s <strong>Try the recorder</strong> mode, which sends nothing to anyone.</p>
         </>,
       },
@@ -204,7 +204,7 @@ export const readmeParts: Part[] = [
         id: "recorder",
         title: "YanLearn Recorder",
         body: <>
-          <p>Courses with class recordings on are recorded by YanLearn Recorder, a desktop app for Windows and Apple silicon Macs. <strong>If you teach a recorded course, the Recorder must be running for every one of its classes.</strong> A course with recordings off does not need it, apart from <a href="#readme-exercises" className={linkStyle}>in-class exercises</a>. Recording is chosen on the course request, and management can change it later.</p>
+          <p>Courses with class recordings on are recorded by YanLearn Recorder, a desktop app for Windows and Apple silicon Macs. <strong>If you teach a recorded course, the Recorder must be running for every one of its classes.</strong> A course with recordings off does not need it for <a href="#readme-exercises" className={linkStyle}>exercises in the website meeting</a>. Recording is chosen on the course request, and management can change it later.</p>
           <ul className={listStyle}>
             <li><strong>Install it</strong> from the <Link href="/recorder" className={linkStyle}>YanLearn Recorder download page</Link> and sign in with your YanLearn account. It stays signed in, lives in the menu bar or system tray, and updates itself between classes.</li>
             <li><strong>On a Mac, allow it to record the screen.</strong> Until macOS allows it, only your microphone is recorded: no screen, no class audio, and the window list shows no window names. While it is blocked, the Recorder shows a warning with an <strong>Open System Settings</strong> button. Turn on YanLearn Recorder under <strong>Privacy &amp; Security → Screen &amp; System Audio Recording</strong> (if it already looks on, turn it off and on again), then quit and reopen the Recorder: macOS only applies the change after a restart, and the Recorder cannot be quit from 5 minutes before a class until its recording has uploaded, so do this before class. If your Mac has parental controls, ask whoever manages it.</li>

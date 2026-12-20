@@ -1,10 +1,13 @@
+export type ExerciseCodeComment = { start: number; end: number; text: string };
 export type ExerciseQuestion = {
   id: string; class_id: string; number: number; prompt: string;
+  language?: "text" | "python"; starter_code?: string; allow_errors?: boolean;
   opened_at: string; closes_at: string; stopped_at: string | null;
 };
 export type ExerciseSubmission = {
   id: string; question_id: string; student_id: string; attempt: number; answer: string;
   status: "pending" | "correct" | "incorrect"; feedback: string;
+  code_comments?: ExerciseCodeComment[];
   submitted_at: string; graded_at: string | null; studentName?: string;
 };
 export type ExerciseState = {
@@ -12,6 +15,8 @@ export type ExerciseState = {
   currentQuestionId: string | null; questions: ExerciseQuestion[];
   submissions: ExerciseSubmission[]; serverNow: number; canSubmit: boolean;
   announced: boolean; link: string;
+  /** False until the production Python exercise migration is visible to the API. */
+  pythonReady?: boolean;
 };
 export const exerciseIdValid = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -24,11 +29,27 @@ export const exerciseSecondsLeft = (question: ExerciseQuestion | undefined, curr
 export const exerciseCanSubmit = (open: boolean, latest?: ExerciseSubmission) => open && (!latest || latest.status === "incorrect");
 
 export function validateExerciseAction(action: unknown, input: Record<string, unknown>, student: boolean): string | null {
-  if (!((student ? ["submit"] : ["publish", "stop", "grade", "announce"]).includes(String(action)))) return "Unknown exercise action.";
+  if (typeof action !== "string" || !((student ? ["submit"] : ["publish", "stop", "grade", "announce", "error_policy", "reopen"]).includes(String(action)))) return "Unknown exercise action.";
   const text = (value: unknown, max: number, required = true) => typeof value === "string" && value.length <= max && (!required || value.trim().length > 0);
   if (action === "publish" && (!exerciseIdValid(input.id) || !text(input.prompt, 16000) || !Number.isInteger(input.durationSeconds) || Number(input.durationSeconds) < 10 || Number(input.durationSeconds) > 7200)) return "Enter a question and a duration between 10 seconds and 120 minutes.";
+  if (action === "publish" && ((input.language != null && input.language !== "python" && input.language !== "text") || (input.allowErrors != null && typeof input.allowErrors !== "boolean") || (input.starterCode != null && !text(input.starterCode, 30000, false)))) return "Choose a supported exercise type and keep starter code under 30,000 characters.";
+  if (action === "error_policy" && (!exerciseIdValid(input.questionId) || typeof input.allowErrors !== "boolean")) return "Choose a Python question and a submission setting.";
+  if (action === "reopen" && (!exerciseIdValid(input.questionId) || !Number.isInteger(input.durationSeconds) || Number(input.durationSeconds) < 10 || Number(input.durationSeconds) > 7200)) return "Select the current question and a duration from 10 seconds to 120 minutes.";
   if (action === "submit" && (!exerciseIdValid(input.id) || !exerciseIdValid(input.questionId) || !text(input.answer, 30000))) return "Enter an answer of at most 30,000 characters.";
   if (action === "stop" && !exerciseIdValid(input.questionId)) return "Choose a question to stop.";
   if (action === "grade" && (!exerciseIdValid(input.submissionId) || !["correct", "incorrect"].includes(String(input.status)) || !text(input.feedback, 10000, false))) return "Choose correct or incorrect and keep feedback under 10,000 characters.";
+  if (action === "grade" && input.comments !== undefined && !exerciseCommentsValid(input.comments)) return "Choose valid code ranges and write a short comment for each.";
   return null;
+}
+
+export function exerciseCommentsValid(value: unknown, answer?: string): value is ExerciseCodeComment[] {
+  if (!Array.isArray(value) || value.length > 30) return false;
+  return value.every(c => {
+    if (!c || typeof c !== "object" || !Number.isInteger(c.start) || !Number.isInteger(c.end) ||
+        c.start < 0 || c.end <= c.start || c.end > (answer?.length ?? 30000) ||
+        typeof c.text !== "string" || !c.text.trim() || c.text.length > 1500) return false;
+    const splits = (i: number) => answer && i > 0 && i < answer.length &&
+      /[\uD800-\uDBFF]/.test(answer[i - 1]) && /[\uDC00-\uDFFF]/.test(answer[i]);
+    return !splits(c.start) && !splits(c.end);
+  });
 }

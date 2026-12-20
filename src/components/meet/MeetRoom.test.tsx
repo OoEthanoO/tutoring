@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import MeetRoom from "./MeetRoom";
+
+vi.mock("@/components/MeetingExercises", () => ({ default: () => <textarea aria-label="Exercise editor" /> }));
+vi.mock("@/components/chat/CourseChat", () => ({ default: () => <textarea aria-label="Chat editor" /> }));
+vi.mock("@/components/meet/roomMedia", () => ({
+  useRoomMedia: () => ({ people: [], screens: [], cameras: [], audio: [] }),
+  RoomAudio: () => null,
+  Stage: () => null,
+}));
+vi.mock("@/components/meet/useBoard", () => ({
+  useBoard: () => ({ state: { isOpen: false }, pageStrokes: [], liveStrokes: new Map() }),
+}));
+const live = vi.hoisted(() => ({ refresh: null as null | (() => Promise<void>) }));
+vi.mock("@/lib/useLiveRefresh", () => ({
+  useLiveRefresh: (refresh: () => Promise<void>) => { live.refresh = refresh; },
+}));
+vi.mock("livekit-client", () => ({
+  Room: class {
+    localParticipant = {};
+    on() {}
+    connect = async () => undefined;
+    disconnect = async () => undefined;
+  },
+  RoomEvent: { DataReceived: "data", Disconnected: "disconnect" },
+}));
+
+let container: HTMLDivElement, root: Root;
+let fixture: { staff: boolean; currentExerciseId: string | null };
+const buttons = () => Array.from(container.querySelectorAll("button"));
+const button = (name: string) => buttons().find((el) => (el.getAttribute("aria-label") || el.textContent?.trim()) === name);
+const click = (name: string) => act(async () => {
+  const found = button(name);
+  expect(found, name).toBeDefined();
+  found!.click();
+});
+const refresh = () => act(async () => { await live.refresh?.(); });
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  fixture = { staff: true, currentExerciseId: null };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.includes("/token")
+    ? { url: "wss://rooms.example.test", token: "mock", roomKey: "main" }
+    : { window: "open", courseId: "python", courseTitle: "Intermediate Python", classTitle: "Tuples",
+        startsAt: "2026-12-20T20:00:00Z", roomKey: "main", ...fixture })));
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+async function join(isWide: boolean) {
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: isWide, media: query })));
+  await act(async () => root.render(<MeetRoom classId="class-1" />));
+  const joinButton = buttons().find((el) => /join/i.test(el.textContent ?? ""));
+  expect(joinButton).toBeDefined();
+  await act(async () => { joinButton!.click(); });
+}
+
+it("keeps narrow-screen chat in flow without covering call controls", async () => {
+  await join(false);
+  expect(container.querySelector("aside")).toBeNull();
+  const footer = container.querySelector("footer")!;
+  const controls = [...footer.querySelectorAll("button")].map((el) => el.textContent);
+  await click("Chat");
+  const aside = container.querySelector("aside")!;
+  expect(aside.parentElement?.nextElementSibling).toBe(footer);
+  expect(aside.className).not.toMatch(/(^|[: ])absolute(\s|$)/);
+  expect(aside.parentElement?.className).toContain("flex-col");
+  expect(footer.className).toContain("shrink-0");
+  expect([...footer.querySelectorAll("button")].map((el) => el.textContent)).toEqual(controls);
+});
+
+it("retains unsent code and the same editor node when switching panels", async () => {
+  await join(true);
+  expect(container.querySelector("[aria-label='Chat editor']")).not.toBeNull();
+  expect(container.querySelector("[aria-label='Exercise editor']")).toBeNull();
+  await click("Class exercises");
+  const editor = container.querySelector<HTMLTextAreaElement>("[aria-label='Exercise editor']")!;
+  editor.value = "print('a tuple')";
+  await click("Chat");
+  expect(editor.closest("aside")?.classList.contains("hidden")).toBe(true);
+  await click("Class exercises");
+  expect(container.querySelector("[aria-label='Exercise editor']")).toBe(editor);
+  expect(editor.value).toBe("print('a tuple')");
+});
+
+it("opens a new student exercise once and notifies without replacing another panel", async () => {
+  fixture.staff = false;
+  await join(false);
+  fixture.currentExerciseId = "exercise-1";
+  await refresh();
+  expect(button("Class exercises")?.getAttribute("aria-expanded")).toBe("true");
+  await click("Close panel");
+  await refresh();
+  expect(button("Class exercises")?.getAttribute("aria-expanded")).toBe("false");
+  await click("Chat");
+  fixture.currentExerciseId = "exercise-2";
+  await refresh();
+  expect(button("Chat")?.getAttribute("aria-expanded")).toBe("true");
+  expect(button("Class exercises")?.textContent).toContain("New exercise");
+  await click("Class exercises");
+  expect(button("Class exercises")?.textContent).not.toContain("New exercise");
+});

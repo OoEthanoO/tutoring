@@ -21,6 +21,7 @@ beforeAll(async () => {
     create table public.course_enrollments(id uuid primary key, course_id uuid references public.courses, student_id uuid references public.app_users);
   `);
   await db.exec(readFileSync("supabase/migrations/20260915010000_class_exercises.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261220201800_python_exercises.sql", "utf8"));
   await db.exec("grant all on all tables in schema public to anon, authenticated, service_role");
   for (const id of [tutor, alice, bob, outsider]) await db.query("insert into app_users values($1)", [id]);
   await db.query("insert into courses values($1)", [course]);
@@ -125,5 +126,35 @@ describe("class exercise PostgreSQL transactions", () => {
         await expect(db.query("insert into class_exercise_rooms(class_id) values($1)", [otherClass])).rejects.toThrow("row-level security");
       } finally { await db.exec("reset role"); }
     }
+  });
+});
+
+
+describe("Python exercise transactions", () => {
+  it("blocks syntax failures by default and applies the tutor override inside the room lock", async () => {
+    const q = await act("publish", { id: randomUUID(), prompt: "Write Python.", durationSeconds: 180, language: "python", starterCode: "pass" });
+    expect(q.allow_errors).toBe(false);
+    expect(q.starter_code).toBe("pass");
+    const body = { id: randomUUID(), questionId: q.id, answer: "def f(", syntaxValid: false };
+    await expect(act("submit", body, alice)).rejects.toThrow("syntax");
+    await act("error_policy", { questionId: q.id, allowErrors: true });
+    expect((await act("submit", body, alice)).answer).toBe("def f(");
+    await act("error_policy", { questionId: q.id, allowErrors: false });
+    await expect(act("submit", { ...body, id: randomUUID() }, bob)).rejects.toThrow("syntax");
+  });
+
+  it("preserves anchored feedback on the original attempt and reopens only the current exercise", async () => {
+    const q = await act("publish", { id: randomUUID(), prompt: "Write Python.", durationSeconds: 180, language: "python" });
+    const first = await act("submit", { id: randomUUID(), questionId: q.id, answer:"print('old')", syntaxValid:true }, alice);
+    const comments = [{ start: 6, end: 11, text: "Try a different name." }];
+    await act("stop", {questionId:q.id});
+    const graded=await act("grade", { submissionId:first.id, status:"incorrect", feedback:"Revise", comments});
+    expect(graded.code_comments).toEqual(comments);
+    await act("reopen", {questionId:q.id, durationSeconds:900});
+    const second=await act("submit", { id:randomUUID(), questionId:q.id, answer:"print('new')", syntaxValid:true }, alice);
+    expect(second.code_comments).toEqual([]);
+    expect((await db.query("select answer, code_comments from public.class_exercise_submissions where id = $1", [first.id])).rows[0]).toEqual({answer:"print('old')",code_comments:comments});
+    await publish();
+    await expect(act("reopen",{questionId:q.id,durationSeconds:900})).rejects.toThrow("current");
   });
 });

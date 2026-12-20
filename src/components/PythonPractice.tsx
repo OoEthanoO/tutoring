@@ -1,0 +1,29 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import PythonWorkbench from "@/components/PythonWorkbench";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+export default function PythonPractice() {
+  const { t } = useI18n();
+  const [code, setCode] = useState("");
+  useEffect(()=>{
+    try { const draft=sessionStorage.getItem("yanlearn.practice"); if(draft) queueMicrotask(()=>setCode(draft)); } catch {}
+  },[]);
+  function save(next:string) {
+    setCode(next);
+    try {sessionStorage.setItem("yanlearn.practice",next);} catch {}
+  }
+  return <main className="mx-auto min-h-screen max-w-5xl space-y-6 px-4 py-8 pb-16 text-[var(--foreground)] sm:px-6">
+    <nav><Link className="text-lg font-semibold" href="/">YanLearn</Link></nav>
+    <header className="space-y-2">
+      <h1 className="text-3xl font-semibold">{t("Python practice")}</h1>
+      <p className="max-w-3xl text-[var(--muted)]">{t("Write and test intermediate Python without joining a class. Your code runs on this device and is not submitted to YanLearn.")}</p>
+    </header>
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">
+      <PythonWorkbench code={code} onCodeChange={save} />
+    </div>
+    <p className="text-sm text-[var(--muted)]">{t("Add a .txt file for reading exercises or a .py file for imports. Your draft stays in this tab. Each run starts with a fresh copy of your files.")}</p>
+  </main>;
+}
