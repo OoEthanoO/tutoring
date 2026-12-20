@@ -19,7 +19,20 @@ export type PythonRunStatus = "ok" | "python-error" | "timeout" | "cancelled" | 
 export type PythonRunResult = { status: PythonRunStatus; stdout: string; stderr: string; error?: string; truncated: boolean };
 export type PythonValidation = { code: string; mode: PythonRunMode; result: PythonRunResult };
 type Assets = {loader: string; asm: string; wasm: ArrayBuffer; stdlib: ArrayBuffer; lock: string};
-type Request = {code: string; stdin?: string; mode?: PythonRunMode; onReady?: () => void};
+export type PythonPrompt = {
+  stdout: string;
+  stderr: string;
+  remaining: number;
+  replay: boolean;
+  reply: (line: string | null) => void;
+};
+type Request = {
+  code: string;
+  stdin?: string;
+  mode?: PythonRunMode;
+  onReady?: () => void;
+  onInput?: (prompt: PythonPrompt) => void;
+};
 let assetCache: Promise<Assets> | undefined;
 
 function runtimeAssets() {
@@ -33,6 +46,41 @@ function runtimeAssets() {
   }).catch(error => { assetCache = undefined; throw error; });
   return assetCache;
 }
+
+// Let CPython handle input(), readline(), iterating over stdin and EOF normally.
+// With JSPI, run_sync suspends the worker's Python stack until the next line.
+const INTERACTIVE_STDIN = `
+import io, sys
+from pyodide.ffi import can_run_sync, run_sync
+
+if not can_run_sync():
+    import random
+    random.seed(_seed)
+
+class Console(io.RawIOBase):
+    pending = b""
+    ended = False
+
+    def readable(self):
+        return True
+
+    def readinto(self, buf):
+        if not self.pending and not self.ended:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            suspend = can_run_sync()
+            line = _get_line(suspend)
+            if suspend:
+                line = run_sync(line)
+            self.ended = not line
+            self.pending = line.encode("utf-8")
+        size = min(len(buf), len(self.pending))
+        buf[:size] = self.pending[:size]
+        self.pending = self.pending[size:]
+        return size
+
+sys.stdin = io.TextIOWrapper(io.BufferedReader(Console()), encoding="utf-8")
+`;
 
 const DRIVER = String.raw`
 (() => {
@@ -51,6 +99,7 @@ const DRIVER = String.raw`
           truncated ||= accepted < bytes.byteLength;
           return bytes.byteLength;
         },
+        snapshot() { return text; },
         finish() { return text + decoder.decode(); }
       };
     };
@@ -86,7 +135,7 @@ const DRIVER = String.raw`
       const lines = data.stdin ? data.stdin.split(/\r\n?|\n/) : [];
       if (lines.at(-1) === "") lines.pop();
       let line = 0;
-      python.setStdin({stdin:() => lines[line++]});
+      if (!data.interactive) python.setStdin({stdin:() => lines[line++]});
       python.setStdout({write:out.write});
       python.setStderr({write:err.write});
       report({type:"ready"});
@@ -94,7 +143,26 @@ const DRIVER = String.raw`
       const scope = python.toPy({__yanlearn_source:data.code, __modules:data.files.filter(f=>f.name.endsWith(".py")).map(f=>f.name)});
       try {
         python.runPython('import sys, os\nsys.path.insert(0, os.getcwd())\nfor filename in __modules:\n    with open(filename, encoding="utf-8") as source:\n        compile(source.read(), filename, "exec")', {globals:scope});
-        const value = python.runPython(data.mode === "check"
+        if (data.interactive) {
+          const echo = answer => {
+            out.write(new TextEncoder().encode(answer));
+            return answer;
+          };
+          scope.set("_get_line", suspend => {
+            if (line < data.answers.length) return echo(data.answers[line++]);
+            report({type:"input", stdout:out.snapshot(), stderr:err.snapshot(), replay:!suspend});
+            if (!suspend) return ""; // The frame discards this worker on receiving the request.
+            return new Promise(resolve => {
+              self.onmessage = event => {
+                self.onmessage = null;
+                resolve(echo(event.data));
+              };
+            });
+          });
+          scope.set("_seed", data.seed);
+          await python.runPythonAsync(data.consoleSource, {globals:scope});
+        }
+        const value = await python.runPythonAsync(data.mode === "check"
           ? 'compile(__yanlearn_source, "<your code>", "exec")'
           : 'exec(compile(__yanlearn_source, "<your code>", "exec"), {"__name__": "__main__", "__file__":"main.py"})',
           {globals:scope});
@@ -126,14 +194,42 @@ addEventListener("message", function start(event) {
     if (workerURL) URL.revokeObjectURL(workerURL);
     port.close();
   };
-  port.onmessage = ({data}) => { if (data === "stop") dispose(); };
+  const {asm,loader,driver,...request} = event.data;
+  const answers = [];
+  const seed = Math.random();
+  function startWorker() {
+    const current = worker = new Worker(workerURL);
+    current.onmessage = ({data}) => {
+      if (current !== worker) return;
+      // Browsers without JSPI cannot suspend WebAssembly. Reconstruct only
+      // inside a fresh offline worker, with the original files and prior lines.
+      if (data.type === "input" && data.replay) {
+        current.terminate();
+        worker = null;
+      }
+      port.postMessage(data);
+      if (data.type === "result") dispose();
+    };
+    current.onerror = () => {
+      if (current !== worker) return;
+      port.postMessage({type:"startup-error"});
+      dispose();
+    };
+    current.postMessage({...request, answers, seed});
+  }
+  port.onmessage = ({data}) => {
+    if (data === "stop") dispose();
+    else if (data?.type === "line") {
+      if (worker) worker.postMessage(data.value);
+      else {
+        answers.push(data.value);
+        startWorker();
+      }
+    }
+  };
   try {
-    const {asm,loader,driver,wasm,stdlib,lock,code,mode,stdin,files} = event.data;
     workerURL = URL.createObjectURL(new Blob([asm,"\n;",loader,"\n;",driver],{type:"text/javascript"}));
-    worker = new Worker(workerURL);
-    worker.onmessage = ({data}) => { port.postMessage(data); if (data.type === "result") dispose(); };
-    worker.onerror = () => { port.postMessage({type:"startup-error"}); dispose(); };
-    worker.postMessage({wasm,stdlib,lock,code,mode,stdin,files},[wasm,stdlib]);
+    startWorker();
   } catch { port.postMessage({type:"startup-error"}); dispose(); }
 });
 `;
@@ -152,13 +248,19 @@ const result = (status: PythonRunStatus, error?: string): PythonRunResult =>
 
 export function createPythonRunner() {
   let stop: (() => void) | null = null;
-  function execute({code, stdin = "", mode = "run", onReady}: Request): Promise<PythonRunResult> {
+  function execute({code, stdin = "", mode = "run", onReady, onInput}: Request): Promise<PythonRunResult> {
     stop?.();
     if (code.length > 30000 || stdin.length > 12000) {
       return Promise.resolve(result("unavailable", "The program or input exceeds the editor limit."));
     }
     return new Promise(resolve => {
       let finished = false, ready = false, transferredPort = false;
+      const interactive = mode === "run" && !!onInput;
+      let waiting = false, remaining = 12000, budget = runTimeout, resumedAt = 0;
+      function resume() {
+        resumedAt = performance.now();
+        timer = setTimeout(() => finish(result("timeout","Execution stopped after 8 seconds. Check for a loop that never ends.")), budget);
+      }
       let frame: HTMLIFrameElement | undefined, channel: MessageChannel | undefined;
       let timer: ReturnType<typeof setTimeout>;
       function finish(value: PythonRunResult) {
@@ -194,8 +296,31 @@ export function createPythonRunner() {
           if (data?.type === "ready" && !ready) {
             ready = true;
             clearTimeout(timer);
-            timer = setTimeout(() => finish(result("timeout","Execution stopped after 8 seconds. Check for a loop that never ends.")),runTimeout);
+            resume();
             onReady?.();
+          } else if (data?.type === "input" && ready && !waiting && interactive && onInput
+            && typeof data.stdout === "string" && data.stdout.length <= maxOutput
+            && typeof data.stderr === "string" && data.stderr.length <= maxOutput) {
+            clearTimeout(timer);
+            budget -= performance.now() - resumedAt;
+            if (budget <= 0) return finish(result("timeout", "Execution stopped after 8 seconds."));
+            if (remaining <= 0) return finish(result("unavailable", "The program exceeded the input limit."));
+            waiting = true;
+            const replay = data.replay === true;
+            let sent = false;
+            onInput({replay, stdout: data.stdout, stderr: data.stderr, remaining: remaining - 1, reply(line) {
+              if (finished || sent || !waiting) return;
+              sent = true;
+              waiting = false;
+              const value = line === null ? "" : line + "\n";
+              remaining -= value.length;
+              if (remaining < 0) return finish(result("unavailable", "The program exceeded the input limit."));
+              if (replay) {
+                ready = false;
+                timer = setTimeout(unavailable, setupTimeout);
+              } else resume();
+              channel?.port1.postMessage({type:"line", value});
+            }});
           } else if (data?.type === "result" && isRunResult(data.result)) {
             finish(data.result);
           } else if (data?.type === "startup-error") {
@@ -205,7 +330,7 @@ export function createPythonRunner() {
         frame.addEventListener("load", () => {
           if (finished || !frame?.contentWindow || !channel) return;
           const wasm = assets.wasm.slice(0), stdlib = assets.stdlib.slice(0);
-          frame.contentWindow.postMessage({type:"yanlearn-python",...assets,wasm,stdlib,driver:DRIVER,code:main.source,files,stdin,mode},"*",[channel.port2,wasm,stdlib]);
+          frame.contentWindow.postMessage({type:"yanlearn-python",...assets,wasm,stdlib,driver:DRIVER,interactive,consoleSource:INTERACTIVE_STDIN,code:main.source,files,stdin,mode},"*",[channel.port2,wasm,stdlib]);
           transferredPort = true;
         }, {once:true});
         document.body.append(frame);

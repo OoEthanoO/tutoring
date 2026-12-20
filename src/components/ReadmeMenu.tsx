@@ -191,8 +191,8 @@ export const readmeParts: Part[] = [
         body: <>
           <p>In a website class, open <strong>Class exercises</strong> in the meeting controls. Exercises work whether or not the class is recorded.</p>
           <ol className={stepsStyle}>
-            <li>Press <strong>Start exercise</strong>, choose one of the 40 Python Intermediate questions or enter your own, and press <strong>Share in meeting</strong>. The prompt and timer appear for students in the call. Open <strong>Exercise options</strong> to add starter code or change the timer.</li>
-            <li>Students write and run Python in the panel. By default the current code must run without errors before submission. Enable <strong>Allow submissions with Python errors</strong> when you want to review broken code.</li>
+            <li>Press <strong>Start exercise</strong>, choose one of the 40 Python questions or enter your own, and press <strong>Share in meeting</strong>. The prompt and timer appear for students in the call. Open <strong>Exercise options</strong> to add starter code or change the timer.</li>
+            <li>Students write and run Python in the panel. Interactive mode lets them answer <code>input()</code> prompts as they appear. Choose <strong>Test input</strong> to supply all lines in advance. By default the current code must run without errors before submission. Enable <strong>Allow submissions with Python errors</strong> when you want to review broken code.</li>
             <li>Open a submission, highlight the code and add a comment. Choose <strong>Mark perfect</strong> or <strong>Return for revision</strong>. A returned student can retry while submissions are open. Reopen the current exercise if time has ended.</li>
             <li>Students can run Python between classes in the <Link href="/python-practice" className={linkStyle}>Python practice lab</Link>. Use + File for modules and data files. Practice isn’t submitted.</li>
           </ol>

@@ -23,7 +23,7 @@ export default function PythonPractice() {
     <nav><Link className="text-lg font-semibold" href="/">YanLearn</Link></nav>
     <header className="space-y-2">
       <h1 className="text-3xl font-semibold">{t("Python practice")}</h1>
-      <p className="max-w-3xl text-[var(--muted)]">{t("Write and test intermediate Python without joining a class. Your code runs on this device and is not submitted to YanLearn.")}</p>
+      <p className="max-w-3xl text-[var(--muted)]">{t("Write and test Python without joining a class. Your code runs on this device and is not submitted to YanLearn.")}</p>
     </header>
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">
       <PythonWorkbench code={code} onCodeChange={save} />

@@ -5,11 +5,13 @@ recordings on or off, and does not depend on the tutor being in a voice channel.
 
 ## In a website meeting
 
-1. Open **Class exercises**, click **Start exercise**, choose a subunit from the tutor-only Python Intermediate outline (11.1–20.4) or paste a question, and click **Share in meeting**. Review the editable question and starter files before sharing. Only the chosen question goes to students. Students are notified in the call; this does not send a Discord announcement.
+1. Open **Class exercises**, click **Start exercise**, choose a question from the tutor-only Python question bank or paste a question, and click **Share in meeting**. Review the editable question and starter files before sharing. Only the chosen question goes to students. Students are notified in the call; this does not send a Discord announcement.
 2. The options are collapsed by default. Add starter code, change the 15-minute timer, or allow submissions with Python errors if needed.
-3. Students can enter input, run their code, inspect output, and submit without leaving the meeting. By default the submit button requires a successful browser run of the current draft. The API independently parses syntax without executing student code; runtime checks happen in the browser.
+3. Students run code, inspect output, and submit in the meeting. **Interactive** is selected by default. When the program calls `input()`, type the answer and press Enter or **Send**. Enter alone submits a blank line. **Send EOF** signals the end of the input stream. Choose **Test input** to paste all lines before running. By default the submit button requires a successful browser run of the current draft. The API independently parses syntax without executing student code; runtime checks happen in the browser.
 4. Open a student’s submission, highlight the relevant code, and add a comment. Mark it perfect or return it for revision. Anchors stay on the exact submitted attempt. Reopen the current exercise if needed.
 5. Outside the lesson, **[/python-practice](https://learn.ethanyanxu.com/python-practice)** opens a tab-local practice workspace. Use **+ File** to add a module or a text file, and download individual files to keep them. Each run gets a fresh copy. Additional files follow a reserved line marker such as `# %% file: notes.txt` in the submitted source. Comments preserve offsets within this snapshot. Code runs in the browser and is never submitted. The runner supports console input/output and temporary files within a run, not access to YanLearn data.
+
+The execution time limit pauses while students type. The class deadline continues to run. Browsers with WebAssembly JavaScript Promise Integration resume the same program. Older browsers replay prior answers in an isolated worker, so time-dependent code may produce different results. Input lines stay in the browser.
 
 ## Test classroom
 

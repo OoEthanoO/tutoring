@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { createPythonRunner, type PythonRunMode, type PythonValidation } from "@/lib/pythonRunner";
+import { createPythonRunner, type PythonPrompt, type PythonRunMode, type PythonValidation } from "@/lib/pythonRunner";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
@@ -42,6 +42,25 @@ export default function PythonWorkbench({
   const [stdin, setStdin] = useState("");
   const [phase, setPhase] = useState<"loading" | "running" | null>(null);
   const [last, setLast] = useState<(PythonValidation & { stdin: string }) | null>(null);
+  const [interactive, setInteractive] = useState(true);
+  const [prompt, setPrompt] = useState<PythonPrompt | null>(null);
+  const consoleInput = useRef<HTMLInputElement>(null);
+  const transcript = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const output = transcript.current;
+    if (output) output.scrollTop = output.scrollHeight;
+    if (prompt) {
+      consoleInput.current?.focus({ preventScroll: true });
+      consoleInput.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [prompt, last]);
+
+  function sendLine(line: string | null) {
+    if (consoleInput.current) consoleInput.current.value = "";
+    prompt?.reply(line);
+    setPrompt(null);
+  }
+
   const id = useId();
   const visible = last?.code === code && last.stdin === stdin ? last : null;
 
@@ -54,6 +73,7 @@ export default function PythonWorkbench({
   function resetValidation() {
     generation.current++;
     instance.current?.cancel();
+    setPrompt(null);
     setPhase(null);
     setLast(null);
     onValidationChange?.(null);
@@ -72,11 +92,15 @@ export default function PythonWorkbench({
     onValidationChange?.(null);
     const runner = instance.current ??= createPythonRunner();
     const result = await runner.execute({
-      code, stdin, mode,
+      code, stdin: interactive ? "" : stdin, mode,
+      onInput: interactive && mode === "run" ? next => {
+        if (version === generation.current) setPrompt(next);
+      } : undefined,
       onReady: () => { if (version === generation.current) setPhase("running"); },
     });
     if (version !== generation.current) return;
     setLast({ code, stdin, mode, result });
+    setPrompt(null);
     setPhase(null);
     onValidationChange?.({ code, mode, result });
   }
@@ -115,17 +139,51 @@ export default function PythonWorkbench({
     </div>
     {warning && <p role="alert" className="text-sm text-red-600">{warning}</p>}
     <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py.</p>
-    <details className={field}>
-      <summary className="cursor-pointer text-sm font-semibold">{t("Test input (optional)")}</summary>
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label={t("Input mode")} className="flex rounded-lg border border-[var(--border)] p-1">
+        {[true, false].map(live => <button key={String(live)} type="button" aria-pressed={interactive === live}
+          className="rounded-md px-3 py-1.5 text-sm font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white"
+          disabled={disabled || !!phase} onClick={() => {
+            if (interactive !== live) { resetValidation(); setInteractive(live); }
+          }}>{live ? t("Interactive") : t("Test input")}</button>)}
+      </div>
+      {interactive && <span className="text-xs text-[var(--muted)]">{t("Answer input() prompts as your program runs.")}</span>}
+    </div>
+    {!interactive && <div className={field}>
       <label htmlFor={id + "-input"} className="mt-2 block text-xs text-[var(--muted)]">{t("Enter one line for each call to input().")}</label>
       <textarea id={id + "-input"} value={stdin} maxLength={12000} rows={3}
         disabled={disabled} onChange={event => { resetValidation(); setStdin(event.target.value); }}
         className="mt-2 w-full resize-y rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-sm"
         spellCheck={false} autoCorrect="off" autoCapitalize="off" />
-    </details>
+    </div>}
     <div className={`${field} space-y-2`} aria-live="polite" aria-atomic="false">
       <p className="text-sm font-semibold">{t("Python output")}</p>
-      {phase && <p role="status" className="text-sm text-[var(--muted)]">{phase === "loading" ? t("Loading the Python engine…") : t("Running Python…")}</p>}
+      {prompt && <div className="space-y-2 rounded-lg bg-[#101723] p-3 text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span role="status" className="font-semibold text-emerald-300">{t("Waiting for input")}</span>
+          <button type="button" className="rounded px-2 py-1 text-slate-300 hover:bg-slate-700"
+            onClick={() => sendLine(null)}>{t("Send EOF")}</button>
+        </div>
+        {prompt.replay && <p className="text-xs text-slate-300">{t("This browser replays earlier answers. Time-dependent results may change.")}</p>}
+        <pre ref={transcript} id={id + "-transcript"} className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-base">{prompt.stderr}{prompt.stdout}</pre>
+        <div className="flex gap-2">
+          <input ref={consoleInput} aria-label={t("Program input")} aria-describedby={id + "-transcript"}
+            placeholder={t("Type a value and press Enter")} autoComplete="off" autoCapitalize="off"
+            autoCorrect="off" spellCheck={false} maxLength={prompt.remaining}
+            className="min-w-0 flex-1 rounded border border-emerald-400 bg-slate-800 px-2 py-2 font-mono text-base text-white focus:outline-2 focus:outline-emerald-300"
+            onKeyDown={e => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Enter" || (e.ctrlKey && e.key === "d")) {
+                e.preventDefault();
+                e.stopPropagation();
+                sendLine(e.key === "Enter" ? e.currentTarget.value : null);
+              }
+            }} />
+          <button type="button" className="rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"
+            onClick={() => sendLine(consoleInput.current?.value ?? "")}>{t("Send")}</button>
+        </div>
+      </div>}
+      {phase && !prompt && <p role="status" className="text-sm text-[var(--muted)]">{phase === "loading" ? t("Loading the Python engine…") : t("Running Python…")}</p>}
       {!phase && !visible && <p className="text-sm text-[var(--muted)]">{t("Run your code to see the result here.")}</p>}
       {visible && <>
         <p role="status" className="text-sm">
@@ -135,7 +193,7 @@ export default function PythonWorkbench({
             : visible.result.status === "python-error" ? t("Python found an error.")
             : visible.result.status === "timeout" ? t("Execution took too long.") : t("Could not run Python.")}
         </p>
-        {!!visible.result.stdout && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm">{visible.result.stdout}</pre>}
+        {!!visible.result.stdout && <pre ref={transcript} className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#101723] p-3 font-mono text-base text-slate-100">{visible.result.stdout}</pre>}
         {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
         {visible.result.truncated && <p className="text-xs text-[var(--muted)]">{t("Output was shortened.")}</p>}
       </>}

@@ -116,7 +116,7 @@ function TutorExercises({ classId }: {classId:string}) {
     {data?.pythonReady === false && <p role="status" className="text-sm">Python exercises for live classes are awaiting database setup. You can rehearse the full flow in the <Link href="/meet/test" className="underline" target="_blank" rel="noreferrer">test classroom</Link>.</p>}
 
     {composer && <form onSubmit={publish} className={box} aria-label="New Python exercise">
-      {!!catalog.length && <label className="block text-sm font-semibold">Python Intermediate · Units 11–20
+      {!!catalog.length && <label className="block text-sm font-semibold">Python question bank
         <select className={input + " mt-1 font-normal"} value="" onChange={e=>{
           const item=catalog.find(q=>q.title===e.target.value);
           if(!item || ((starter || prompt) && !window.confirm("Replace the current question and starter files?"))) return;

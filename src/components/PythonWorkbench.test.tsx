@@ -23,7 +23,7 @@ async function enter(index: number, value: string) {
   });
 }
 beforeEach(async () => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   container=document.createElement("div");
   document.body.append(container);
@@ -46,15 +46,58 @@ describe("Python workbench", () => {
     expect(container.textContent).toContain("<i>value</i>");
     expect(container.querySelector("i")).toBeNull();
   });
+  it("starts interactively, waits for a line, then validates only after completion", async () => {
+    await mount('t = int(input("enter a number: "))\nprint("you inputted", t)');
+    const reply = vi.fn();
+    let finish!: (value: PythonRunResult) => void;
+    runner.execute.mockImplementationOnce(({onInput}) => {
+      onInput({stdout:"enter a number: ",stderr:"",remaining:11999,reply});
+      return new Promise(resolve => { finish = resolve; });
+    });
+    expect(container.querySelector('[aria-label="Input mode"] [aria-pressed="true"]')?.textContent).toBe("Interactive");
+    await click("Run Python");
+    expect(notify).toHaveBeenLastCalledWith(null);
+    expect(container.textContent).toContain("enter a number: ");
+    const input = container.querySelector("input")!;
+    expect(document.activeElement).toBe(input);
+    input.value = "57";
+    await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true})); });
+    expect(reply).toHaveBeenCalledWith("57");
+    expect(notify).toHaveBeenLastCalledWith(null);
+    await act(async () => finish({...ok, stdout:"enter a number: 57\nyou inputted 57\n"}));
+    expect(container.textContent).toContain("you inputted 57");
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({mode:"run",result:expect.objectContaining({status:"ok"})}));
+  });
+  it("keeps blank answers distinct from EOF and discards prompts when code changes", async () => {
+    const reply = vi.fn();
+    const prompt = {stdout:"",stderr:"",remaining:11999,reply};
+    runner.execute.mockImplementationOnce(({onInput}) => {
+      onInput(prompt);
+      return new Promise(() => {});
+    });
+    await click("Run Python");
+    await click("Send");
+    expect(reply).toHaveBeenLastCalledWith("");
+    const {onInput} = runner.execute.mock.calls[0][0];
+    await act(async () => onInput(prompt));
+    await click("Send EOF");
+    expect(reply).toHaveBeenLastCalledWith(null);
+    await act(async () => onInput(prompt));
+    await enter(0, "print(1)");
+    await act(async () => onInput(prompt));
+    expect(container.querySelector("input")).toBeNull();
+    expect(notify).toHaveBeenLastCalledWith(null);
+  });
   it("invalidates a successful run after input changes", async () => {
     runner.execute.mockResolvedValueOnce(ok);
     await click("Run Python");
+    await click("Test input");
     await enter(1,"Hello\nWorld");
     expect(notify).toHaveBeenLastCalledWith(null);
     expect(container.textContent).not.toContain("Finished with no Python errors.");
     runner.execute.mockResolvedValueOnce(ok);
     await click("Run Python");
-    expect(runner.execute).toHaveBeenLastCalledWith(expect.objectContaining({ stdin:"Hello\nWorld" }));
+    expect(runner.execute).toHaveBeenLastCalledWith(expect.objectContaining({ stdin:"Hello\nWorld", onInput:undefined }));
   });
   it("does not let an in-flight run validate an edited draft", async () => {
     let finish!: (value: PythonRunResult) => void;
