@@ -136,7 +136,6 @@ export default function MeetRoom({ classId }: { classId: string }) {
         // Ask for as many pixels as the picture really covers, on high-density screens too.
         adaptiveStream: { pixelDensity: "screen" },
         dynacast: true,
-
       });
       next.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
         if (topic !== nudgeTopic) return;

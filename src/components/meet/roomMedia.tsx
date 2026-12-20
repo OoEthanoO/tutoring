@@ -198,7 +198,19 @@ export function Stage({
   const [focusedScreenKey, setFocusedScreenKey] = useState<string | null>(null);
   const [screenSize, setScreenSize] = useState<{ feed: string; width: number; height: number } | null>(null);
   const [focus, setFocus] = useState<"all" | "left" | "right">("all");
+  const viewport = useRef<HTMLDivElement>(null);
   const fullscreen = screen !== null && focusedScreenKey === screen.key;
+  useEffect(() => {
+    const container = viewport.current;
+    if (!container || !fullscreen) return;
+    const align = () => {
+      container.scrollLeft = focus === "right" ? container.scrollWidth : 0;
+      container.scrollTop = 0;
+    };
+    align();
+    window.addEventListener("resize", align);
+    return () => window.removeEventListener("resize", align);
+  }, [focus,fullscreen]);
   useEffect(() => {
     if (!fullscreen) return;
     const leaveFullscreen = (event: KeyboardEvent) => {
@@ -215,10 +227,12 @@ export function Stage({
         <div className={fullscreen
           ? "fixed inset-0 z-50 flex overflow-hidden h-full w-full items-center justify-center bg-black"
           : `relative flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
+          <div ref={viewport} className="h-full w-full overflow-auto overscroll-contain">
           <Video key={screen.key} track={screen.track} className={fullscreen && focus !== "all"
-            ? "h-full w-[200%] max-w-none shrink-0 bg-black object-contain " + (focus === "left" ? "translate-x-1/4" : "-translate-x-1/4")
+            ? "h-auto min-h-full w-[200%] max-w-none bg-black object-contain"
             : "h-full w-full rounded-lg bg-black object-contain"}
             onDimensions={showScreenDimensions ? (width, height) => setScreenSize({ feed: screen.key, width, height }) : undefined} />
+          </div>
           {showScreenDimensions && screenSize?.feed === screen.key ? (
             <output className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-neutral-900/90 px-2 py-1 text-xs text-white">
               {t("Screen received: {width} × {height}", { width: screenSize.width, height: screenSize.height })}

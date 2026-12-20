@@ -23,20 +23,21 @@ it("enlarges the same attached stream and restores the stage on Escape", async (
     expect(host.querySelector("output")?.textContent).toBe("Screen received: 2560 × 1440");
     await act(async () => button.click());
     expect(button.textContent).toBe("Back to class view");
-    expect(video.parentElement?.className).toContain("fixed inset-0");
+    expect(video.parentElement?.parentElement?.className).toContain("fixed inset-0");
     const focus = async (text:string) => act(async()=>[...host.querySelectorAll("button")].find(b=>b.textContent===text)!.click());
+    Object.defineProperty(video.parentElement, "scrollWidth", {value:1600});
     await focus("Right window");
-    expect(video.className).toContain("-translate-x-1/4");
+    expect(video.parentElement?.scrollLeft).toBe(1600);
     await focus("Left window");
-    expect(video.className).toContain("translate-x-1/4");
+    expect(video.parentElement?.scrollLeft).toBe(0);
     await focus("Fit");
-    expect(video.className).not.toContain("translate");
+    expect(video.className).not.toContain("w-[200%]");
     expect(host.querySelector("video")).toBe(video);
     expect(track.attach).toHaveBeenCalledTimes(1);
     expect(track.detach).not.toHaveBeenCalled();
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     expect(button.textContent).toBe("Enlarge screen share");
-    expect(video.parentElement?.className).not.toContain("fixed inset-0");
+    expect(video.parentElement?.parentElement?.className).not.toContain("fixed inset-0");
   } finally {
     await act(async () => root.unmount());
     host.remove();

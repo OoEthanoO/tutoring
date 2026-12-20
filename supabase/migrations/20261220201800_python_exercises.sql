@@ -1,11 +1,11 @@
 -- Extend the existing private exercise tables and preserve the shared room lock.
 alter table public.class_exercise_questions
-  add column if not exists language text not null default 'text' check (language in ('text', 'python')),
-  add column if not exists starter_code text not null default '' check (length(starter_code) <= 30000),
-  add column if not exists allow_errors boolean not null default false;
+  add column language text not null default 'text' check (language in ('text', 'python')),
+  add column starter_code text not null default '' check (length(starter_code) <= 30000),
+  add column allow_errors boolean not null default false;
 
 alter table public.class_exercise_submissions
-  add column if not exists code_comments jsonb not null default '[]'::jsonb
+  add column code_comments jsonb not null default '[]'::jsonb
     check (case when jsonb_typeof(code_comments) = 'array' then jsonb_array_length(code_comments) <= 30 else false end);
 
 create or replace function public.class_exercise_action(p_class_id uuid, p_actor uuid, p_action text, p_input jsonb)
