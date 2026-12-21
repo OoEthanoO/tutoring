@@ -23,7 +23,7 @@ const defaultCoursesCategoryName = "Courses";
 const defaultTextCategoryName = "Text";
 const defaultVoiceCategoryName = "Voice";
 const defaultInfoChannelName = "info";
-const defaultTasksChannelName = "tasks";
+const announcementsChannelName = "announcements";
 const defaultWebsiteVoiceChannelName = "learn.ethanyanxu.com";
 const defaultEveryoneChatChannelName = "everyone";
 const defaultExecutivesOnlyChannelName = "executives";
@@ -1303,6 +1303,28 @@ const findCategoryByName = (channels: DiscordGuildChannel[], name: string) => {
   );
 };
 
+// Migrate the managed #tasks channel in place. Keep every candidate out of
+// the cleanup sweep, including when Discord rejects a rename or names collide.
+export function planAnnouncementsChannel(
+  channels: Pick<DiscordGuildChannel, "id" | "type" | "name">[],
+  previousName = ""
+) {
+  const aliases = new Set([
+    announcementsChannelName, "tasks", previousName.trim().toLowerCase(),
+  ]);
+  aliases.delete("");
+  const matches = channels.filter(
+    (channel) => channel.type === discordTextChannelType && aliases.has(channel.name.toLowerCase())
+  );
+  return {
+    preserveIds: matches.map((channel) => channel.id),
+    target: matches.length > 1 ? null : {
+      name: announcementsChannelName,
+      oldName: matches[0]?.name,
+    },
+  };
+}
+
 const findChannelByNameAndType = (
   channels: DiscordGuildChannel[],
   name: string,
@@ -1494,9 +1516,6 @@ export const runDiscordSync = async ({
   const infoChannelName =
     String(process.env.DISCORD_INFO_CHANNEL_NAME ?? "").trim() ||
     defaultInfoChannelName;
-  const tasksChannelName =
-    String(process.env.DISCORD_TASKS_CHANNEL_NAME ?? "").trim() ||
-    defaultTasksChannelName;
   const websiteVoiceChannelName =
     String(process.env.DISCORD_URL_VOICE_CHANNEL_NAME ?? "").trim() ||
     defaultWebsiteVoiceChannelName;
@@ -3031,8 +3050,12 @@ export const runDiscordSync = async ({
     ),
   });
 
-  const tasksChannel = await ensureFixedChannel({
-    name: tasksChannelName,
+  const announcements = planAnnouncementsChannel(mutableChannels, process.env.DISCORD_TASKS_CHANNEL_NAME);
+  if (!announcements.target) {
+    result.errors.push("Multiple Discord tasks/announcements channels exist. All were left intact.");
+  }
+  const announcementsChannel = !announcements.target ? null : await ensureFixedChannel({
+    ...announcements.target,
     channelType: discordTextChannelType,
     parentId: null,
     permissionOverwrites: buildTasksPermissionOverwrites(
@@ -3530,10 +3553,10 @@ export const runDiscordSync = async ({
     );
     nextTopLevelPosition += 1;
   }
-  if (tasksChannel) {
+  if (announcementsChannel) {
     await enforceTopLevelPosition(
-      tasksChannel.id,
-      tasksChannelName,
+      announcementsChannel.id,
+      announcementsChannelName,
       nextTopLevelPosition
     );
     nextTopLevelPosition += 1;
@@ -3596,8 +3619,9 @@ export const runDiscordSync = async ({
   if (infoChannel) {
     allowedTextChannelIds.add(infoChannel.id);
   }
-  if (tasksChannel) {
-    allowedTextChannelIds.add(tasksChannel.id);
+  for (const id of announcements.preserveIds) allowedTextChannelIds.add(id);
+  if (announcementsChannel) {
+    allowedTextChannelIds.add(announcementsChannel.id);
   }
   if (commitsChannel) {
     allowedTextChannelIds.add(commitsChannel.id);

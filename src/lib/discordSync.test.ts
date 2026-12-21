@@ -11,10 +11,39 @@ import {
   parseMemberSnapshot,
   parseMemberSnapshotEntry,
   pickDiscordUsernameUpdates,
+  planAnnouncementsChannel,
   readCourseIdFromTopic,
   grantsStudentCourseRole,
   shouldKickRetiredStudent,
 } from "@/lib/discordSync";
+
+describe("managed announcements channel", () => {
+  const tasks = { name: "tasks", id: "existing", type: 0 };
+  const renamed = { ...tasks, name: "announcements" };
+
+  it("renames the existing text channel and protects its history even if the update fails", () => {
+    expect(planAnnouncementsChannel([tasks, { ...renamed, id: "voice", type: 2 }], "tasks")).toEqual({
+      target: { name: "announcements", oldName: "tasks" },
+      preserveIds: ["existing"],
+    });
+  });
+
+  it("reuses the renamed channel on later syncs and accepts a configured legacy name", () => {
+    expect(planAnnouncementsChannel([renamed], "tasks")).toEqual({
+      target: { name: "announcements", oldName: "announcements" },
+      preserveIds: ["existing"],
+    });
+    expect(planAnnouncementsChannel([{ ...tasks, name: "notices" }], "notices").target?.oldName).toBe("notices");
+    expect(planAnnouncementsChannel([]).target?.name).toBe("announcements");
+  });
+
+  it("does not rename, replace or clean up either channel on conflicts", () => {
+    expect(planAnnouncementsChannel([tasks, { ...renamed, id: "second" }])).toEqual({
+      target: null,
+      preserveIds: ["existing", "second"],
+    });
+  });
+});
 
 describe("normalizeChannelName", () => {
   it("lowercases and dashes course titles", () => {
