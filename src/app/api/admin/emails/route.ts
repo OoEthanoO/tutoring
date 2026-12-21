@@ -31,7 +31,7 @@ const normalizeEmail = (row: EmailLogRow) => ({
 
 /**
  * Returns the site's email history from public.email_log, which
- * src/lib/mailer.ts writes on every send. Founder/CEO/COO only.
+ * src/lib/mailer.ts writes on every send. Management only.
  *
  * Emails sent before the move from Resend to Gmail (November 2026) were never
  * logged here, so they are not listed.

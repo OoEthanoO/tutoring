@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import EmailComposer from "./EmailComposer";
 
 type EmailHistoryEntry = {
   id: string;
@@ -33,6 +34,16 @@ const formatDate = (value: string) => {
 };
 
 export default function EmailHistoryMenu() {
+  const [revision, setRevision] = useState(0);
+  return (
+    <div className="space-y-5">
+      <EmailComposer onSent={() => setRevision(value => value + 1)} />
+      <EmailHistory key={revision} />
+    </div>
+  );
+}
+
+function EmailHistory() {
   const [emails, setEmails] = useState<EmailHistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -138,17 +149,12 @@ export default function EmailHistoryMenu() {
   return (
     <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
       <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-          Email history
-        </p>
         <h2 className="text-lg font-semibold text-[var(--foreground)]">
-          Emails
+          Email history
         </h2>
         <p className="text-sm text-[var(--muted)]">
-          Every email the platform has sent through its Gmail account, newest
-          first. Emails sent earlier through Resend are not listed. A late bounce
-          (for example a mistyped address) arrives in that account&apos;s inbox.
-          Click an email to read its contents.
+          Open a message to see its contents. Each Bcc batch appears separately.
+          Sent means the mail server accepted the message.
         </p>
       </header>
 
@@ -188,7 +194,7 @@ export default function EmailHistoryMenu() {
                     {email.subject}
                   </p>
                   <p className="text-xs text-[var(--muted)]">
-                    To: {email.to.length > 0 ? email.to.join(", ") : "Unknown"}
+                    To: {email.to.length > 0 ? email.to.join(", ") : email.bcc.length ? "Undisclosed recipients" : "Unknown"}
                   </p>
                   {email.bcc.length > 0 ? (
                     <p className="text-xs text-[var(--muted)]">

@@ -122,11 +122,13 @@ export const sendBccEmail = async (
       subject,
       html,
     });
-    if (outcome.ok) {
-      result.sentCount += chunk.length;
-    } else {
-      for (const email of chunk) {
-        result.failed.push({ email, reason: outcome.error });
+    // SMTP can accept the message but refuse individual envelope recipients.
+    const rejected = new Set(outcome.rejected?.map(address => address.trim().toLowerCase()));
+    for (const email of chunk) {
+      if (outcome.ok && !rejected.has(email)) {
+        result.sentCount++;
+      } else {
+        result.failed.push({ email, reason: outcome.error || "Refused by the mail server." });
       }
     }
     // Pace the sends so the mail server never sees a burst.

@@ -30,7 +30,7 @@ export type OutgoingEmail = {
   attachments?: EmailAttachment[];
 };
 
-export type SendOutcome = { ok: boolean; error: string; messageId: string | null };
+export type SendOutcome = { ok: boolean; error: string; messageId: string | null; rejected?: string[] };
 
 /**
  * Recipients (To + Bcc) per message. SMTP2GO and Gmail both refuse more than
@@ -211,7 +211,7 @@ export const deliverEmail = async (email: OutgoingEmail): Promise<SendOutcome> =
         error: rejected.length > 0 ? `Refused by the mail server: ${rejected.join(", ")}` : null,
         message_id: messageId,
       });
-      return { ok: true, error: "", messageId };
+      return { ok: true, error: "", messageId, ...(rejected.length ? { rejected } : {}) };
     } catch (error) {
       lastError = describeError(error);
       console.error(`Failed to send email (attempt ${attempt}):`, lastError);

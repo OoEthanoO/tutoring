@@ -40,6 +40,16 @@ describe("group emails", () => {
     expect(message.from).toBe("YanLearn <sender@example.test>");
   });
 
+  it("counts only accepted addresses when one recipient is refused", async () => {
+    sendMail.mockResolvedValueOnce({ rejected: [{ address: "TWO@example.test" }] });
+    const result = await notifications.sendBccEmail(
+      ["one@example.test", "two@example.test", "ONE@example.test"], "Subject", "Hi"
+    );
+    expect(result.sentCount).toBe(1);
+    expect(result.failed.map(item => item.email)).toEqual(["two@example.test"]);
+    expect(sentMessages()[0].bcc).toEqual(["one@example.test", "two@example.test"]);
+  });
+
   it("can be sent to another inbox through GROUP_EMAIL_TO", async () => {
     vi.stubEnv("GROUP_EMAIL_TO", "  records@example.test ");
     await notifications.sendBccEmail(["one@example.test"], "Subject", "<p>Hi</p>");

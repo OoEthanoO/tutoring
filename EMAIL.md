@@ -34,13 +34,33 @@ addresses anyway. Port 587 is open, which is what this uses.
   `20261124120000_email_log.sql`): from, To, Bcc, subject, HTML, attachment
   file names (not their contents), status, the server's error, message id.
   Admin → Emails (`api/admin/emails`, `EmailHistoryMenu.tsx`) lists it, newest
-  first, for the founder, CEO and COO. Emails sent through Resend before the
+  first, for management. Emails sent through Resend before the
   switch are not in it.
 - `sent` means SMTP2GO accepted the email. Whether it was then delivered,
   bounced or held is in SMTP2GO's dashboard (Reports → Activity), not in
   `email_log`.
 - The database-backup alert (`deploy/windows/backup-db.ps1`) sends through
   the same settings with .NET's SMTP client.
+
+## Compose a management email
+
+Under **Admin → Emails → Compose email**, search for an account by name or
+email, or choose a course and select **Add all students**. Repeat to combine
+groups. A course adds the accounts in `course_enrollments` when the directory
+was loaded. Applications and trial guests are excluded. Refresh accounts and
+add the course again to include new enrollments. You can remove individual
+recipients before sending.
+
+Enter a subject and a plain-text message, then choose **Review email**.
+Check the final addresses and select **Send** once. The server resolves
+the selected account IDs to current addresses, removes duplicates, escapes
+the text and uses the same private Bcc batches and history as reminders.
+Only management can load the directory or send. No new SMTP settings or
+database migration are needed.
+
+When SMTP refuses recipients, only those accounts stay selected for retry.
+If the browser loses the response, check the batches in email history before
+retrying. Drafts are kept only while the Emails page stays open.
 
 ## Settings
 

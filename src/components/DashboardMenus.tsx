@@ -620,7 +620,7 @@ export default function DashboardMenus() {
       {activeMenu === "course_feedback" ? <CourseFeedbackMenu /> : null}
       {activeMenu === "founder_tools" ? <AdminUserManager /> : null}
       {activeMenu === "tutor_recruitment" ? <TutorRecruitmentGuide /> : null}
-      {activeMenu === "emails" ? <EmailHistoryMenu /> : null}
+      {activeMenu === "emails" && isHighRankingChiefExecutive(role) ? <EmailHistoryMenu /> : null}
       {activeMenu === "withdrawals" ? <WithdrawHoursMenu /> : null}
       {activeMenu === "help" ? <HelpMenu /> : null}
       {activeMenu === "readme" ? <ReadmeMenu /> : null}
