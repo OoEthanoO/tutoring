@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { RoomEvent, Track, type Participant, type Room, type Track as MediaTrack } from "livekit-client";
-import { updateScreenEncoding } from "./screenShare";
+import { isSafari, preferNativeScreenCapture, updateScreenEncoding } from "./screenShare";
 import { identityUserId } from "@/lib/meetRules";
 import BoardCanvas, { type DrawEvent } from "@/components/meet/BoardCanvas";
 import type { Stroke } from "@/lib/whiteboard";
@@ -100,6 +100,10 @@ export function useRoomMedia(room: Room | null): RoomMedia {
     };
   }, [room]);
   const share = room?.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.videoTrack;
+  const screenTrack = share?.mediaStreamTrack;
+  useEffect(() => {
+    if (screenTrack && isSafari()) return preferNativeScreenCapture(screenTrack);
+  }, [screenTrack]);
   const sender = share?.sender;
   const viewers = room?.remoteParticipants.size ?? 0;
   useEffect(() => {

@@ -3,14 +3,73 @@ import type { ScreenShareCaptureOptions, TrackPublishOptions } from "livekit-cli
 export const isSafari = (userAgent = navigator.userAgent) =>
   /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(userAgent);
 
+// LiveKit forwards video constraints directly when resolution is zero.
+// Keep Safari's picker unconstrained in size until it knows the selected
+// display/window. In particular, older WebKit can start with a 640×480 preset.
+const nativeVideo: { displaySurface?: "monitor" | "window" | "browser"; resizeMode: ConstrainDOMString } = {
+  resizeMode: { ideal: "none" },
+};
+
 export function screenShareCaptureOptions(userAgent: string): ScreenShareCaptureOptions {
   return {
     audio: true,
     contentHint: "text",
-    // LiveKit treats zero as uncapped. Safari can reduce the capture to 640px
-    // if it receives a size constraint, including LiveKit's 1080p default.
-    resolution: isSafari(userAgent) ? { width: 0, height: 0 } : { width: 3840, height: 2160, frameRate: 15 },
+    ...(isSafari(userAgent)
+      ? { video: nativeVideo, resolution: { width: 0, height: 0 } }
+      : { resolution: { width: 3840, height: 2160, frameRate: 15 } }),
   };
+}
+
+// Run once on the published local screen track, independently of the stage,
+// whiteboard and viewer count. The meeting may be on a different monitor.
+// Never infer pixel dimensions from the presenting tab's devicePixelRatio.
+export function preferNativeScreenCapture(track: MediaStreamTrack) {
+  let cancelled = false;
+  let timer: ReturnType<typeof setTimeout>;
+  const live = () => !cancelled && track.readyState === "live";
+
+  async function request(attempt: number) {
+    if (!live()) return;
+    const { width, height } = track.getSettings();
+    if (!width || !height || (width <= 640 && height <= 480 && attempt < 2)) {
+      if (attempt < 2) timer = setTimeout(() => void request(attempt + 1), 500);
+      return;
+    }
+
+    // Use the selected surface's pixel bounds when available. If Safari only
+    // reports the current scaled size, ask for at least 4K as a preference.
+    // Display capture preserves aspect ratio and cannot upscale the source.
+    const caps = track.getCapabilities?.();
+    const maxWidth = caps?.width?.max ?? 0;
+    const maxHeight = caps?.height?.max ?? 0;
+    const larger = maxWidth >= width && maxHeight >= height && (maxWidth > width || maxHeight > height);
+    const original = track.getConstraints();
+    const preferred = {
+      ...original,
+      ...nativeVideo,
+      width: { ideal: larger ? maxWidth : Math.max(width, 3840) },
+      height: { ideal: larger ? maxHeight : Math.max(height, 2160) },
+    };
+    try {
+      await track.applyConstraints(preferred);
+    } catch {
+      // A failed preference leaves the existing track and permissions intact.
+      return;
+    }
+    if (!live()) return;
+    // Some versions of WebKit silently drop to a low preset on a size
+    // request. Restore the unconstrained capture on the same track.
+    timer = setTimeout(async () => {
+      if (!live()) return;
+      const next = track.getSettings();
+      if (next.width && next.height && (next.width < width || next.height < height)) {
+        await track.applyConstraints(original).catch(() => {});
+      }
+    }, 750);
+  }
+
+  timer = setTimeout(() => void request(0), 500);
+  return () => { cancelled = true; clearTimeout(timer); };
 }
 
 // LiveKit forwards a copy to each subscriber. Leave room for audio, cameras,

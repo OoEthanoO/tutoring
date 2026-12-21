@@ -94,8 +94,19 @@ call controls; on a wider window they dock beside the presentation. Only one
 panel is shown at a time, and a started exercise editor keeps its draft while
 the student briefly switches to chat.
 
-The live and practice rooms ask Safari for its native capture size rather than
-setting a size constraint. Other browsers get a 3840×2160 ideal capture request.
+The live and practice rooms request unscaled capture in Safari with
+`resizeMode: { ideal: "none" }`. Once Safari starts the selected track, YanLearn
+requests the pixel dimensions exposed by that source. If it only reports the
+current size, YanLearn requests at least 3840×2160 as an ideal. It restores
+the original constraints if the picture shrinks. Other browsers get a
+3840×2160 ideal capture request at selection time.
+
+To verify 2× scaling, start a new share in **Test your class room**. For a
+whole 3840×2160 display that looks like 1920×1080, check for **Captured**
+3840×2160 and then **Sent** 3840×2160. A single window or a selection of
+windows can have different dimensions. Safari controls the available pixels.
+The page never multiplies the reported size by the meeting window’s scale.
+
 YanLearn requests text encoding, allows up to 16 Mb/s at 15 fps and prioritizes
 resolution during congestion. The screen-share bitrate ceiling divides a 56 Mb/s
 per-room budget across remote connections. With 16 receivers the ceiling is
