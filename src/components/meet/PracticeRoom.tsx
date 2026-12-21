@@ -208,7 +208,7 @@ export default function PracticeRoom() {
       () => local.setScreenShareEnabled(
         !local.isScreenShareEnabled,
         screenShareCaptureOptions(navigator.userAgent),
-        screenSharePublishOptions,
+        screenSharePublishOptions(room?.remoteParticipants.size ?? 0),
       ),
       t("Screen sharing did not start.")
     );

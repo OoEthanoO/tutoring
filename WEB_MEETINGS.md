@@ -95,10 +95,16 @@ panel is shown at a time, and a started exercise editor keeps its draft while
 the student briefly switches to chat.
 
 The live and practice rooms ask Safari for its native capture size rather than
-setting a size constraint. Other browsers get a 2560×1440 ideal capture request.
-The stream targets up to 6 Mb/s at 15 fps and prioritizes resolution over frame
-rate so code and document text stay legible. Choose **Enlarge screen share**
-to fill the meeting window. Use **Left window** or **Right window** to magnify a tiled pair and **Fit** to reset. Escape returns to class.
+setting a size constraint. Other browsers get a 3840×2160 ideal capture request.
+YanLearn requests text encoding, allows up to 16 Mb/s at 15 fps and prioritizes
+resolution during congestion. The screen-share bitrate ceiling divides a 56 Mb/s
+per-room budget across remote connections. With 16 receivers the ceiling is
+3.5 Mb/s at 6 fps per viewer. These are upper bounds. Other rooms and cameras
+also use the server uplink. The presenter sees the capture dimensions and,
+when available, the actual outbound frame size. Students see the dimensions
+their browsers decode. Network conditions and device limits can lower these values. Choose **Enlarge screen share**
+to fill the meeting window. Use **Left window** or **Right window** to magnify a tiled pair or choose **150%**, **200%** or **Actual size** to read fine text. Actual size uses
+one CSS pixel per decoded video pixel. Scroll the picture to pan. **Fit** resets the view. Escape returns to class.
 The app only sees the sources the browser picker provides; if Safari combines
 the VS Code and Docs windows into one video, their individual size still
 depends on Safari. Rehearse at normal zoom using **Test your class room** on

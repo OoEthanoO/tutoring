@@ -332,7 +332,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
       () => local.setScreenShareEnabled(
         !local.isScreenShareEnabled,
         screenShareCaptureOptions(navigator.userAgent),
-        screenSharePublishOptions,
+        screenSharePublishOptions(room?.remoteParticipants.size ?? 0),
       ),
       t("Screen sharing did not start.")
     );

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { RoomEvent, Track, type Participant, type Room, type Track as MediaTrack } from "livekit-client";
+import { updateScreenEncoding } from "./screenShare";
 import { identityUserId } from "@/lib/meetRules";
 import BoardCanvas, { type DrawEvent } from "@/components/meet/BoardCanvas";
 import type { Stroke } from "@/lib/whiteboard";
@@ -40,6 +41,7 @@ const refreshOn = [
   RoomEvent.ActiveSpeakersChanged,
   RoomEvent.ParticipantPermissionsChanged,
   RoomEvent.ConnectionStateChanged,
+  RoomEvent.Reconnected,
 ] as const;
 
 const readMedia = (room: Room): RoomMedia => {
@@ -97,12 +99,72 @@ export function useRoomMedia(room: Room | null): RoomMedia {
       for (const event of refreshOn) room.off(event, bump);
     };
   }, [room]);
+  const share = room?.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.videoTrack;
+  const sender = share?.sender;
+  const viewers = room?.remoteParticipants.size ?? 0;
+  useEffect(() => {
+    if (!share || !sender) return;
+    // Some browsers ignore the text hint. Retain the detail hint there.
+    const source = share.mediaStreamTrack;
+    if ("contentHint" in source && !source.contentHint) source.contentHint = "detail";
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    const adjust = async (again: boolean) => {
+      try {
+        await updateScreenEncoding(sender, viewers);
+      } catch {
+        // Negotiation can invalidate an RTP transaction. Keep the current
+        // stream running if the browser also rejects a fresh set of parameters.
+        if (active && again) retry = setTimeout(() => void adjust(false), 1000);
+      }
+    };
+    const timer = setTimeout(() => void adjust(true), 400);
+    return () => { active = false; clearTimeout(timer); clearTimeout(retry); };
+  }, [share, sender, viewers]);
   // `version` is what says the room changed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (room ? readMedia(room) : emptyMedia), [room, version]);
 }
 
-function Video({ track, mirrored = false, className, onDimensions }: {
+type Dimensions = { width: number; height: number };
+type ScreenFocus = "all" | "left" | "right" | "native" | 1.5 | 2;
+
+// A local video element previews capture pixels. Only outbound RTP stats
+// tell the presenter whether the encoder is sending a smaller picture.
+function ScreenResolution({ track, local, width, height }: Dimensions & { track: MediaTrack; local: boolean }) {
+  const { t } = useI18n();
+  const [sent, setSent] = useState<Dimensions | null>(null);
+  useEffect(() => {
+    if (!local) return;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function sample() {
+      let frame: Dimensions | null = null;
+      try {
+        const report = await track.getRTCStatsReport();
+        report?.forEach(stat => {
+          if (stat.type === "outbound-rtp" && stat.kind !== "audio" && stat.frameWidth > 0 && stat.frameHeight > 0
+              && (!frame || stat.frameWidth > frame.width)) {
+            frame = { width: stat.frameWidth, height: stat.frameHeight };
+          }
+        });
+      } catch { /* Browsers may withhold sender stats. Show only known dimensions. */ }
+      if (!disposed) {
+        setSent(frame);
+        timer = setTimeout(sample, 3000);
+      }
+    }
+    void sample();
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [local, track]);
+  return <output aria-live="off" className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-neutral-900/90 px-2 py-1 text-xs text-white">
+    {local ? t("Captured: {width} × {height}", { width, height }) : t("Screen received: {width} × {height}", { width, height })}
+    {local && sent && <> · {t("Sent: {width} × {height}", { width: sent.width, height: sent.height })}</>}
+  </output>;
+}
+
+function Video({ track, mirrored = false, className, onDimensions, size }: {
+  size?: { width: number; height: number };
   track: MediaTrack; mirrored?: boolean; className?: string; onDimensions?: (width: number, height: number) => void;
 }) {
   const dimensions = (event: SyntheticEvent<HTMLVideoElement>) => {
@@ -127,7 +189,7 @@ function Video({ track, mirrored = false, className, onDimensions }: {
       onLoadedMetadata={onDimensions ? dimensions : undefined}
       onResize={onDimensions ? dimensions : undefined}
       className={className}
-      style={mirrored ? { transform: "scaleX(-1)" } : undefined}
+      style={mirrored ? { transform: "scaleX(-1)" } : size}
     />
   );
 }
@@ -197,20 +259,28 @@ export function Stage({
   const showing = Boolean(screen) || board.open;
   const [focusedScreenKey, setFocusedScreenKey] = useState<string | null>(null);
   const [screenSize, setScreenSize] = useState<{ feed: string; width: number; height: number } | null>(null);
-  const [focus, setFocus] = useState<"all" | "left" | "right">("all");
+  const [focus, setFocus] = useState<ScreenFocus>("all");
   const viewport = useRef<HTMLDivElement>(null);
+  const rightAnchor = useRef(false);
   const fullscreen = screen !== null && focusedScreenKey === screen.key;
+  const dimensions = screenSize?.feed === screen?.key ? screenSize : null;
+  const nativeSize = fullscreen && focus === "native" && dimensions
+    ? {width: dimensions.width, height: dimensions.height} : undefined;
   useEffect(() => {
     const container = viewport.current;
     if (!container || !fullscreen) return;
     const align = () => {
-      container.scrollLeft = focus === "right" ? container.scrollWidth : 0;
+      // Keep the selected window's leading edge visible when zooming further.
+      if (focus === "all" || focus === "left") rightAnchor.current = false;
+      if (focus === "right") rightAnchor.current = true;
+      container.scrollLeft = focus === "right" ? container.scrollWidth
+        : rightAnchor.current ? container.scrollWidth / 2 : 0;
       container.scrollTop = 0;
     };
     align();
     window.addEventListener("resize", align);
     return () => window.removeEventListener("resize", align);
-  }, [focus,fullscreen]);
+  }, [focus, fullscreen, dimensions?.width, dimensions?.height]);
   useEffect(() => {
     if (!fullscreen) return;
     const leaveFullscreen = (event: KeyboardEvent) => {
@@ -225,32 +295,43 @@ export function Stage({
     <div className="relative flex h-full min-h-0 w-full items-center justify-center gap-3 overflow-hidden">
       {screen ? (
         <div className={fullscreen
-          ? "fixed inset-0 z-50 flex overflow-hidden h-full w-full items-center justify-center bg-black"
+          ? "fixed inset-0 z-50 flex h-full w-full flex-col overflow-hidden bg-black"
           : `relative flex h-full min-w-0 items-center justify-center ${board.open ? "w-1/2" : "w-full"}`}>
-          <div ref={viewport} className="h-full w-full overflow-auto overscroll-contain">
-          <Video key={screen.key} track={screen.track} className={fullscreen && focus !== "all"
-            ? "h-auto min-h-full w-[200%] max-w-none bg-black object-contain"
-            : "h-full w-full rounded-lg bg-black object-contain"}
-            onDimensions={showScreenDimensions ? (width, height) => setScreenSize({ feed: screen.key, width, height }) : undefined} />
+          <div ref={viewport} className="h-full min-h-0 w-full overflow-auto overscroll-contain" tabIndex={fullscreen ? 0 : undefined}>
+            <Video key={screen.key} track={screen.track} size={nativeSize}
+              className={`mx-auto max-w-none bg-black object-contain ${
+                !fullscreen || focus === "all" ? "h-full w-full rounded-lg"
+                : focus === "native" ? "h-auto w-auto"
+                : focus === 1.5 ? "h-[150%] w-[150%]"
+                : focus === 2 ? "h-[200%] w-[200%]"
+                : "h-auto min-h-full w-[200%]"
+              }`}
+              onDimensions={showScreenDimensions || allowScreenFullscreen
+                ? (width, height) => setScreenSize({ feed: screen.key, width, height }) : undefined} />
           </div>
-          {showScreenDimensions && screenSize?.feed === screen.key ? (
-            <output className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-neutral-900/90 px-2 py-1 text-xs text-white">
-              {t("Screen received: {width} × {height}", { width: screenSize.width, height: screenSize.height })}
-            </output>
-          ) : null}
-          {allowScreenFullscreen ? (
-            <div className="absolute top-2 right-2 z-10 flex max-w-[95%] flex-wrap justify-end gap-1">
-            <button type="button" aria-pressed={fullscreen}
-              className="rounded bg-neutral-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow ring-1 ring-white/20 hover:bg-neutral-700"
-              onClick={() => { setFocus("all"); setFocusedScreenKey(fullscreen ? null : screen.key); }}>
-              {fullscreen ? t("Back to class view") : t("Enlarge screen share")}
-            </button>
-            {fullscreen && (["all", "left", "right"] as const).map(side =>
-              <button key={side} type="button" aria-pressed={focus === side}
-                className="rounded bg-neutral-900/90 px-3 py-2 text-xs text-white aria-pressed:bg-emerald-700"
-                onClick={() => setFocus(side)}>{t(side === "all" ? "Fit" : side === "left" ? "Left window" : "Right window")}</button>)}
+          {showScreenDimensions && dimensions && !fullscreen && (
+            <ScreenResolution key={screen.key} track={screen.track} local={screen.isLocal}
+              width={dimensions.width} height={dimensions.height}/>
+          )}
+          {allowScreenFullscreen && (
+            <div className={fullscreen ? "order-first flex shrink-0 flex-wrap items-center justify-center gap-1 bg-neutral-950 p-1.5"
+              : "absolute top-2 right-2 z-10 flex max-w-[95%] flex-wrap justify-end gap-1"}>
+              <button type="button" aria-pressed={fullscreen}
+                className="rounded bg-neutral-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow ring-1 ring-white/20 hover:bg-neutral-700"
+                onClick={() => { setFocus("all"); setFocusedScreenKey(fullscreen ? null : screen.key); }}>
+                {fullscreen ? t("Back to class view") : t("Enlarge screen share")}
+              </button>
+              {fullscreen && ([
+                ["all", t("Fit")], ["left", t("Left window")], ["right", t("Right window")],
+                [1.5, "150%"], [2, "200%"], ["native", t("Actual size")],
+              ] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={focus === value}
+                  disabled={value === "native" && !dimensions}
+                  className="rounded bg-neutral-800 px-3 py-2 text-xs text-white hover:bg-neutral-700 aria-pressed:bg-emerald-700 disabled:opacity-50"
+                  onClick={() => setFocus(value)}>{label}</button>
+              ))}
             </div>
-          ) : null}
+          )}
         </div>
       ) : null}
       {board.open ? (
