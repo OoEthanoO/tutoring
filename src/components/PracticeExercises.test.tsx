@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import PracticeExercises from "./PracticeExercises";
 import type { PythonWorkbenchProps } from "./PythonWorkbench";
 
@@ -81,14 +82,9 @@ describe("practice Python exercises", () => {
     expect(student().textContent).toContain("submitted for review");
     expect(button("Approve practice attempt").disabled).toBe(false);
 
-    const answer = textarea("Highlight code to add a comment");
-    await act(async () => {
-      answer.focus();
-      answer.setSelectionRange(0,5);
-      document.dispatchEvent(new Event("selectionchange",{bubbles:true}));
-      answer.dispatchEvent(new MouseEvent("mouseup",{bubbles:true}));
-    });
-    await set("Comment on selection","Close the call before retrying.");
+    const answer = EditorView.findFromDOM(tutor().querySelector<HTMLElement>(".cm-editor")!)!;
+    await act(async () => answer.dispatch({ selection: { anchor: 0, head: 5 } }));
+    await set("Comment on line 1","Close the call before retrying.");
     await click("Add comment");
     expect(tutor().textContent).toContain("Close the call before retrying.");
     await set("Overall practice feedback","Check your parentheses.");
@@ -137,10 +133,17 @@ describe("practice Python exercises", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(180000); });
     expect(student().textContent).toContain("Practice submissions are closed.");
     await click("Practice tutor view");
-    await click("Reopen practice submissions");
+    await click("Reopen");
     expect(student().textContent).toContain("Print the sum");
-    expect(student().textContent).toContain("Practice time left: 3:00");
-    await click("Stop practice timer");
+    expect(student().textContent).toContain("Practice time left: 5:00");
+    await click("+1 min");
+    expect(student().textContent).toContain("Practice time left: 6:00");
+    await click("−1 min");
+    await click("−1 min");
+    await click("Stop timer");
     expect(student().textContent).toContain("Practice submissions are closed.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
+    await click("Resume timer");
+    expect(student().textContent).toContain("Practice time left: 4:00");
   });
 });

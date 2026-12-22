@@ -5,6 +5,7 @@ import { createPythonRunner, type PythonPrompt, type PythonRunMode, type PythonV
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
+import { canAutoFocus } from "@/lib/autoFocus";
 import { pack, unpack, validFilename } from "@/lib/pythonProject";
 
 const field = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2";
@@ -16,10 +17,11 @@ export type PythonWorkbenchProps = {
   onValidationChange?: (value: PythonValidation | null) => void;
   disabled?: boolean;
   maxLength?: number;
+  autoFocus?: boolean;
 };
 
 export default function PythonWorkbench({
-  code, onCodeChange, onValidationChange, disabled = false, maxLength = 30000,
+  code, onCodeChange, onValidationChange, disabled = false, maxLength = 30000, autoFocus = false,
 }: PythonWorkbenchProps) {
   const { t } = useI18n();
   const instance = useRef<ReturnType<typeof createPythonRunner> | null>(null);
@@ -46,12 +48,22 @@ export default function PythonWorkbench({
   const [prompt, setPrompt] = useState<PythonPrompt | null>(null);
   const consoleInput = useRef<HTMLInputElement>(null);
   const transcript = useRef<HTMLPreElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const output = useRef<HTMLDivElement>(null);
+  /** Run and the input box disappear or disable mid-run. Put the cursor back in the code. */
+  function focusEditor() {
+    if (canAutoFocus()) section.current?.querySelector<HTMLElement>(".cm-content")?.focus({ preventScroll: true });
+  }
   useEffect(() => {
-    const output = transcript.current;
-    if (output) output.scrollTop = output.scrollHeight;
+    const text = transcript.current;
+    if (text) text.scrollTop = text.scrollHeight;
+    if (last && !prompt) {
+      output.current?.scrollIntoView?.({ block: "nearest" });
+      if (document.activeElement === document.body) focusEditor();
+    }
     if (prompt) {
       consoleInput.current?.focus({ preventScroll: true });
-      consoleInput.current?.scrollIntoView?.({ block: "center" });
+      consoleInput.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [prompt, last]);
 
@@ -85,8 +97,11 @@ export default function PythonWorkbench({
   }
 
   async function execute(mode: PythonRunMode) {
-    if (disabled || phase || !files[0].source.trim()) return;
+    // Running again restarts the program; only ignore repeats while Python is still loading.
+    if (disabled || phase === "loading" || !files[0].source.trim()) return;
     const version = ++generation.current;
+    if (section.current?.contains(document.activeElement)) focusEditor();
+    setPrompt(null);
     setPhase("loading");
     setLast(null);
     onValidationChange?.(null);
@@ -105,7 +120,14 @@ export default function PythonWorkbench({
     onValidationChange?.({ code, mode, result });
   }
 
-  return <section className="min-w-0 space-y-3" aria-label={t("Python editor")}>
+  return <section ref={section} className="@container min-w-0" aria-label={t("Python editor")}
+    onKeyDown={e => {
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.defaultPrevented) return;
+      e.preventDefault();
+      if (!e.repeat) void execute("run");
+    }}>
+    <div className="grid min-w-0 gap-3 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="font-semibold">{t("Python code")}</span>
       <div className="flex flex-wrap gap-2">
@@ -131,14 +153,16 @@ export default function PythonWorkbench({
         <button type="button" disabled={disabled} className="rounded bg-emerald-700 px-3 py-2" onClick={addFile}>Create</button>
       </div>}
       <PythonSource filename={file.name} value={file.source} limit={maxLength-code.length+file.source.length} disabled={disabled}
-        onEdit={source=>update(pack(files.map(f=>f===file?{...f,source}:f)))} run={()=>void execute("run")} warn={setWarning}/>
+        onEdit={source=>update(pack(files.map(f=>f===file?{...f,source}:f)))} run={()=>void execute("run")} warn={setWarning} autoFocus={autoFocus}/>
       <div className="flex justify-between gap-2 px-3 py-2 text-xs text-slate-300">
         <span>Python 3 · {code.length.toLocaleString("en-US")} / 30,000</span>
         <a className="underline" download={file.name} href={"data:text/plain;charset=utf-8,"+encodeURIComponent(file.source)}>Download file</a>
       </div>
     </div>
     {warning && <p role="alert" className="text-sm text-red-600">{warning}</p>}
-    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py.</p>
+    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py, or restarts it.</p>
+    </div>
+    <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label={t("Input mode")} className="flex rounded-lg border border-[var(--border)] p-1">
         {[true, false].map(live => <button key={String(live)} type="button" aria-pressed={interactive === live}
@@ -156,7 +180,7 @@ export default function PythonWorkbench({
         className="mt-2 w-full resize-y rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-sm"
         spellCheck={false} autoCorrect="off" autoCapitalize="off" />
     </div>}
-    <div className={`${field} space-y-2`} aria-live="polite" aria-atomic="false">
+    <div ref={output} className={`${field} space-y-2`} aria-live="polite" aria-atomic="false">
       <p className="text-sm font-semibold">{t("Python output")}</p>
       {prompt && <div className="space-y-2 rounded-lg bg-[#101723] p-3 text-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -197,6 +221,8 @@ export default function PythonWorkbench({
         {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
         {visible.result.truncated && <p className="text-xs text-[var(--muted)]">{t("Output was shortened.")}</p>}
       </>}
+    </div>
+    </div>
     </div>
   </section>;
 }

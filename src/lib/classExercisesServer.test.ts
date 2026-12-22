@@ -95,7 +95,7 @@ describe("private exercise endpoints", () => {
     expect(rpc).toHaveBeenCalledWith("class_exercise_action", expect.objectContaining({ p_actor: user.id, p_action: "submit", p_input: expect.objectContaining({ answer }) }));
   });
   it("rejects grading/stop/announcement RPC actions on the student endpoint", async () => {
-    for (const action of ["grade", "publish", "stop", "announce", "finish_announcement"]) expect((await studentPost(request({ action }), context)).status).toBe(400);
+    for (const action of ["grade", "publish", "stop", "timer", "announce", "finish_announcement"]) expect((await studentPost(request({ action }), context)).status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
   it("returns database deadline failures as a conflict", async () => {

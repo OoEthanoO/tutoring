@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseCanSubmit, exerciseIdValid, exerciseOpen, exerciseReturnTo, exerciseSecondsLeft, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission } from "./classExercises";
+import { exerciseCanSubmit, exerciseUnusedSeconds, withPendingComment, exerciseIdValid, exerciseOpen, exerciseReturnTo, exerciseSecondsLeft, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission } from "./classExercises";
 const id = "01234567-1234-1234-1234-012345678901";
 const q: ExerciseQuestion = { id, class_id: id, number: 1, prompt: "Hi", opened_at: "2026-09-13T20:00:00Z", closes_at: "2026-09-13T20:03:00Z", stopped_at: null };
 describe("exercise controls", () => {
@@ -24,10 +24,22 @@ describe("exercise controls", () => {
     expect(validateExerciseAction("submit", { ...input, answer: "\n\t " }, true)).toBeTruthy();
   });
   it("rejects student tutor actions, malformed IDs, huge text and invalid durations", () => {
-    for (const action of ["publish", "grade", "stop", "announce", "claim_announcement", "finish_announcement"]) expect(validateExerciseAction(action, {}, true)).toBeTruthy();
+    for (const action of ["publish", "grade", "stop", "timer", "announce", "claim_announcement", "finish_announcement"]) expect(validateExerciseAction(action, {}, true)).toBeTruthy();
     expect(validateExerciseAction("submit", { id, questionId: id, answer: "x".repeat(30001) }, true)).toBeTruthy();
     for (const seconds of [0, 9, 7201, 10.5, "180", NaN]) expect(validateExerciseAction("publish", { id, prompt: "Hi", durationSeconds: seconds }, false)).toBeTruthy();
     expect(exerciseIdValid("../../admin")).toBe(false);
+  });
+  it("accepts one kind of timer change and keeps the time left when stopped", () => {
+    for (const ok of [{ addSeconds: -60 }, { addSeconds: 300 }, { durationSeconds: 10 }]) expect(validateExerciseAction("timer", { questionId: id, ...ok }, false)).toBeNull();
+    for (const bad of [{}, { addSeconds: 0 }, { addSeconds: "60" }, { addSeconds: 7201 }, { durationSeconds: 9 }, { addSeconds: 60, durationSeconds: 60 }]) expect(validateExerciseAction("timer", { questionId: id, ...bad }, false)).toBeTruthy();
+    expect(validateExerciseAction("timer", { addSeconds: 60 }, false)).toBeTruthy();
+    expect(exerciseUnusedSeconds({ ...q, stopped_at: "2026-09-13T20:01:00Z" })).toBe(120);
+    expect(exerciseUnusedSeconds({ ...q, stopped_at: "2026-09-13T20:09:00Z" })).toBe(0);
+    expect(exerciseUnusedSeconds(q)).toBe(0);
+  });
+  it("includes a typed comment that was never added, but not a blank one", () => {
+    expect(withPendingComment([], { start: 0, end: 2, text: " Hi " })).toEqual([{ start: 0, end: 2, text: "Hi" }]);
+    expect(withPendingComment([], { start: 0, end: 2, text: "  " })).toEqual([]);
   });
   it("returns only to valid local exercise links after sign-in", () => {
     expect(exerciseReturnTo(`/class-exercises/${id}`)).toBe(`/class-exercises/${id}`);

@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ExerciseCodeReview, ExerciseCommentEditor } from "@/components/ExerciseCodeReview";
 import PythonWorkbench from "@/components/PythonWorkbench";
-import { exerciseCommentsValid, type ExerciseCodeComment } from "@/lib/classExercises";
+import ExerciseTimer from "@/components/ExerciseTimer";
+import { clockText, exerciseCommentsValid, withPendingComment, type ExerciseCodeComment } from "@/lib/classExercises";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import type { PythonValidation } from "@/lib/pythonRunner";
 
@@ -31,6 +32,8 @@ export default function PracticeExercises() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [feedback, setFeedback] = useState("");
   const [comments, setComments] = useState<ExerciseCodeComment[]>([]);
+  const [pending, setPending] = useState<ExerciseCodeComment | null>(null);
+  const [unused, setUnused] = useState(0);
   const [allowErrors, setAllowErrors] = useState(false);
   const [now, setNow] = useState(0);
   const [deadline, setDeadline] = useState(0);
@@ -52,10 +55,11 @@ export default function PracticeExercises() {
     return () => window.clearInterval(tick);
   }, [deadline]);
 
-  function reopen() {
+  function setTime(ms: number) {
     const at = Date.now();
     setNow(at);
-    setDeadline(at + durationMs);
+    setUnused(0);
+    setDeadline(at + ms);
   }
 
   function publish() {
@@ -70,7 +74,8 @@ export default function PracticeExercises() {
     setFeedback("");
     setComments([]);
     setReviewError("");
-    reopen();
+    setPending(null);
+    setTime(durationMs);
   }
 
   function submit() {
@@ -84,17 +89,19 @@ export default function PracticeExercises() {
 
   function grade(status: "approved" | "returned") {
     if (latest?.status !== "pending") return;
-    if (!exerciseCommentsValid(comments, latest.answer)) {
+    const all = withPendingComment(comments, pending);
+    if (!exerciseCommentsValid(all, latest.answer)) {
       setReviewError(t("Select complete characters before adding a code comment."));
       return;
     }
     setStudentView(true);
     setAttempts(previous => previous.at(-1)?.status === "pending"
-      ? [...previous.slice(0, -1), { ...latest, status, feedback: feedback.trim(), comments }]
+      ? [...previous.slice(0, -1), { ...latest, status, feedback: feedback.trim(), comments: all }]
       : previous);
     setReviewError("");
     setFeedback("");
     setComments([]);
+    setPending(null);
   }
 
   return <section className="min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" aria-label={t("Practice Python exercises")}>
@@ -117,19 +124,22 @@ export default function PracticeExercises() {
           </label>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={button} disabled={!prompt.trim()} onClick={publish}>{t("Publish practice question")}</button>
-            {open && <button type="button" className={button} onClick={() => setDeadline(0)}>{t("Stop practice timer")}</button>}
-            {!!question && !open && <button type="button" className={button} onClick={reopen}>{t("Reopen practice submissions")}</button>}
           </div>
+          {question && <ExerciseTimer open={open} remaining={remaining} unused={unused}
+            onAdd={seconds => setTime(Math.min(7200, Math.max(10, remaining + seconds)) * 1000)}
+            onSet={seconds => setTime(seconds * 1000)}
+            onStop={() => { setUnused(remaining); setDeadline(0); }}/>}
         </div>
         {latest?.status === "pending" && <div className="space-y-2 border-t border-[var(--border)] pt-3">
           <h4 className="font-semibold">{t("Review practice attempt {number}", {number: attempts.length})}</h4>
-          <ExerciseCommentEditor key={`${question?.id}:${attempts.length}`} answer={latest.answer} comments={comments} onChange={setComments} />
+          <ExerciseCommentEditor key={`${question?.id}:${attempts.length}`} answer={latest.answer} comments={comments} onChange={setComments}
+            pending={pending} onPending={setPending} />
           <label className="block text-sm">{t("Overall practice feedback")}
             <textarea className={field} rows={2} maxLength={10000} value={feedback} onChange={event => setFeedback(event.target.value)} />
           </label>
           {!!reviewError && <p role="alert" className="text-sm">{reviewError}</p>}
           <div className="flex flex-wrap gap-2">
-            <button className={button} type="button" onClick={() => grade("approved")}>{t("Approve practice attempt")}</button>
+            <button className={`${button} !bg-emerald-700 !text-white hover:!bg-emerald-600`} type="button" onClick={() => grade("approved")}>{t("Approve practice attempt")}</button>
             <button className={button} type="button" onClick={() => grade("returned")}>{t("Return practice attempt")}</button>
           </div>
         </div>}
@@ -138,7 +148,7 @@ export default function PracticeExercises() {
         {!question ? <p className="text-sm text-[var(--muted)]">{t("The practice question will appear here when you publish it.")}</p> : <>
           <p className="whitespace-pre-wrap break-words rounded-lg bg-[var(--surface-muted)] p-2 text-sm">{question.prompt}</p>
           <p className="text-sm text-[var(--muted)]">{open
-            ? t("Practice time left: {time}", {time: `${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,"0")}`})
+            ? t("Practice time left: {time}", {time: clockText(remaining)})
             : t("Practice submissions are closed.")}</p>
           {eligible && <>
             <PythonWorkbench key={`${question.id}:${attempts.length}`} code={code} onCodeChange={setCode} onValidationChange={setValidation} />

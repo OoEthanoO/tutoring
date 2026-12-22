@@ -22,6 +22,7 @@ beforeAll(async () => {
   `);
   await db.exec(readFileSync("supabase/migrations/20260915010000_class_exercises.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261220201800_python_exercises.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261221190000_exercise_timer.sql", "utf8"));
   await db.exec("grant all on all tables in schema public to anon, authenticated, service_role");
   for (const id of [tutor, alice, bob, outsider]) await db.query("insert into app_users values($1)", [id]);
   await db.query("insert into courses values($1)", [course]);
@@ -65,6 +66,27 @@ describe("class exercise PostgreSQL transactions", () => {
     await expect(submit(q.id, bob)).rejects.toThrow("closed");
     await act("grade", { submissionId: s.id, status: "incorrect", feedback: "Try next time" });
     await expect(submit(q.id)).rejects.toThrow("closed");
+  });
+  it("adds, removes and sets time on the open question only", async () => {
+    const left = async () => Number((await db.query<{ s: string }>("select extract(epoch from closes_at - clock_timestamp()) as s from class_exercise_questions order by number desc limit 1")).rows[0].s);
+    const near = async (seconds: number) => { const s = await left(); expect(s).toBeLessThanOrEqual(seconds); expect(s).toBeGreaterThan(seconds - 5); };
+    const q = await publish();
+    await act("timer", { questionId: q.id, addSeconds: 300 }); await near(480);
+    await act("timer", { questionId: q.id, addSeconds: -60 }); await near(420);
+    await act("timer", { questionId: q.id, addSeconds: -7200 }); await near(10);
+    await act("timer", { questionId: q.id, addSeconds: 7200 }); await near(7200);
+    await act("timer", { questionId: q.id, durationSeconds: 90 }); await near(90);
+    for (const input of [{ durationSeconds: 5 }, { durationSeconds: 7201 }, { addSeconds: 0 }, {}]) await expect(act("timer", { questionId: q.id, ...input })).rejects.toThrow("Choose");
+    await act("stop", { questionId: q.id });
+    await expect(act("timer", { questionId: q.id, addSeconds: 60 })).rejects.toThrow("closed");
+    await expect(submit(q.id)).rejects.toThrow("closed");
+    await act("timer", { questionId: q.id, durationSeconds: 120 });
+    expect((await submit(q.id)).attempt).toBe(1);
+    const next = await publish();
+    await expect(act("timer", { questionId: q.id, addSeconds: 60 })).rejects.toThrow("changed");
+    await expect(act("timer", { questionId: next.id, addSeconds: 60 }, tutor, otherClass)).rejects.toThrow("changed");
+    await db.exec("set role authenticated");
+    try { await expect(act("timer", { questionId: next.id, addSeconds: 60 })).rejects.toThrow("permission denied"); } finally { await db.exec("reset role"); }
   });
   it("rejects submissions at the deadline using the DB clock", async () => {
     const q = await publish();

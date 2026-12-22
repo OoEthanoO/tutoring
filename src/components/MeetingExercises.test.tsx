@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { EditorView } from "@codemirror/view";
 import { expect, it, vi } from "vitest";
 import MeetingExercises from "./MeetingExercises";
 import type { ExerciseState } from "@/lib/classExercises";
@@ -34,4 +35,56 @@ it("publishes a custom question when the optional catalog is unavailable", async
   } finally {
     await act(async()=>root.unmount()); rootElement.remove(); vi.unstubAllGlobals();
   }
+});
+
+it("opens the longest-waiting answer, keeps drafts, moves on after grading and controls the timer", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const host=document.createElement("div"); document.body.append(host);
+  const root=createRoot(host), at=Date.now();
+  const answer=(id:string,name:string,seconds:number)=>({id,question_id:"q1",student_id:name,studentName:name,attempt:1,answer:"print('"+name+"')\nprint(2)",
+    status:"pending" as const,feedback:"",code_comments:[],submitted_at:new Date(at+seconds*1000).toISOString(),graded_at:null});
+  const data:ExerciseState={classId:"class",courseTitle:"Python",classTitle:"Loops",startsAt:new Date(at).toISOString(),currentQuestionId:"q1",
+    questions:[{id:"q1",class_id:"class",number:1,prompt:"Print it",language:"python",opened_at:new Date(at-1000).toISOString(),closes_at:new Date(at+600000).toISOString(),stopped_at:null}],
+    submissions:[answer("s2","Student B",2),answer("s1","Student A",1)],serverNow:at,canSubmit:false,announced:false,link:"",pythonReady:true};
+  const sent:Record<string,unknown>[]=[];
+  vi.stubGlobal("fetch",vi.fn(async (_url:string,opts?:RequestInit)=>{
+    if(opts?.method==="POST") {
+      const body=JSON.parse(String(opts.body)); sent.push(body);
+      if(body.action==="grade") Object.assign(data.submissions.find(s=>s.id===body.submissionId)!,{status:body.status,feedback:body.feedback,code_comments:body.comments});
+      if(body.action==="stop") data.questions[0].stopped_at=new Date(at+240000).toISOString();
+    }
+    return Response.json(data);
+  }));
+  const button=(name:string)=>[...host.querySelectorAll("button")].find(b=>b.textContent===name)!;
+  const student=(name:string)=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Students"] button')].find(b=>b.textContent!.includes(name))!;
+  const click=(b:HTMLButtonElement)=>act(async()=>b.click());
+  const feedback=()=>[...host.querySelectorAll("label")].find(l=>l.textContent!.startsWith("Overall feedback"))!.querySelector("textarea")!;
+  const type=(field:HTMLTextAreaElement,value:string)=>act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(field,value);
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  try {
+    await act(async()=>root.render(<MeetingExercises classId="class" staff/>));
+    expect(host.querySelector("h4")!.textContent).toBe("Student A");
+    expect(button("Return for revision").disabled).toBe(true);
+    await type(feedback(),"Nice start");
+    await click(student("Student B"));
+    expect(feedback().value).toBe("");
+    await click(student("Student A"));
+    expect(feedback().value).toBe("Nice start");
+    // A comment that was typed but never added is still sent.
+    const editor=EditorView.findFromDOM(host.querySelector<HTMLElement>(".cm-editor")!)!;
+    await act(async()=>editor.dispatch({selection:{anchor:0,head:5}}));
+    await type(host.querySelector<HTMLTextAreaElement>(".border-emerald-600 textarea")!,"Use a loop");
+    await click(button("Return for revision"));
+    expect(sent.at(-1)).toMatchObject({action:"grade",submissionId:"s1",status:"incorrect",feedback:"Nice start",comments:[{start:0,end:5,text:"Use a loop"}]});
+    expect(host.querySelector("h4")!.textContent).toBe("Student B");
+    await click(button("Mark perfect"));
+    expect(host.textContent).toContain("All caught up");
+    await click(button("+5 min"));
+    expect(sent.at(-1)).toEqual({action:"timer",questionId:"q1",addSeconds:300});
+    await click(button("Stop timer"));
+    await click(button("Resume timer"));
+    expect(sent.at(-1)).toEqual({action:"reopen",questionId:"q1",durationSeconds:360});
+  } finally { await act(async()=>root.unmount()); host.remove(); vi.unstubAllGlobals(); }
 });

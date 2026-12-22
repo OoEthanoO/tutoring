@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, type ExerciseState } from "@/lib/classExercises";
+import { clockText, exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, type ExerciseState } from "@/lib/classExercises";
 import PythonWorkbench from "@/components/PythonWorkbench";
 import { ExerciseCodeReview } from "@/components/ExerciseCodeReview";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -140,10 +140,10 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
     {!data && !loadFailure && <p role="status">{t("Loading class…")}</p>}
     {data && !question && <section className={panel}><h2 className="text-lg font-semibold">{t("Waiting for your tutor")}</h2><p className="mt-2 text-[var(--muted)]">{t("The first question will appear here when your tutor shares it.")}</p></section>}
     {question && <section className={`${panel} space-y-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)] px-1 py-1.5">
         <h2 aria-live="polite" className="text-lg font-semibold">{t("Question {number}", { number: question.number })}</h2>
-        <span role="timer" aria-label={open ? t("{seconds} seconds remaining", { seconds: remaining }) : t("Submissions closed")} className="rounded-full border border-[var(--border)] px-4 py-2 font-mono text-lg tabular-nums">
-          {open ? t("{time} left", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` }) : t("Submissions closed")}
+        <span role="timer" aria-label={open ? t("{seconds} seconds remaining", { seconds: remaining }) : t("Submissions closed")} className={`rounded-full border px-4 py-1.5 font-mono text-lg tabular-nums ${open && remaining <= 60 ? "border-red-500 text-red-600 dark:text-red-400" : "border-[var(--border)]"}`}>
+          {open ? t("{time} left", { time: clockText(remaining) }) : t("Submissions closed")}
         </span>
       </div>
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{question.prompt}</p>

@@ -88,6 +88,12 @@ describe("Python workbench", () => {
     expect(container.querySelector("input")).toBeNull();
     expect(notify).toHaveBeenLastCalledWith(null);
   });
+  it("runs from anywhere in the editor area and restarts a program that is waiting", async () => {
+    runner.execute.mockImplementation(({ onReady }) => { onReady(); return new Promise(() => {}); });
+    const press = () => act(async () => { [...container.querySelectorAll("button")].find(b => b.textContent === "Interactive")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })); });
+    await press(); await press();
+    expect(runner.execute).toHaveBeenCalledTimes(2);
+  });
   it("invalidates a successful run after input changes", async () => {
     runner.execute.mockResolvedValueOnce(ok);
     await click("Run Python");

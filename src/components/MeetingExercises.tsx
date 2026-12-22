@@ -2,14 +2,20 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import ExerciseTimer from "@/components/ExerciseTimer";
+import PythonWorkbench from "@/components/PythonWorkbench";
 import ClassExerciseStudent from "@/components/ClassExerciseStudent";
 import { ExerciseCommentEditor, ExerciseCodeReview } from "@/components/ExerciseCodeReview";
-import { exerciseOpen, type ExerciseCodeComment, type ExerciseQuestion, type ExerciseState, type ExerciseSubmission } from "@/lib/classExercises";
+import { exerciseOpen, exerciseSecondsLeft, exerciseUnusedSeconds, withPendingComment, type ExerciseCodeComment, type ExerciseQuestion, type ExerciseState, type ExerciseSubmission } from "@/lib/classExercises";
 
 const small = "rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-sm font-medium disabled:opacity-50";
 const action = `${small} bg-emerald-600 text-white hover:bg-emerald-500`;
 const input = "block w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--background)] p-2 text-sm";
 const box = "min-w-0 space-y-2 rounded-lg border border-[var(--border)] p-2.5";
+type Draft = { feedback: string; comments: ExerciseCodeComment[]; pending: ExerciseCodeComment | null };
+const statusText = { pending: "Needs review", correct: "Perfect", incorrect: "Returned" };
+const statusDot = { pending: "bg-amber-500", correct: "bg-emerald-500", incorrect: "bg-sky-500" };
+const connectionLost = "Connection lost. Reconnecting…";
 
 export default function MeetingExercises({ classId, staff }: { classId:string; staff:boolean }) {
   return staff ? <TutorExercises key={classId} classId={classId}/> : <ClassExerciseStudent key={classId} classId={classId} embedded/>;
@@ -20,6 +26,10 @@ function TutorExercises({ classId }: {classId:string}) {
   const [busy,setBusy] = useState(false);
   const [review,setReview] = useState("");
   const [selected,setSelected] = useState("");
+  const [drafts,setDrafts] = useState<Record<string,Draft>>({});
+  const [notice,setNotice] = useState("");
+  const [received,setReceived] = useState(0);
+  const accept = useCallback((value:ExerciseState) => { setReceived(performance.now()); setData(value); },[]);
   const [composer,setComposer] = useState(false);
   const [prompt,setPrompt] = useState("");
   const [catalog,setCatalog] = useState<{title:string;prompt:string;starter?:string}[]>([]);
@@ -47,13 +57,14 @@ function TutorExercises({ classId }: {classId:string}) {
       if (nonce!==generation.current || signal.aborted) return;
       if (!response.ok || !value) {
         if ([401,403,404].includes(response.status)) { setData(null); setSelected(""); }
-        throw new Error(value?.error || "Could not load exercises.");
+        if (response.status<500 && value?.error) { setError(value.error); return; }
+        throw new Error();
       }
-      setData(value);
-    } catch(e) {
-      if (nonce===generation.current && !signal.aborted) setError(e instanceof Error ? e.message : "Connection lost.");
+      accept(value); setError(previous=>previous===connectionLost ? "" : previous);
+    } catch {
+      if (nonce===generation.current && !signal.aborted) setError(connectionLost);
     }
-  },[url]);
+  },[url,accept]);
   useEffect(() => {
     let request: AbortController | null = null;
     const poll=async () => {
@@ -79,7 +90,7 @@ function TutorExercises({ classId }: {classId:string}) {
         if ([401,403].includes(res.status)) { setData(null); setSelected(""); }
         throw new Error(value?.error || "Could not save this exercise change.");
       }
-      generation.current++; setData(value); return true;
+      generation.current++; accept(value); return true;
     } catch(e) {
       setError(e instanceof Error ? e.message : "Could not save this exercise change."); return false;
     } finally { inFlight.current=false; setBusy(false); }
@@ -92,7 +103,7 @@ function TutorExercises({ classId }: {classId:string}) {
     const id=pendingQuestion.current?.body===signature ? pendingQuestion.current.id : crypto.randomUUID();
     pendingQuestion.current={body:signature,id};
     if (await mutate({...body,id})) {
-      pendingQuestion.current=null; setReview(""); setSelected(""); setPrompt(""); setStarter(""); setComposer(false); setAllowErrors(false);
+      pendingQuestion.current=null; setReview(""); choose(""); setPrompt(""); setStarter(""); setComposer(false); setAllowErrors(false);
     }
   }
   const current = data?.questions.find(q=>q.id===data.currentQuestionId);
@@ -102,7 +113,21 @@ function TutorExercises({ classId }: {classId:string}) {
     if (!all.has(a.student_id) || all.get(a.student_id)!.attempt < a.attempt) all.set(a.student_id,a);
     return all;
   },new Map<string,ExerciseSubmission>());
-  const attempt = attempts.find(a=>a.id===selected);
+  const order = [...latest.values()].sort((a,b)=>Number(b.status==="pending")-Number(a.status==="pending") || Date.parse(a.submitted_at)-Date.parse(b.submitted_at));
+  const waiting = order.filter(a=>a.status==="pending");
+  // With nobody chosen, open the longest-waiting answer. Grading it moves on to the next.
+  const attempt = attempts.find(a=>a.id===selected) ?? waiting[0];
+  const newest = attempt && latest.get(attempt.student_id);
+  const history = attempt ? attempts.filter(a=>a.student_id===attempt.student_id).sort((a,b)=>a.attempt-b.attempt) : [];
+  const choose = (id:string) => { setSelected(id); setNotice(""); };
+  async function grade(graded:ExerciseSubmission, status:"correct"|"incorrect", draft:Draft) {
+    const saved = await mutate({action:"grade",submissionId:graded.id,status,feedback:draft.feedback,
+      ...(q?.language==="python" ? {comments:withPendingComment(draft.comments,draft.pending)} : {})});
+    if (!saved) return;
+    setDrafts(all=>Object.fromEntries(Object.entries(all).filter(([id])=>id!==graded.id)));
+    setSelected("");
+    setNotice(`${graded.studentName}: ${status==="correct" ? "marked perfect" : "returned for revision"}.`);
+  }
   const questionOpen=exerciseOpen(current, data?.currentQuestionId ?? null, data?.serverNow ?? 0);
 
   return <section className="min-w-0 space-y-2 p-2.5 text-[var(--foreground)]" aria-label="Tutor exercises">
@@ -129,14 +154,18 @@ function TutorExercises({ classId }: {classId:string}) {
       <label className="block text-sm font-medium">Question
         <textarea required rows={5} maxLength={16000} className={input} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Paste or type what students should solve."/>
       </label>
+      <div className="flex flex-wrap items-end gap-1.5">
+        <label className="block text-sm font-medium">Time limit (minutes)
+          <input type="number" className={`${input} mt-1 !w-24 font-normal`} min={1} max={120} step="any" required value={minutes} onChange={e=>setMinutes(e.target.value)}/>
+        </label>
+        {["5","10","15","30"].map(m=><button type="button" key={m} aria-label={m+" minutes"} aria-pressed={minutes===m} onClick={()=>setMinutes(m)}
+          className={`${small} aria-pressed:bg-emerald-700 aria-pressed:text-white`}>{m}</button>)}
+      </div>
       <details>
         <summary className="cursor-pointer py-1 text-sm text-[var(--muted)]">Exercise options</summary>
         <div className="space-y-2 pt-1">
           <label className="block text-sm">Starter files (optional)
             <textarea rows={3} spellCheck={false} maxLength={30000} className={`${input} font-mono`} value={starter} onChange={e=>setStarter(e.target.value)}/>
-          </label>
-          <label className="block text-sm">Time limit (minutes)
-            <input type="number" className={`${input} max-w-24`} min={1} max={120} required value={minutes} onChange={e=>setMinutes(e.target.value)}/>
           </label>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={allowErrors} onChange={e=>setAllowErrors(e.target.checked)}/>
             Allow submissions with Python errors</label>
@@ -152,11 +181,12 @@ function TutorExercises({ classId }: {classId:string}) {
     {current && <section className={box} aria-label="Current question controls">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Exercise {current.number} · {questionOpen ? "Open" : "Closed"}</h3>
-        {questionOpen
-          ? <button type="button" className={small} disabled={busy} onClick={()=>void mutate({action:"stop",questionId:current.id})}>Close submissions</button>
-          : data?.pythonReady !== false && <button type="button" className={small} disabled={busy} onClick={()=>void mutate({action:"reopen",questionId:current.id,durationSeconds:900})}>Reopen for 15 min</button>}
       </div>
-      <p className="whitespace-pre-wrap break-words text-sm">{current.prompt}</p>
+      <LiveTimer question={current} serverNow={data!.serverNow} received={received} busy={busy} mutate={mutate}/>
+      <details>
+        <summary className="cursor-pointer truncate text-sm">{current.prompt.trim().split("\n")[0]}</summary>
+        <p className="whitespace-pre-wrap break-words pt-2 text-sm">{current.prompt}</p>
+      </details>
       {current.language==="python" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={current.allow_errors ?? false} disabled={busy}
         onChange={e=>void mutate({action:"error_policy",questionId:current.id,allowErrors:e.target.checked})}/>Allow submissions with Python errors</label>}
     </section>}
@@ -164,56 +194,103 @@ function TutorExercises({ classId }: {classId:string}) {
     {!!data?.questions.length && <section className={box} aria-label="Student submissions">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{review && q ? `Past submissions · exercise ${q.number}` : "Student submissions"}</h3>
-        {review && <button type="button" className={small} onClick={()=>{setReview("");setSelected("");}}>Back to current</button>}
+        {review && <button type="button" className={small} onClick={()=>{setReview("");choose("");}}>Back to current</button>}
       </div>
-      <div role="status" className="text-sm text-[var(--muted)]">{latest.size ? `${latest.size} student${latest.size!==1 ? "s" : ""} submitted` : "No submissions yet."}</div>
+      <div role="status" className="text-sm text-[var(--muted)]">
+        {notice && <span className="font-medium text-[var(--foreground)]">{notice} </span>}
+        {!latest.size ? "No submissions yet." : `${latest.size} submitted · ${waiting.length ? `${waiting.length} to review` : "all reviewed"}`}</div>
       {review && q && <p className="whitespace-pre-wrap text-sm">{q.prompt}</p>}
-      {attempts.length>0 && <ul className="space-y-1">
-        {[...latest.values()].sort((a,b)=>Number(b.status==="pending")-Number(a.status==="pending")).map(a=><li key={a.id}><button type="button" className={`${small} w-full break-words text-left`} aria-pressed={a.id===selected}
-          onClick={()=>setSelected(a.id)}>{a.studentName} · Attempt {a.attempt} · {a.status==="correct" ? "Accepted" : a.status==="incorrect" ? "Returned" : "Needs review"}</button></li>)}
+      {order.length>0 && <ul aria-label="Students" className="flex flex-wrap gap-1.5">
+        {order.map(a=>{
+          const chosen=a.student_id===attempt?.student_id;
+          return <li key={a.student_id} className="max-w-full"><button type="button" aria-pressed={chosen} onClick={()=>choose(a.id)}
+            className={`${small} flex max-w-full items-center gap-2 text-left hover:bg-[var(--surface-muted)] aria-pressed:border-emerald-600 aria-pressed:bg-emerald-600/10`}>
+            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${statusDot[a.status]}`}/>
+            <span className="min-w-0 truncate">{a.studentName}</span>
+            <span className="shrink-0 text-xs font-normal text-[var(--muted)]">{statusText[a.status]}{a.attempt>1 ? ` · try ${a.attempt}` : ""}</span>
+          </button></li>;})}
       </ul>}
-      {attempt && q && <div className="min-w-0">
-        <label className="block text-sm">Attempt history
-          <select className={input} value={attempt.id} onChange={e=>setSelected(e.target.value)}>
-            {attempts.filter(a=>a.student_id===attempt.student_id).map(a=><option key={a.id} value={a.id}>{a.attempt}</option>)}
-          </select>
-        </label>
-        <Grade key={attempt.id} attempt={attempt} question={q} current={current} busy={busy}
-          canGrade={latest.get(attempt.student_id)?.id===attempt.id} grade={mutate}/>
+      {!attempt && order.length>0 && <p className="text-sm">All caught up. Choose a student to look at their work again.</p>}
+      {attempt && q && <div className="min-w-0 space-y-2 border-t border-[var(--border)] pt-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h4 className="mr-auto min-w-0 break-words font-semibold">{attempt.studentName}</h4>
+          {history.length>1 && history.map(a=><button type="button" key={a.id} className={`${small} aria-pressed:bg-emerald-700 aria-pressed:text-white`}
+            aria-pressed={a.id===attempt.id} onClick={()=>choose(a.id)}>Attempt {a.attempt}</button>)}
+        </div>
+        {newest!.id!==attempt.id && <p className="text-sm">This is an earlier attempt. Grade the latest one, attempt {newest!.attempt}.</p>}
+        <Grade key={attempt.id} attempt={attempt} question={q} current={current} busy={busy} canGrade={newest!.id===attempt.id}
+          draft={drafts[attempt.id] ?? {feedback:attempt.feedback ?? "",comments:attempt.code_comments ?? [],pending:null}}
+          onDraft={draft=>{setDrafts(all=>({...all,[attempt.id]:draft}));setSelected(attempt.id);}}
+          grade={(status,draft)=>void grade(attempt,status,draft)}/>
       </div>}
       {!review && data.questions.length>1 && <details>
         <summary className="cursor-pointer text-sm text-[var(--muted)]">Past submissions</summary>
         <div className="flex flex-wrap gap-2 pt-2">
-          {data.questions.filter(p=>p.id!==current?.id).map(p=><button type="button" key={p.id} className={small} onClick={()=>{setReview(p.id);setSelected("");}}>Exercise {p.number}</button>)}
+          {data.questions.filter(p=>p.id!==current?.id).map(p=><button type="button" key={p.id} className={small} onClick={()=>{setReview(p.id);choose("");}}>Exercise {p.number}</button>)}
         </div>
       </details>}
     </section>}
   </section>;
 }
 
-function Grade({attempt,question,current,busy,canGrade,grade}:{
-  attempt:ExerciseSubmission;question:ExerciseQuestion;current?:ExerciseQuestion;busy:boolean;canGrade:boolean;
-  grade:(body:Record<string,unknown>)=>Promise<boolean>;
+/** Ticks on its own, so the rest of the panel does not re-render every second. */
+function LiveTimer({question,serverNow,received,busy,mutate}:{
+  question:ExerciseQuestion;serverNow:number;received:number;busy:boolean;mutate:(body:Record<string,unknown>)=>Promise<boolean>;
 }) {
-  const [feedback,setFeedback]=useState(attempt.feedback ?? "");
-  const [comments,setComments]=useState<ExerciseCodeComment[]>(attempt.code_comments ?? []);
-  const act=(status:"correct"|"incorrect")=>grade({
-    action:"grade",submissionId:attempt.id,status,feedback,...(question.language==="python" ? {comments} : {}),
-  });
-  return <div className="mt-2 min-w-0 space-y-2">
-    {question.language==="python"
-      ? canGrade ? <ExerciseCommentEditor answer={attempt.answer} comments={comments} onChange={setComments}/>
-        : <ExerciseCodeReview answer={attempt.answer} comments={comments}/>
-      : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--surface-muted)] p-2 text-sm">{attempt.answer}</pre>}
-    {canGrade ? <>
-      <label className="block text-sm">General feedback (optional)
-        <textarea value={feedback} onChange={e=>setFeedback(e.target.value)} rows={3} maxLength={10000} className={input}/>
-      </label>
-      {question.id!==current?.id && <p className="text-xs text-[var(--muted)]">Students can see feedback on past exercises, but only the current one accepts retries.</p>}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={action} disabled={busy} onClick={()=>void act("correct")}>Mark perfect</button>
-        <button type="button" className={small} disabled={busy || (!feedback.trim() && !comments.length)} onClick={()=>void act("incorrect")}>Return for revision</button>
+  const [now,setNow]=useState(serverNow);
+  useEffect(()=>{
+    const tick=()=>setNow(serverNow+performance.now()-received);
+    tick();
+    const timer=window.setInterval(tick,250);
+    return ()=>window.clearInterval(timer);
+  },[serverNow,received]);
+  const open=exerciseOpen(question,question.id,now), questionId=question.id;
+  return <ExerciseTimer open={open} remaining={exerciseSecondsLeft(question,question.id,now)} unused={exerciseUnusedSeconds(question)} busy={busy}
+    onAdd={addSeconds=>void mutate({action:"timer",questionId,addSeconds})}
+    onSet={durationSeconds=>void mutate({action:open ? "timer" : "reopen",questionId,durationSeconds})}
+    onStop={()=>void mutate({action:"stop",questionId})}/>;
+}
+
+function Grade({attempt,question,current,busy,canGrade,draft,onDraft,grade}:{
+  attempt:ExerciseSubmission;question:ExerciseQuestion;current?:ExerciseQuestion;busy:boolean;canGrade:boolean;
+  draft:Draft;onDraft:(draft:Draft)=>void;grade:(status:"correct"|"incorrect",draft:Draft)=>void;
+}) {
+  const [trial,setTrial]=useState<string|null>(null);
+  const isPython=question.language==="python";
+  const {feedback,comments,pending}=draft;
+  const hasFeedback=!!feedback.trim() || withPendingComment(comments,pending).length>0;
+  // Selecting code and then typing arrive as separate events: always build on the latest draft.
+  const latest=useRef(draft);
+  useEffect(()=>{latest.current=draft;});
+  const change=(part:Partial<Draft>)=>{latest.current={...latest.current,...part};onDraft(latest.current);};
+  return <div className="@container min-w-0">
+    <div className="grid min-w-0 gap-3 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="min-w-0 space-y-2">
+        {isPython
+          ? canGrade ? <ExerciseCommentEditor answer={attempt.answer} comments={comments} onChange={comments=>change({comments})}
+              pending={pending} onPending={pending=>change({pending})}/>
+            : <ExerciseCodeReview answer={attempt.answer} comments={comments}/>
+          : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--surface-muted)] p-2 text-sm">{attempt.answer}</pre>}
+        {isPython && <button type="button" className={small} aria-expanded={trial!==null}
+          onClick={()=>setTrial(trial===null ? attempt.answer : null)}>{trial===null ? "Run this code" : "Close test copy"}</button>}
       </div>
-    </> : feedback && <p className="whitespace-pre-wrap text-sm">{feedback}</p>}
+      <div className="min-w-0 space-y-2">
+        {canGrade ? <>
+          <label className="block text-sm font-semibold">Overall feedback
+            <textarea value={feedback} onChange={e=>change({feedback:e.target.value})} rows={4} maxLength={10000} className={`${input} mt-1 font-normal`}/>
+          </label>
+          {question.id!==current?.id && <p className="text-xs text-[var(--muted)]">Students can see feedback on past exercises, but only the current one accepts retries.</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${action} !px-4 !py-2`} disabled={busy} onClick={()=>grade("correct",draft)}>Mark perfect</button>
+            <button type="button" className={`${small} !px-4 !py-2`} disabled={busy || !hasFeedback} onClick={()=>grade("incorrect",draft)}>Return for revision</button>
+          </div>
+          {!hasFeedback && <p className="text-xs text-[var(--muted)]">Add feedback or a comment to return it.</p>}
+        </> : feedback && <p className="whitespace-pre-wrap text-sm">{feedback}</p>}
+      </div>
+    </div>
+    {trial!==null && <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3 [--editor-height:12rem]">
+      <p className="text-xs text-[var(--muted)]">A private copy. Changes here are not saved or sent to the student.</p>
+      <PythonWorkbench code={trial} onCodeChange={setTrial}/>
+    </div>}
   </div>;
 }

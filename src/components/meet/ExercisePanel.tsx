@@ -28,7 +28,7 @@ export default function ExercisePanel({ id, visible, expanded, onToggle, onClose
         <button type="button" className="rounded px-2 py-1 text-xs font-medium hover:bg-neutral-500/10"
           onClick={onClose}>{t("Close panel")}</button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [&_.cm-scroller]:!min-h-[55dvh]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [--editor-height:50dvh]">
         {children}
       </div>
     </aside>
