@@ -22,9 +22,32 @@ const marks = StateField.define<DecorationSet>({
   provide: field => EditorView.decorations.from(field),
 });
 
-/** Read-only submitted code. Offsets match the saved string exactly. */
-export default function ReviewSource({ answer, comments, pending, onSelect, onPicked }: {
+const shared = {
+  ".cm-comment": { backgroundColor: "rgba(251,191,36,.28)", borderBottom: "2px solid #fbbf24" },
+  ".cm-comment-pending": { backgroundColor: "rgba(52,211,153,.3)", borderBottom: "2px solid #34d399" },
+};
+const codeLook = [oneDark, EditorView.theme({
+  ...shared,
+  "&": { fontSize: "14px", backgroundColor: "#141c29" },
+  ".cm-scroller": { overflow: "auto", maxHeight: "50dvh", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.6" },
+  ".cm-content": { padding: "8px 0" }, ".cm-line": { padding: "0 12px" },
+  ".cm-gutters": { backgroundColor: "#141c29", color: "#95a3b8" },
+  ".cm-lineNumbers .cm-gutterElement": { cursor: "pointer" },
+})];
+const proseLook = [EditorView.lineWrapping, EditorView.theme({
+  ...shared,
+  "&": { fontSize: "15px", backgroundColor: "var(--surface-muted)", color: "var(--foreground)" },
+  "&.cm-focused": { outline: "1px solid var(--border)" },
+  ".cm-scroller": { overflow: "auto", maxHeight: "60dvh", fontFamily: "inherit", lineHeight: "1.7" },
+  ".cm-content": { padding: "10px 0" }, ".cm-line": { padding: "0 12px" },
+  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { background: "rgba(52,211,153,.35)" },
+})];
+
+/** Read-only submitted work. Offsets match the saved string exactly. */
+export default function ReviewSource({ answer, prose = false, comments, pending, onSelect, onPicked }: {
   answer: string;
+  /** Written work: wrapped text without line numbers or code colours. */
+  prose?: boolean;
   comments: ExerciseCodeComment[];
   pending: { start: number; end: number } | null;
   onSelect: (range: { start: number; end: number }) => void;
@@ -44,29 +67,21 @@ export default function ReviewSource({ answer, comments, pending, onSelect, onPi
         // Keep any \r in older answers, so comment positions never shift.
         EditorState.lineSeparator.of("\n"),
         EditorState.readOnly.of(true), EditorState.tabSize.of(4),
-        lineNumbers({ domEventHandlers: { mousedown(source, block, event) {
+        ...(prose ? [] : [lineNumbers({ domEventHandlers: { mousedown(source, block, event) {
           const line = source.state.doc.lineAt(block.from);
           if (line.from < line.to) source.dispatch({ selection: { anchor: line.from, head: line.to } });
           event.preventDefault();
           mouse = true;
           return true;
-        } } }),
-        drawSelection(), python(), marks, keymap.of(defaultKeymap),
-        EditorView.contentAttributes.of({ "aria-label": "Submitted code", "aria-readonly": "true", inputmode: "none", spellcheck: "false" }),
+        } } }), python()]),
+        drawSelection(), marks, keymap.of(defaultKeymap),
+        EditorView.contentAttributes.of({ "aria-label": prose ? "Submitted answer" : "Submitted code", "aria-readonly": "true", inputmode: "none", spellcheck: "false" }),
         EditorView.domEventHandlers({ mousedown() { mouse = true; return false; } }),
         EditorView.updateListener.of(update => {
           const { from, to } = update.state.selection.main;
           if (update.selectionSet && from < to) handlers.current.onSelect({ start: from, end: to });
         }),
-        oneDark, EditorView.theme({
-          "&": { fontSize: "14px", backgroundColor: "#141c29" },
-          ".cm-scroller": { overflow: "auto", maxHeight: "50dvh", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: "1.6" },
-          ".cm-content": { padding: "8px 0" }, ".cm-line": { padding: "0 12px" },
-          ".cm-gutters": { backgroundColor: "#141c29", color: "#95a3b8" },
-          ".cm-lineNumbers .cm-gutterElement": { cursor: "pointer" },
-          ".cm-comment": { backgroundColor: "rgba(251,191,36,.28)", borderBottom: "2px solid #fbbf24" },
-          ".cm-comment-pending": { backgroundColor: "rgba(52,211,153,.3)", borderBottom: "2px solid #34d399" },
-        }),
+        prose ? proseLook : codeLook,
       ],
     });
     view.current = editor;
@@ -78,9 +93,9 @@ export default function ReviewSource({ answer, comments, pending, onSelect, onPi
     };
     document.addEventListener("mouseup", released);
     return () => { document.removeEventListener("mouseup", released); view.current = null; editor.destroy(); };
-  }, [answer]);
+  }, [answer, prose]);
   useEffect(() => {
     view.current?.dispatch({ effects: setMarks.of([...comments, ...(pending ? [{ start: pending.start, end: pending.end, pending: true }] : [])]) });
-  }, [answer, comments, pending]);
+  }, [answer, prose, comments, pending]);
   return <div ref={host} className="min-w-0 overflow-hidden rounded-lg"/>;
 }

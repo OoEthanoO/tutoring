@@ -13,7 +13,7 @@ const field = "w-full rounded-lg border border-[var(--border)] bg-[var(--backgro
 const button = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
 const durationMs = 180_000;
 
-type Question = { id: number; prompt: string };
+type Question = { id: number; prompt: string; python: boolean };
 type Attempt = { answer: string; feedback: string; comments: ExerciseCodeComment[]; status: "pending" | "approved" | "returned" };
 
 /** Offline exercise rehearsal. No classroom identities, API calls or persistence. */
@@ -26,6 +26,7 @@ export default function PracticeExercises() {
     switcher.current?.scrollIntoView?.({ block: "nearest" });
   }, [studentView]);
   const [prompt, setPrompt] = useState("");
+  const [python, setPython] = useState(true);
   const [question, setQuestion] = useState<Question | null>(null);
   const [code, setCode] = useState("");
   const [validation, setValidation] = useState<PythonValidation | null>(null);
@@ -43,7 +44,7 @@ export default function PracticeExercises() {
   const latest = attempts.at(-1);
   const eligible = open && (!latest || latest.status === "returned");
   const ran = validation?.mode === "run" && validation.code === code && validation.result.status === "ok";
-  const canSubmit = eligible && !!code.trim() && (allowErrors || ran);
+  const canSubmit = eligible && !!code.trim() && (allowErrors || ran || !question?.python);
 
   useEffect(() => {
     if (!deadline) return;
@@ -65,7 +66,7 @@ export default function PracticeExercises() {
   function publish() {
     if (!prompt.trim()) return;
     setStudentView(true);
-    setQuestion(previous => ({ id: (previous?.id ?? 0) + 1, prompt }));
+    setQuestion(previous => ({ id: (previous?.id ?? 0) + 1, prompt, python }));
     setPrompt("");
     setCode("");
     setValidation(null);
@@ -116,9 +117,13 @@ export default function PracticeExercises() {
     <div className="min-w-0">
       <section hidden={studentView} className={card} aria-label={t("Practice tutor view")}>
         <div className="space-y-2">
-          <label htmlFor={id+"prompt"} className="block text-sm font-medium">{t("Paste one Python question")}</label>
+          <div role="group" aria-label={t("Answer type")} className="flex w-fit flex-wrap gap-1 rounded-lg border border-[var(--border)] p-1">
+            {[true, false].map(value => <button type="button" key={String(value)} aria-pressed={python === value} onClick={() => setPython(value)}
+              className="rounded-md px-3 py-1.5 text-sm font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white">{value ? "Python" : t("Written answer")}</button>)}
+          </div>
+          <label htmlFor={id+"prompt"} className="block text-sm font-medium">{python ? t("Paste one Python question") : t("Type a question for any subject")}</label>
           <textarea id={id+"prompt"} className={field} rows={3} maxLength={16000} value={prompt} onChange={event => setPrompt(event.target.value)} />
-          {question && <label className="flex items-start gap-2 text-sm">
+          {question?.python && <label className="flex items-start gap-2 text-sm">
             <input className="mt-1" type="checkbox" checked={allowErrors} onChange={event => setAllowErrors(event.target.checked)} />
             {t("Allow practice submissions with Python errors")}
           </label>}
@@ -132,7 +137,7 @@ export default function PracticeExercises() {
         </div>
         {latest?.status === "pending" && <div className="space-y-2 border-t border-[var(--border)] pt-3">
           <h4 className="font-semibold">{t("Review practice attempt {number}", {number: attempts.length})}</h4>
-          <ExerciseCommentEditor key={`${question?.id}:${attempts.length}`} answer={latest.answer} comments={comments} onChange={setComments}
+          <ExerciseCommentEditor key={`${question?.id}:${attempts.length}`} prose={!question?.python} answer={latest.answer} comments={comments} onChange={setComments}
             pending={pending} onPending={setPending} />
           <label className="block text-sm">{t("Overall practice feedback")}
             <textarea className={field} rows={2} maxLength={10000} value={feedback} onChange={event => setFeedback(event.target.value)} />
@@ -151,27 +156,29 @@ export default function PracticeExercises() {
             ? t("Practice time left: {time}", {time: clockText(remaining)})
             : t("Practice submissions are closed.")}</p>
           {eligible && <>
-            <PythonWorkbench key={`${question.id}:${attempts.length}`} code={code} onCodeChange={setCode} onValidationChange={setValidation} />
-            {!allowErrors && !ran && <p className="text-sm text-[var(--muted)]">{t("Run your current draft without Python errors to submit.")}</p>}
+            {!question.python ? <label className="block text-sm font-semibold">{t("Your answer")}
+              <textarea rows={8} maxLength={30000} value={code} onChange={event => setCode(event.target.value)} className={`${field} mt-1 !text-base font-normal`}/>
+            </label> : <PythonWorkbench key={`${question.id}:${attempts.length}`} code={code} onCodeChange={setCode} onValidationChange={setValidation} />}
+            {question.python && !allowErrors && !ran && <p className="text-sm text-[var(--muted)]">{t("Run your current draft without Python errors to submit.")}</p>}
             <button className={button} type="button" disabled={!canSubmit} onClick={submit}>
-              {attempts.length ? t("Resubmit practice code") : t("Submit practice code")}
+              {question.python ? attempts.length ? t("Resubmit practice code") : t("Submit practice code") : attempts.length ? t("Resubmit answer") : t("Submit answer")}
             </button>
           </>}
           {latest && <div className="space-y-2 border-t border-[var(--border)] pt-3">
             <p role="status" className="font-semibold">
               {latest.status === "approved" ? t("Practice attempt approved.")
-                : latest.status === "returned" ? t("Practice attempt returned. Revise your code and retry.")
+                : latest.status === "returned" ? question.python ? t("Practice attempt returned. Revise your code and retry.") : t("Practice attempt returned. Revise your answer and retry.")
                 : t("Practice attempt submitted for review.")}
             </p>
             {latest.feedback && <p className="whitespace-pre-wrap break-words text-sm">{latest.feedback}</p>}
-            <ExerciseCodeReview answer={latest.answer} comments={latest.comments} />
+            <ExerciseCodeReview answer={latest.answer} prose={!question.python} comments={latest.comments} />
           </div>}
           {attempts.length > 1 && <details className="space-y-2">
             <summary className="cursor-pointer text-sm font-semibold">{t("Earlier practice attempts")}</summary>
             {attempts.slice(0,-1).map((attempt, index) => <div className="space-y-2 border-t border-[var(--border)] p-2" key={index}>
               <p className="font-semibold">{t("Practice attempt {number}",{number:index+1})}</p>
               {attempt.feedback && <p className="whitespace-pre-wrap break-words text-sm">{attempt.feedback}</p>}
-              <ExerciseCodeReview answer={attempt.answer} comments={attempt.comments}/>
+              <ExerciseCodeReview answer={attempt.answer} prose={!question.python} comments={attempt.comments}/>
             </div>)}
           </details>}
         </>}

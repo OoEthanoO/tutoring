@@ -37,6 +37,37 @@ it("publishes a custom question when the optional catalog is unavailable", async
   }
 });
 
+it("starts other subjects on a written answer, without the Python bank, and can still switch", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const host=document.createElement("div"); document.body.append(host); const root=createRoot(host);
+  const data:ExerciseState={classId:"class",courseTitle:"Grade 7 English",classTitle:"Poems",startsAt:new Date().toISOString(),currentQuestionId:null,
+    questions:[],submissions:[],serverNow:Date.now(),canSubmit:false,announced:false,link:""};
+  const sent:Record<string,unknown>[]=[], urls:string[]=[];
+  vi.stubGlobal("fetch",vi.fn(async (url:string,opts?:RequestInit)=>{
+    urls.push(url);
+    if(opts?.method==="POST") sent.push(JSON.parse(String(opts.body)));
+    return Response.json(url.includes("outline") ? [{title:"Loops",prompt:"Loop"}] : data);
+  }));
+  const click=(name:string)=>act(async()=>[...host.querySelectorAll("button")].find(b=>b.textContent===name)!.click());
+  try {
+    await act(async()=>root.render(<MeetingExercises classId="class" staff/>));
+    await click("Start exercise");
+    expect(host.textContent).not.toContain("Python errors"); expect(host.textContent).not.toContain("Python practice");
+    expect(urls.some(u=>u.includes("outline"))).toBe(false);
+    const prompt=host.querySelector<HTMLTextAreaElement>("form textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(prompt,"What is the theme?");
+      prompt.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await click("Python");
+    expect(host.querySelector("form select")).not.toBeNull(); expect(prompt.value).toBe("What is the theme?");
+    await click("Written answer");
+    expect(host.querySelector("form select")).toBeNull();
+    await act(async()=>host.querySelector("form")!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+    expect(sent[0]).toMatchObject({action:"publish",language:"text",prompt:"What is the theme?",allowErrors:false});
+  } finally { await act(async()=>root.unmount()); host.remove(); vi.unstubAllGlobals(); }
+});
+
 it("opens the longest-waiting answer, keeps drafts, moves on after grading and controls the timer", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   const host=document.createElement("div"); document.body.append(host);

@@ -140,6 +140,21 @@ describe("student exercise page", () => {
     expect(answerInput().value).toBe("def answer():\n    return 42");
     expect(container.textContent).not.toContain("Failed to fetch");
   });
+  it("treats other subjects as writing: starting text, revision wording and no code hints", async () => {
+    fixture.courseTitle = "Grade 7 English";
+    Object.assign(fixture.questions[0], { language: "text", starter_code: "My opinion is " });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(answerInput().value).toBe("My opinion is ");
+    expect(container.textContent).not.toContain("Tab inserts four spaces");
+    await fill("My opinion is yes."); await send();
+    expect(fixture.submissions[0].answer).toBe("My opinion is yes.");
+    expect(answerInput()).toBeNull();
+    fixture.submissions[0].status = "incorrect";
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(container.textContent).toContain("Returned — revise it");
+    expect(container.textContent).not.toContain("Incorrect");
+    expect(answerInput().value).toBe("My opinion is yes.");
+  });
   it("uses starter code, requires a successful current run, and respects tutor overrides", async () => {
     Object.assign(fixture.questions[0],{language:"python",starter_code:"print(1)",allow_errors:false});
     await act(async()=>{await vi.advanceTimersByTimeAsync(2100);});

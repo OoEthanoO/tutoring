@@ -18,6 +18,11 @@ export type ExerciseState = {
   /** False until the production Python exercise migration is visible to the API. */
   pythonReady?: boolean;
 };
+/** Coding courses start on Python exercises; every other subject starts on written answers. */
+export const isCodingCourse = (title: string | undefined) => /\b(python|java|javascript|c\+\+|coding|code|programming|computer science|software)\b|c\+\+/i.test(title ?? "");
+/** Written work reads as text. Recorder questions in coding courses are untyped but often hold code. */
+export const isProse = (question: Pick<ExerciseQuestion, "language"> | undefined, courseTitle: string | undefined) =>
+  question?.language !== "python" && !isCodingCourse(courseTitle);
 export const exerciseIdValid = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 export const exerciseReturnTo = (path: unknown) =>

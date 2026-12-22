@@ -6,7 +6,7 @@ import ExerciseTimer from "@/components/ExerciseTimer";
 import PythonWorkbench from "@/components/PythonWorkbench";
 import ClassExerciseStudent from "@/components/ClassExerciseStudent";
 import { ExerciseCommentEditor, ExerciseCodeReview } from "@/components/ExerciseCodeReview";
-import { exerciseOpen, exerciseSecondsLeft, exerciseUnusedSeconds, withPendingComment, type ExerciseCodeComment, type ExerciseQuestion, type ExerciseState, type ExerciseSubmission } from "@/lib/classExercises";
+import { exerciseOpen, exerciseSecondsLeft, exerciseUnusedSeconds, isCodingCourse, isProse, withPendingComment, type ExerciseCodeComment, type ExerciseQuestion, type ExerciseState, type ExerciseSubmission } from "@/lib/classExercises";
 
 const small = "rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-sm font-medium disabled:opacity-50";
 const action = `${small} bg-emerald-600 text-white hover:bg-emerald-500`;
@@ -31,16 +31,20 @@ function TutorExercises({ classId }: {classId:string}) {
   const [received,setReceived] = useState(0);
   const accept = useCallback((value:ExerciseState) => { setReceived(performance.now()); setData(value); },[]);
   const [composer,setComposer] = useState(false);
+  const [picked,setPicked] = useState<"text"|"python"|null>(null);
+  // Follow the last exercise in this class, otherwise the course's subject.
+  const kind = picked ?? data?.questions[0]?.language ?? (isCodingCourse(data?.courseTitle) ? "python" : "text");
+  const isPython = kind==="python";
   const [prompt,setPrompt] = useState("");
   const [catalog,setCatalog] = useState<{title:string;prompt:string;starter?:string}[]>([]);
   useEffect(() => {
-    if (!composer) return;
+    if (!composer || !isPython) return;
     const controller = new AbortController();
     fetch("/api/class-exercises/"+classId+"?view=tutor&outline=1",{signal:controller.signal,cache:"no-store"})
       .then(r=>r.ok?r.json():null).then(items=>{ if(Array.isArray(items)) setCatalog(items); })
       .catch(()=>{if(!controller.signal.aborted) setError("Could not load the outline. You can still paste a question.");});
     return ()=>controller.abort();
-  },[composer,classId]);
+  },[composer,isPython,classId]);
   const [starter,setStarter] = useState("");
   const [minutes,setMinutes] = useState("15");
   const [allowErrors,setAllowErrors] = useState(false);
@@ -97,13 +101,13 @@ function TutorExercises({ classId }: {classId:string}) {
   }
   async function publish(e: FormEvent) {
     e.preventDefault();
-    const body = {action:"publish", prompt:prompt.trimEnd(), starterCode:starter, language:"python",
-      durationSeconds:Math.round(Number(minutes)*60),allowErrors};
+    const body = {action:"publish", prompt:prompt.trimEnd(), starterCode:starter, language:kind,
+      durationSeconds:Math.round(Number(minutes)*60),allowErrors:isPython && allowErrors};
     const signature=JSON.stringify(body);
     const id=pendingQuestion.current?.body===signature ? pendingQuestion.current.id : crypto.randomUUID();
     pendingQuestion.current={body:signature,id};
     if (await mutate({...body,id})) {
-      pendingQuestion.current=null; setReview(""); choose(""); setPrompt(""); setStarter(""); setComposer(false); setAllowErrors(false);
+      pendingQuestion.current=null; setReview(""); choose(""); setPrompt(""); setStarter(""); setComposer(false); setAllowErrors(false); setPicked(null);
     }
   }
   const current = data?.questions.find(q=>q.id===data.currentQuestionId);
@@ -122,7 +126,7 @@ function TutorExercises({ classId }: {classId:string}) {
   const choose = (id:string) => { setSelected(id); setNotice(""); };
   async function grade(graded:ExerciseSubmission, status:"correct"|"incorrect", draft:Draft) {
     const saved = await mutate({action:"grade",submissionId:graded.id,status,feedback:draft.feedback,
-      ...(q?.language==="python" ? {comments:withPendingComment(draft.comments,draft.pending)} : {})});
+      ...(data?.pythonReady!==false ? {comments:withPendingComment(draft.comments,draft.pending)} : {})});
     if (!saved) return;
     setDrafts(all=>Object.fromEntries(Object.entries(all).filter(([id])=>id!==graded.id)));
     setSelected("");
@@ -132,16 +136,21 @@ function TutorExercises({ classId }: {classId:string}) {
 
   return <section className="min-w-0 space-y-2 p-2.5 text-[var(--foreground)]" aria-label="Tutor exercises">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      {composer ? <h3 className="font-semibold">New Python exercise</h3> :
+      {composer ? <h3 className="font-semibold">New exercise</h3> :
         <button type="button" className={action} disabled={!data || data.pythonReady === false} onClick={() => setComposer(true)}>Start exercise</button>}
-      <Link className="text-sm underline" href="/python-practice" target="_blank" rel="noreferrer">Python practice</Link>
+      {(isPython || current?.language==="python" || isCodingCourse(data?.courseTitle)) &&
+        <Link className="text-sm underline" href="/python-practice" target="_blank" rel="noreferrer">Python practice</Link>}
     </div>
     {error && <p className="rounded border border-red-500/50 p-2 text-sm" role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading exercises…</p>}
     {data?.pythonReady === false && <p role="status" className="text-sm">Python exercises for live classes are awaiting database setup. You can rehearse the full flow in the <Link href="/meet/test" className="underline" target="_blank" rel="noreferrer">test classroom</Link>.</p>}
 
-    {composer && <form onSubmit={publish} className={box} aria-label="New Python exercise">
-      {!!catalog.length && <label className="block text-sm font-semibold">Python question bank
+    {composer && <form onSubmit={publish} className={box} aria-label="New exercise">
+      <div role="group" aria-label="Answer type" className="flex w-fit flex-wrap gap-1 rounded-lg border border-[var(--border)] p-1">
+        {([["text","Written answer"],["python","Python"]] as const).map(([value,name])=><button type="button" key={value} aria-pressed={kind===value} onClick={()=>setPicked(value)}
+          className="rounded-md px-3 py-1.5 text-sm font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white">{name}</button>)}
+      </div>
+      {isPython && !!catalog.length && <label className="block text-sm font-semibold">Python question bank
         <select className={input + " mt-1 font-normal"} value="" onChange={e=>{
           const item=catalog.find(q=>q.title===e.target.value);
           if(!item || ((starter || prompt) && !window.confirm("Replace the current question and starter files?"))) return;
@@ -164,11 +173,11 @@ function TutorExercises({ classId }: {classId:string}) {
       <details>
         <summary className="cursor-pointer py-1 text-sm text-[var(--muted)]">Exercise options</summary>
         <div className="space-y-2 pt-1">
-          <label className="block text-sm">Starter files (optional)
-            <textarea rows={3} spellCheck={false} maxLength={30000} className={`${input} font-mono`} value={starter} onChange={e=>setStarter(e.target.value)}/>
+          <label className="block text-sm">{isPython ? "Starter files (optional)" : "Starting text students can edit (optional)"}
+            <textarea rows={3} spellCheck={!isPython} maxLength={30000} className={`${input} ${isPython ? "font-mono" : ""}`} value={starter} onChange={e=>setStarter(e.target.value)}/>
           </label>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={allowErrors} onChange={e=>setAllowErrors(e.target.checked)}/>
-            Allow submissions with Python errors</label>
+          {isPython && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={allowErrors} onChange={e=>setAllowErrors(e.target.checked)}/>
+            Allow submissions with Python errors</label>}
         </div>
       </details>
       {questionOpen && <p className="text-xs text-[var(--muted)]">Sharing a new exercise closes the current one.</p>}
@@ -218,7 +227,7 @@ function TutorExercises({ classId }: {classId:string}) {
             aria-pressed={a.id===attempt.id} onClick={()=>choose(a.id)}>Attempt {a.attempt}</button>)}
         </div>
         {newest!.id!==attempt.id && <p className="text-sm">This is an earlier attempt. Grade the latest one, attempt {newest!.attempt}.</p>}
-        <Grade key={attempt.id} attempt={attempt} question={q} current={current} busy={busy} canGrade={newest!.id===attempt.id}
+        <Grade key={attempt.id} attempt={attempt} question={q} prose={isProse(q,data.courseTitle)} current={current} busy={busy} canGrade={newest!.id===attempt.id}
           draft={drafts[attempt.id] ?? {feedback:attempt.feedback ?? "",comments:attempt.code_comments ?? [],pending:null}}
           onDraft={draft=>{setDrafts(all=>({...all,[attempt.id]:draft}));setSelected(attempt.id);}}
           grade={(status,draft)=>void grade(attempt,status,draft)}/>
@@ -251,8 +260,8 @@ function LiveTimer({question,serverNow,received,busy,mutate}:{
     onStop={()=>void mutate({action:"stop",questionId})}/>;
 }
 
-function Grade({attempt,question,current,busy,canGrade,draft,onDraft,grade}:{
-  attempt:ExerciseSubmission;question:ExerciseQuestion;current?:ExerciseQuestion;busy:boolean;canGrade:boolean;
+function Grade({attempt,question,prose,current,busy,canGrade,draft,onDraft,grade}:{
+  attempt:ExerciseSubmission;question:ExerciseQuestion;prose:boolean;current?:ExerciseQuestion;busy:boolean;canGrade:boolean;
   draft:Draft;onDraft:(draft:Draft)=>void;grade:(status:"correct"|"incorrect",draft:Draft)=>void;
 }) {
   const [trial,setTrial]=useState<string|null>(null);
@@ -266,11 +275,10 @@ function Grade({attempt,question,current,busy,canGrade,draft,onDraft,grade}:{
   return <div className="@container min-w-0">
     <div className="grid min-w-0 gap-3 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0 space-y-2">
-        {isPython
-          ? canGrade ? <ExerciseCommentEditor answer={attempt.answer} comments={comments} onChange={comments=>change({comments})}
+        {canGrade
+          ? <ExerciseCommentEditor answer={attempt.answer} prose={prose} comments={comments} onChange={comments=>change({comments})}
               pending={pending} onPending={pending=>change({pending})}/>
-            : <ExerciseCodeReview answer={attempt.answer} comments={comments}/>
-          : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--surface-muted)] p-2 text-sm">{attempt.answer}</pre>}
+          : <ExerciseCodeReview answer={attempt.answer} prose={prose} comments={comments}/>}
         {isPython && <button type="button" className={small} aria-expanded={trial!==null}
           onClick={()=>setTrial(trial===null ? attempt.answer : null)}>{trial===null ? "Run this code" : "Close test copy"}</button>}
       </div>

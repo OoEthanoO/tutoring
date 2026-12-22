@@ -5,6 +5,11 @@ recordings on or off, and does not depend on the tutor being in a voice channel.
 
 ## In a website meeting
 
+Exercises work for every subject. **Written answer** collects text, and **Python** adds the code
+editor, question bank and run checks. A class starts with the type it used last; before that,
+coding courses start on Python and other courses on Written answer (`isCodingCourse`). Both share
+the timer, inline comments, retries and history. Written answers have no file or drawing upload.
+
 1. Open **Class exercises**, click **Start exercise**, choose a question from the tutor-only Python question bank or paste a question, and click **Share in meeting**. Review the editable question and starter files before sharing. Only the chosen question goes to students. Students are notified in the call; this does not send a Discord announcement.
 2. Set the time limit (15 minutes by default). Starter code and submissions with Python errors are under **Exercise options**. While the exercise is open, the timer can add or remove time, be set to a new time, or stop. **Resume timer** continues with the time that was left.
 3. Students run code, inspect output, and submit in the meeting. **Interactive** is selected by default. When the program calls `input()`, type the answer and press Enter or **Send**. Enter alone submits a blank line. **Send EOF** signals the end of the input stream. Choose **Test input** to paste all lines before running. By default the submit button requires a successful browser run of the current draft. The API independently parses syntax without executing student code; runtime checks happen in the browser.

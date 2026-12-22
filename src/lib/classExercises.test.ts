@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseCanSubmit, exerciseUnusedSeconds, withPendingComment, exerciseIdValid, exerciseOpen, exerciseReturnTo, exerciseSecondsLeft, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission } from "./classExercises";
+import { exerciseCanSubmit, isCodingCourse, isProse, exerciseUnusedSeconds, withPendingComment, exerciseIdValid, exerciseOpen, exerciseReturnTo, exerciseSecondsLeft, validateExerciseAction, type ExerciseQuestion, type ExerciseSubmission } from "./classExercises";
 const id = "01234567-1234-1234-1234-012345678901";
 const q: ExerciseQuestion = { id, class_id: id, number: 1, prompt: "Hi", opened_at: "2026-09-13T20:00:00Z", closes_at: "2026-09-13T20:03:00Z", stopped_at: null };
 describe("exercise controls", () => {
@@ -36,6 +36,13 @@ describe("exercise controls", () => {
     expect(exerciseUnusedSeconds({ ...q, stopped_at: "2026-09-13T20:01:00Z" })).toBe(120);
     expect(exerciseUnusedSeconds({ ...q, stopped_at: "2026-09-13T20:09:00Z" })).toBe(0);
     expect(exerciseUnusedSeconds(q)).toBe(0);
+  });
+  it("starts coding courses on Python and shows other subjects as text", () => {
+    for (const title of ["Python - Beginner", "Intermediate PYTHON", "Intro to Coding", "Java", "C++ Basics", "Computer Science 11"]) expect(isCodingCourse(title)).toBe(true);
+    for (const title of ["Grade 7 English", "Grade 10 Math", "Chemistry", "Codependent Clauses", "", undefined]) expect(isCodingCourse(title)).toBe(false);
+    expect(isProse({ language: "text" }, "Grade 7 English")).toBe(true);
+    expect(isProse({ language: "python" }, "Grade 7 English")).toBe(false);
+    expect(isProse({ language: "text" }, "Python - Beginner")).toBe(false);
   });
   it("includes a typed comment that was never added, but not a blank one", () => {
     expect(withPendingComment([], { start: 0, end: 2, text: " Hi " })).toEqual([{ start: 0, end: 2, text: "Hi" }]);

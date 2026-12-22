@@ -85,6 +85,10 @@ const zh: Record<string, string> = {
   "The first question will appear here when your tutor shares it.": "导师发布第一道题后，题目会显示在这里。",
   "Question {number}": "第 {number} 题",
   "{seconds} seconds remaining": "还剩 {seconds} 秒",
+  "Accepted — you’re done!": "已通过，完成了！",
+  "Returned — revise it using your tutor’s feedback": "已退回，请根据导师的反馈修改",
+  "accepted": "已通过",
+  "returned": "已退回",
   "Submissions closed": "已停止提交",
   "{time} left": "剩余 {time}",
   "This question is frozen. Your tutor can still mark answers and give feedback.":

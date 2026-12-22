@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clockText, exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, type ExerciseState } from "@/lib/classExercises";
+import { clockText, exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, isProse, type ExerciseState } from "@/lib/classExercises";
 import PythonWorkbench from "@/components/PythonWorkbench";
 import { ExerciseCodeReview } from "@/components/ExerciseCodeReview";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const card = "rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7";
 const code = "whitespace-pre-wrap break-words font-mono text-sm leading-relaxed [tab-size:4]";
+const written = "whitespace-pre-wrap break-words font-sans text-sm leading-relaxed";
 const button = "rounded-full border border-[var(--border)] px-5 py-2 text-sm font-semibold disabled:opacity-40";
 type LoadFailure = { kind: "signin" | "enrollment" | "missing" | "connection"; message: string };
 
@@ -82,6 +83,7 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
   const canSubmit = !!data?.canSubmit && !loadFailure && exerciseCanSubmit(open, latest);
   const answer = question ? drafts[question.id] ?? latest?.answer ?? question.starter_code ?? "" : "";
   const isPython = question?.language === "python";
+  const prose = isProse(question, data?.courseTitle);
   const needsRun = isPython && !question?.allow_errors;
   const canSendCode = !needsRun || (verified?.question === question?.id && verified?.answer === answer);
   const setAnswer = (value: string) => { setVerified(null); if (question) setDrafts(previous => ({ ...previous, [question.id]: value })); };
@@ -150,9 +152,10 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       {!open && <p className="text-sm text-[var(--muted)]">{t("This question is frozen. Your tutor can still mark answers and give feedback.")}</p>}
       {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">{t("Tutor preview. Enrolled students can submit here; manage responses from the meeting Exercises panel or Recorder.")}</p>}
       {latest && <div aria-live="polite" className="space-y-2 rounded-xl bg-[var(--surface-muted)] p-4">
-        <p className="font-semibold">{latest.status === "correct" ? t("Correct — you’re done!") : latest.status === "incorrect" ? t("Incorrect — review your tutor’s feedback") : t("Answer received — waiting for feedback")}</p>
-        {latest.feedback && <pre className={code}>{latest.feedback}</pre>}
-        {!!latest.code_comments?.length && <ExerciseCodeReview answer={latest.answer} comments={latest.code_comments}/>}
+        <p className="font-semibold">{latest.status === "correct" ? prose ? t("Accepted — you’re done!") : t("Correct — you’re done!")
+          : latest.status === "incorrect" ? prose ? t("Returned — revise it using your tutor’s feedback") : t("Incorrect — review your tutor’s feedback") : t("Answer received — waiting for feedback")}</p>
+        {latest.feedback && <pre className={prose ? written : code}>{latest.feedback}</pre>}
+        {!!latest.code_comments?.length && <ExerciseCodeReview answer={latest.answer} prose={prose} comments={latest.code_comments}/>}
         {latest.status === "incorrect" && <p className="text-sm text-[var(--muted)]">{open ? t("You can revise your answer and resubmit before the timer ends.") : t("The timer has ended. No more submissions are allowed for this question.")}</p>}
       </div>}
       {data?.canSubmit && isPython && (!latest || latest.status==="incorrect") && <form className="min-w-0 space-y-3" onSubmit={submit}>
@@ -162,38 +165,39 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
         <button type="submit" className={button + " bg-emerald-700 text-white"} disabled={!canSubmit||busy||!answer.trim()||!canSendCode}>{busy ? t("Submitting…") : latest ? t("Resubmit code") : t("Submit code")}</button>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
       </form>}
-      {data?.canSubmit && !isPython && <form className="space-y-3" onSubmit={submit}>
+      {data?.canSubmit && !isPython && (!prose || !latest || latest.status === "incorrect") && <form className="space-y-3" onSubmit={submit}>
         <label className="block font-semibold" htmlFor="exercise-answer">{t("Your answer")}</label>
-        <textarea id="exercise-answer" rows={10} maxLength={30000} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-          className={`${code} w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 disabled:opacity-60`}
+        <textarea id="exercise-answer" rows={10} maxLength={30000} {...(prose ? {} : { spellCheck: false, autoCapitalize: "off", autoCorrect: "off" })}
+          className={`${prose ? "text-base leading-relaxed" : code} w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 disabled:opacity-60`}
           value={canSubmit ? answer : (drafts[question.id] ?? latest?.answer ?? answer)} disabled={!canSubmit || busy}
           onChange={event => setAnswer(event.target.value)}
           onKeyDown={event => {
-            if (event.key !== "Tab" || event.shiftKey) return;
+            if (prose || event.key !== "Tab" || event.shiftKey) return;
             event.preventDefault();
             const input = event.currentTarget;
             const start = input.selectionStart;
             setAnswer(input.value.slice(0, start) + "    " + input.value.slice(input.selectionEnd));
             requestAnimationFrame(() => input.setSelectionRange(start + 4, start + 4));
           }} />
-        <p className="text-xs text-[var(--muted)]">{t("Line breaks and indentation are preserved. Tab inserts four spaces; Shift+Tab moves to the previous control.")}</p>
-        <button className={button} disabled={!canSubmit || busy || !answer.trim()}>{busy ? t("Submitting…") : latest ? t("Resubmit answer") : t("Submit answer")}</button>
+        {!prose && <p className="text-xs text-[var(--muted)]">{t("Line breaks and indentation are preserved. Tab inserts four spaces; Shift+Tab moves to the previous control.")}</p>}
+        <button className={button + (prose ? " bg-emerald-700 text-white" : "")} disabled={!canSubmit || busy || !answer.trim()}>{busy ? t("Submitting…") : latest ? t("Resubmit answer") : t("Submit answer")}</button>
         {error && !loadFailure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
       </form>}
     </section>}
     {!!data?.submissions.length && <section className="space-y-3"><h2 className="text-lg font-semibold">{t("Your answers & feedback")}</h2>
-      {[...data.submissions].reverse().map(submission => <details key={submission.id} className={panel}>
+      {[...data.submissions].reverse().map(submission => { const text = isProse(data.questions.find(q => q.id === submission.question_id), data.courseTitle);
+        const look = text ? written : code; return <details key={submission.id} className={panel}>
         <summary className="cursor-pointer font-medium">{t("Question {number} · Attempt {attempt} · {status}", {
           number: data.questions.find(q => q.id === submission.question_id)?.number ?? "",
           attempt: submission.attempt,
-          status: submission.status === "correct" ? t("correct") : submission.status === "incorrect" ? t("incorrect") : t("pending"),
+          status: submission.status === "correct" ? text ? t("accepted") : t("correct") : submission.status === "incorrect" ? text ? t("returned") : t("incorrect") : t("pending"),
         })}</summary>
-        <pre className={`${code} mt-4 text-[var(--muted)]`}>{data.questions.find(q => q.id === submission.question_id)?.prompt}</pre>
+        <pre className={`${look} mt-4 text-[var(--muted)]`}>{data.questions.find(q => q.id === submission.question_id)?.prompt}</pre>
         {submission.code_comments?.length
-          ? <div className="mt-4"><ExerciseCodeReview answer={submission.answer} comments={submission.code_comments}/></div>
-          : <pre className={`${code} mt-4`}>{submission.answer}</pre>}
-        {submission.feedback && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="mb-2 font-semibold">{t("Tutor feedback")}</p><pre className={code}>{submission.feedback}</pre></div>}
-      </details>)}
+          ? <div className="mt-4"><ExerciseCodeReview answer={submission.answer} prose={text} comments={submission.code_comments}/></div>
+          : <pre className={`${look} mt-4`}>{submission.answer}</pre>}
+        {submission.feedback && <div className="mt-4 border-t border-[var(--border)] pt-4"><p className="mb-2 font-semibold">{t("Tutor feedback")}</p><pre className={look}>{submission.feedback}</pre></div>}
+      </details>; })}
     </section>}
   </Wrapper>;
 }

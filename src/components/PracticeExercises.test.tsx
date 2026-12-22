@@ -107,6 +107,23 @@ describe("practice Python exercises", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("collects, comments on and returns a written answer without the Python editor", async () => {
+    await click("Written answer");
+    await set("Type a question for any subject","Why did the fox run?");
+    await click("Publish practice question");
+    expect(student().textContent).not.toContain("Test Python code");
+    expect(student().textContent).not.toContain("Python errors");
+    await set("Your answer","Because it was scared.");
+    await click("Submit answer");
+    const answer = EditorView.findFromDOM(tutor().querySelector<HTMLElement>(".cm-editor")!)!;
+    expect(tutor().querySelector(".cm-lineNumbers")).toBeNull();
+    await act(async () => answer.dispatch({ selection: { anchor: 15, head: 21 } }));
+    await set("Comment on “scared”","Quote the text here.");
+    await click("Return practice attempt");
+    expect(student().querySelector("mark")?.textContent).toBe("scared");
+    expect(student().textContent).toContain("Revise your answer and retry.");
+    expect(button("Resubmit answer").disabled).toBe(false);
+  });
   it("gives each role the whole panel and preserves the editor when switching roles", async () => {
     expect(student().hasAttribute("hidden")).toBe(true);
     await set("Paste one Python question","Print a number");
