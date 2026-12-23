@@ -29,7 +29,7 @@ vi.mock("livekit-client", () => ({
 }));
 
 let container: HTMLDivElement, root: Root;
-let fixture: { staff: boolean; currentExerciseId: string | null };
+let fixture: { staff: boolean; currentExerciseId: string | null; recording?: boolean; recordingStartsAt?: string | null };
 const buttons = () => Array.from(container.querySelectorAll("button"));
 const button = (name: string) => buttons().find((el) => (el.getAttribute("aria-label") || el.textContent?.trim()) === name);
 const click = (name: string) => act(async () => {
@@ -54,6 +54,8 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 async function join(isWide: boolean) {
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: isWide, media: query })));
@@ -75,6 +77,52 @@ it("keeps narrow-screen chat in flow without covering call controls", async () =
   expect(aside.parentElement?.className).toContain("flex-col");
   expect(footer.className).toContain("shrink-0");
   expect([...footer.querySelectorAll("button")].map((el) => el.textContent)).toEqual(controls);
+});
+
+it("tells staff when recording will start, then whether it has", async () => {
+  fixture.recordingStartsAt = "2026-12-20T19:55:00Z";
+  await join(false);
+  const header = () => container.querySelector("header")!.textContent;
+  expect(header()).toContain("Recording starts at");
+  expect(header()).toContain(":55");
+  expect(header()).not.toContain("Not recording yet");
+  fixture.recordingStartsAt = null;
+  await refresh();
+  expect(header()).toContain("Not recording yet");
+  fixture.recording = true;
+  await refresh();
+  expect(header()).toContain("● Recording");
+  expect(header()).not.toContain("Recording starts at");
+});
+
+it("keeps asking from a hidden staff tab only until the class is recording", async () => {
+  vi.useFakeTimers();
+  await join(false);
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/state")).length;
+  const wait = () => act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+  let before = asked();
+  await wait();
+  expect(asked()).toBe(before); // On screen, useLiveRefresh does it.
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  await wait();
+  expect(asked()).toBe(before + 1);
+  fixture.recording = true;
+  await wait();
+  before = asked();
+  await wait();
+  await wait();
+  expect(asked()).toBe(before);
+});
+
+it("does not keep asking from a student's hidden tab", async () => {
+  vi.useFakeTimers();
+  fixture.staff = false;
+  await join(false);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/state")).length;
+  const before = asked();
+  await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
+  expect(asked()).toBe(before);
 });
 
 it("retains unsent code and the same editor node when switching panels", async () => {

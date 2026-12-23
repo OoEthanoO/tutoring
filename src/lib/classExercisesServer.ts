@@ -80,11 +80,20 @@ export async function readExerciseState(access: ExerciseAccess, tutor: boolean, 
       if (batch.length < 500) break;
     }
   }
+  // Students see how many people have the current question perfect. Only the number leaves the
+  // server, and a failed count hides it rather than closing the exercise.
+  let perfectCount: number | null = null;
+  if (!tutor && room?.current_question_id) {
+    const { data, error } = await db.from("class_exercise_submissions")
+      .select("student_id").eq("question_id", room.current_question_id).eq("status", "correct");
+    if (!error) perfectCount = new Set((data ?? []).map(row => row.student_id)).size;
+  }
   return {
     classId: lesson.id, classTitle: lesson.title, courseTitle: lesson.course.title, startsAt: lesson.starts_at,
     currentQuestionId: room?.current_question_id ?? null, questions, submissions,
     serverNow: Date.now(), canSubmit: access.enrolled, announced: !!room?.announced_at,
     link: `/class-exercises/${lesson.id}`, pythonReady,
+    ...(tutor ? {} : { perfectCount }),
   };
 }
 

@@ -90,6 +90,9 @@ const zh: Record<string, string> = {
   "accepted": "已通过",
   "returned": "已退回",
   "Submissions closed": "已停止提交",
+  "No one has gotten this perfect yet": "还没有人答对这道题",
+  "1 person has gotten this perfect": "已有 1 人答对这道题",
+  "{count} people have gotten this perfect": "已有 {count} 人答对这道题",
   "{time} left": "剩余 {time}",
   "This question is frozen. Your tutor can still mark answers and give feedback.":
     "此题已锁定。导师仍可以批改答案并给出反馈。",
@@ -241,6 +244,7 @@ const zh: Record<string, string> = {
   "Zen mode": "Zen 模式",
   "Recording": "录像中",
   "Not recording yet": "尚未开始录像",
+  "Recording starts at {time}": "{time} 开始录像",
   "Pen colour {value}": "画笔颜色 {value}",
   "Fine": "细",
   "Medium": "中",

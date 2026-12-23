@@ -48,6 +48,8 @@ import {
   practiceRoomMaxParticipants,
   practiceRoomName,
   practiceTokenTtl,
+  recordingIsDue,
+  recordingStartsAtMs,
 } from "@/lib/meetRules";
 import { buildRecordingStoragePath, markRecordingReady } from "@/lib/recordings";
 import { recordingsBucket } from "@/lib/recordingStorage";
@@ -383,11 +385,13 @@ const egressIsRunning = async (egressId: string): Promise<boolean> => {
 /**
  * Every class on the website is recorded: the media server joins the main room
  * as a hidden viewer of /meet/recording-view and uploads the file to the
- * recordings bucket. Started when the first member of staff enters; if the
- * job has died since, the next one to enter starts another.
+ * recordings bucket. Started 5 minutes before the class (recordingIsDue), or
+ * when the first member of staff enters if that is later: someone already in
+ * the room starts it through their page's state requests. If the job has died
+ * since, the next request starts another.
  */
 const ensureRecording = async (access: MeetAccess): Promise<void> => {
-  if (!recordingStorageReady() || !siteUrl()) return;
+  if (!recordingStorageReady() || !siteUrl() || !recordingIsDue(Date.now(), access.startsAtMs)) return;
   const { db, lesson } = access;
   const session = await ensureSession(access);
   if (session.egress_id) {
@@ -581,6 +585,8 @@ export type MeetState = {
   rooms: number[];
   revision: number;
   recording: boolean;
+  /** When recording will start, while that is still ahead; null after. */
+  recordingStartsAt: string | null;
   /** Staff only. */
   students?: (Person & { assigned: number | null; connectedIn: string | null })[];
 };
@@ -615,6 +621,9 @@ export const readMeetState = async (access: MeetAccess, currentRoom: unknown, { 
     rooms: rooms.map((room) => room.number),
     revision: Number(session.revision ?? 0),
     recording: Boolean(session.egress_id),
+    recordingStartsAt: recordingIsDue(Date.now(), access.startsAtMs)
+      ? null
+      : new Date(recordingStartsAtMs(access.startsAtMs)).toISOString(),
   };
   if (access.staff) {
     const [students, where] = await Promise.all([classStudents(access), whoIsWhere(lesson.id, rooms)]);
@@ -625,8 +634,8 @@ export const readMeetState = async (access: MeetAccess, currentRoom: unknown, { 
         if (id) connectedIn.set(id, key);
       }
     }
-    // A recording that failed to start, or died, is started again while staff are in the main
-    // room, without anyone having to leave and come back. ensureRecording claims the start, so
+    // Recording starts from here once it is due, for staff who came in earlier. One that failed
+    // to start, or died, is started again the same way while staff are in the main room, without anyone having to leave and come back. ensureRecording claims the start, so
     // several staff pages asking at once start one recording.
     // Not for a discreet visit: "Recording" appearing as it watches would give it away.
     if (!session.egress_id && roomKey === "main" && !discreet) {

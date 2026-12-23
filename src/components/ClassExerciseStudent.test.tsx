@@ -85,6 +85,18 @@ describe("student exercise page", () => {
     expect(fixture.submissions).toHaveLength(2);
     expect(fixture.submissions[1].id).not.toBe(firstId);
   });
+  it("keeps the number of perfect answers current, and hides it when it is unknown", async () => {
+    const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(container.textContent).not.toContain("gotten this perfect");
+    fixture.perfectCount = 0; await poll();
+    expect(container.textContent).toContain("No one has gotten this perfect yet");
+    fixture.perfectCount = 1; await poll();
+    expect(container.textContent).toContain("1 person has gotten this perfect");
+    fixture.perfectCount = 4; await poll();
+    expect(container.textContent).toContain("4 people have gotten this perfect");
+    fixture.perfectCount = null; await poll();
+    expect(container.textContent).not.toContain("gotten this perfect");
+  });
   it("closes at zero without needing a server response", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     await act(async () => { await vi.advanceTimersByTimeAsync(180000); });

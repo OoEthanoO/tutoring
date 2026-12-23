@@ -45,6 +45,8 @@ type Info = {
   roomKey?: string;
   rooms?: number[];
   recording?: boolean;
+  /** When recording will start, while that is still ahead. */
+  recordingStartsAt?: string | null;
   students?: Student[];
   currentExerciseId?: string | null;
 };
@@ -228,6 +230,18 @@ export default function MeetRoom({ classId }: { classId: string }) {
   }, []);
 
   useLiveRefresh(refresh, { intervalMs: joined ? 3000 : 15000 });
+
+  // useLiveRefresh rests while the tab is hidden, but the server starts the recording when a
+  // tutor's page asks for the state. A tutor waiting for the class in another tab must not
+  // delay it, so their page keeps asking until the recording is on.
+  const awaitingRecording = joined && info?.staff === true && !discreet && info.recording !== true;
+  useEffect(() => {
+    if (!awaitingRecording) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") void refreshRef.current().catch(() => undefined);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [awaitingRecording]);
 
   const media = useRoomMedia(room);
   // A discreet visit watches and listens only: no staff controls, even for management.
@@ -494,6 +508,10 @@ export default function MeetRoom({ classId }: { classId: string }) {
           {info.zen ? <span className="rounded bg-indigo-500/20 px-2 py-1 text-indigo-200">{t("Zen mode")}</span> : null}
           {info.recording ? (
             <span className="rounded bg-red-500/20 px-2 py-1 text-red-200">● {t("Recording")}</span>
+          ) : info.staff && info.recordingStartsAt ? (
+            <span className="rounded bg-neutral-500/20 px-2 py-1 text-neutral-200">
+              {t("Recording starts at {time}", { time: clock(info.recordingStartsAt, locale) })}
+            </span>
           ) : info.staff && roomKey === "main" ? (
             <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">{t("Not recording yet")}</span>
           ) : null}

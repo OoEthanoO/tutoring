@@ -142,8 +142,11 @@ lesson or store actual submissions or feedback on the server.
 ## Recording
 
 Every website class is recorded, whatever `courses.recordings_enabled` says.
-When the first member of staff enters the main room, `ensureRecording` starts a
-LiveKit **room composite egress**: the egress service opens
+Recording starts 5 minutes before the class (`recordingIsDue` in
+`meetRules.ts`), or when the first member of staff enters the main room if that
+is later. Staff who are in earlier see "Recording starts at …" in the header, and
+their page's state requests start it on time, also from a hidden tab.
+`ensureRecording` starts a LiveKit **room composite egress**: the egress service opens
 `/meet/recording-view` in its own Chrome (the same stage the class sees, with
 no controls), records it, and uploads an MP4 to the existing recordings bucket
 (`RECORDINGS_S3_*`). When the job ends LiveKit calls `/api/meet/webhook`, the
@@ -240,7 +243,7 @@ With a test course set to "Website" and two or three accounts:
    on the tablet appear on the computer and for the student as they are
    written; a student who joins late sees the whole board.
 5. Breakout rooms: open, split, move one student, visit a room, close.
-6. Recording: the header shows "Recording"; after the class the recording
+6. Recording: the header shows "Recording" from 5 minutes before the class; after the class the recording
    appears in My enrollments and plays, with the board and the screen share in
    it; the chat gets YanBot's notice.
 7. Attendance shows the student as present.

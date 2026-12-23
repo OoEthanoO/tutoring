@@ -5,6 +5,8 @@ import {
   practiceRoomName,
   meetingPermissions,
   meetingWindow,
+  recordingIsDue,
+  recordingStartsAtMs,
   participantIdentity,
   readDeviceId,
   readRoomKey,
@@ -28,6 +30,19 @@ describe("meetingWindow", () => {
     expect(meetingWindow({ nowMs: end + 29 * minute, startsAtMs: start, endMs: end, staff: false })).toBe("open");
     expect(meetingWindow({ nowMs: end + 30 * minute, startsAtMs: start, endMs: end, staff: true })).toBe("closed");
     expect(meetingWindow({ nowMs: start, startsAtMs: Number.NaN, endMs: end, staff: true })).toBe("closed");
+  });
+});
+
+describe("recordingIsDue", () => {
+  it("waits until 5 minutes before the start, though staff may already be in", () => {
+    expect(recordingStartsAtMs(start)).toBe(start - 5 * minute);
+    expect(recordingIsDue(start - 15 * minute, start)).toBe(false);
+    expect(recordingIsDue(start - 5 * minute - 1, start)).toBe(false);
+    expect(recordingIsDue(start - 5 * minute, start)).toBe(true);
+    expect(recordingIsDue(start + 20 * minute, start)).toBe(true);
+  });
+  it("never starts on an unreadable time", () => {
+    expect(recordingIsDue(start, Number.NaN)).toBe(false);
   });
 });
 

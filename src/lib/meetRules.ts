@@ -4,6 +4,8 @@
  *
  * - when the room is open (staff 15 minutes before the start, students 5,
  *   everyone until 30 minutes after the end);
+ * - when recording may start (5 minutes before the start, however early staff
+ *   come in to set up);
  * - what each person may send. Only staff (the course's tutors, and
  *   management standing in for them) may turn on a camera, share a screen or
  *   write on the whiteboard. A student may only ever send a microphone, and
@@ -19,6 +21,7 @@
 export const meetingStaffOpensBeforeMs = 15 * 60 * 1000;
 export const meetingStudentsOpenBeforeMs = 5 * 60 * 1000;
 export const meetingClosesAfterMs = 30 * 60 * 1000;
+export const recordingStartsBeforeMs = 5 * 60 * 1000;
 
 export type MeetingWindow = "early" | "open" | "closed";
 
@@ -42,6 +45,11 @@ export const meetingWindow = ({
 /** When the room opens for this person, for the "opens at" message. */
 export const meetingOpensAtMs = (startsAtMs: number, staff: boolean): number =>
   startsAtMs - (staff ? meetingStaffOpensBeforeMs : meetingStudentsOpenBeforeMs);
+
+/** The earliest a class is recorded. Staff in the room before then are not. */
+export const recordingStartsAtMs = (startsAtMs: number): number => startsAtMs - recordingStartsBeforeMs;
+
+export const recordingIsDue = (nowMs: number, startsAtMs: number): boolean => nowMs >= recordingStartsAtMs(startsAtMs);
 
 export type PublishSource = "camera" | "microphone" | "screen_share" | "screen_share_audio";
 

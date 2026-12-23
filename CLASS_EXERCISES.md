@@ -81,7 +81,9 @@ much later retry. It will contain the same class link.
   `anon` or `authenticated` clients.
 - Recorder bearer routes authorize the class owner, co-tutor, or management.
   Student cookie routes require enrollment (tutors can preview), and filter
-  submissions by the authenticated student's ID in the database. POST never
+  submissions by the authenticated student's ID in the database. Students also get
+  `perfectCount`, how many people have the current question marked perfect: a
+  number only, with no names or IDs. POST never
   accepts a caller-supplied student identity as authority.
 - All mutations lock the class room first, then check `clock_timestamp()` inside
   the transaction. Stop, publish, submission, and grading share that lock order.

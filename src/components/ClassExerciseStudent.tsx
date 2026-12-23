@@ -148,6 +148,11 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
           {open ? t("{time} left", { time: clockText(remaining) }) : t("Submissions closed")}
         </span>
       </div>
+      {typeof data?.perfectCount === "number" && <p className={`text-sm font-medium ${data.perfectCount ? "text-emerald-700 dark:text-emerald-400" : "text-[var(--muted)]"}`}>
+        {data.perfectCount === 0 ? t("No one has gotten this perfect yet")
+          : data.perfectCount === 1 ? t("1 person has gotten this perfect")
+          : t("{count} people have gotten this perfect", { count: data.perfectCount })}
+      </p>}
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{question.prompt}</p>
       {!open && <p className="text-sm text-[var(--muted)]">{t("This question is frozen. Your tutor can still mark answers and give feedback.")}</p>}
       {!data?.canSubmit && <p className="text-sm text-[var(--muted)]">{t("Tutor preview. Enrolled students can submit here; manage responses from the meeting Exercises panel or Recorder.")}</p>}

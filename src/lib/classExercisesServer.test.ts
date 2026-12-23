@@ -17,12 +17,13 @@ let queries: Query[];
 let enrolled: boolean;
 let dbError: unknown;
 let preMigration: boolean;
+let correct: string[];
 const rpc = vi.fn();
 const context = { params: Promise.resolve({ classId }) };
 const request = (body?: unknown, staff = false) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}${staff ? "?view=tutor" : ""}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
 
 beforeEach(() => {
-  vi.clearAllMocks(); queries = []; enrolled = true; dbError = null; preMigration = false;
+  vi.clearAllMocks(); queries = []; enrolled = true; dbError = null; preMigration = false; correct = [];
   mocks.getRequestUser.mockResolvedValue(user);
   mocks.getRecorderUser.mockResolvedValue({ ...user, id: "tutor-id", role: "executive" });
   mocks.announce.mockResolvedValue(true);
@@ -34,6 +35,7 @@ beforeEach(() => {
       : table === "course_enrollments" ? (enrolled ? { id: "enrolled" } : null)
       : table === "class_exercise_rooms" ? { current_question_id: questionId, announced_at: "2026-09-13" }
       : table === "class_exercise_questions" ? [{ id: questionId, class_id: classId, number: 1, prompt: "Hello", opened_at: "2026-09-13T20:00:00Z", closes_at: "2026-09-13T20:03:00Z", stopped_at: null }]
+      : table === "class_exercise_submissions" && q.filters.status === "correct" ? correct.map(id => ({ student_id: id }))
       : table === "class_exercise_submissions" ? ["student-id", "someone-else"].filter(id => !q.filters.student_id || q.filters.student_id === id).map((id, index) => ({ id: `submission-${index}`, question_id: questionId, student_id: id, answer: "private code", status: "pending", attempt: 1, ...(q.select.includes("app_users") ? { student: { full_name: "Student Name", email: "private@example.test" } } : {}) })) : [] });
     const builder = {
       select: (value: string) => { q.select = value; return builder; },
@@ -56,6 +58,16 @@ describe("private exercise endpoints", () => {
     const query = queries.find(q => q.table === "class_exercise_submissions")!;
     expect(query.filters.student_id).toBe(user.id); expect(query.select).not.toContain("app_users");
     expect(JSON.stringify(data)).not.toContain("someone-else");
+  });
+  it("tells students how many people are perfect on the current question, never who", async () => {
+    expect((await (await studentGet(request(), context)).json()).perfectCount).toBe(0);
+    correct = ["someone-else", "third-student", "someone-else"];
+    const data = await (await studentGet(request(), context)).json();
+    expect(data.perfectCount).toBe(2);
+    expect(JSON.stringify(data)).not.toMatch(/someone-else|third-student/);
+    const query = queries.findLast(q => q.filters.status === "correct")!;
+    expect(query.select).toBe("student_id");
+    expect(query.filters.question_id).toBe(questionId);
   });
   it("gives the course tutor named submissions", async () => {
     const response = await tutorGet(request(), context); const data = await response.json();

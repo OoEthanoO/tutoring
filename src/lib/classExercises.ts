@@ -15,6 +15,8 @@ export type ExerciseState = {
   currentQuestionId: string | null; questions: ExerciseQuestion[];
   submissions: ExerciseSubmission[]; serverNow: number; canSubmit: boolean;
   announced: boolean; link: string;
+  /** Students only: how many people have the current question marked perfect. A number, never who. */
+  perfectCount?: number | null;
   /** False until the production Python exercise migration is visible to the API. */
   pythonReady?: boolean;
 };

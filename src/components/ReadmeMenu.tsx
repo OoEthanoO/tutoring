@@ -133,7 +133,7 @@ export const readmeParts: Part[] = [
             <li>There is no separate meeting chat. The chat beside the class is the course’s chat, the same one under the Chat tab.</li>
             <li>Anyone in a course’s chat can <strong>Report</strong> someone else’s message (on the website or in the YanLearn app). Management is told at once in #management and by email, and removes the message if it breaks the rules; you can also delete any message in your own course’s chat yourself.</li>
             <li>Breakout rooms, Zen mode and the list of who is present are buttons at the bottom of the class room.</li>
-            <li>Every website class is recorded by the server. YanLearn Recorder is not used for these classes, and breakout rooms are not recorded.</li>
+            <li>Every website class is recorded by the server, starting 5 minutes before the class. If you come in earlier to set up, that part is not recorded. YanLearn Recorder is not used for these classes, and breakout rooms are not recorded.</li>
           </ul>
         </>,
       },
@@ -197,7 +197,7 @@ export const readmeParts: Part[] = [
             <li>Students can run Python between classes in the <Link href="/python-practice" className={linkStyle}>Python practice lab</Link>. Use + File for modules and data files. Practice isn’t submitted.</li>
           </ol>
           <p>For Recorder or Discord classes, the existing <strong>Class exercises</strong> panel and class-link workflow still work.</p>
-          <p className={noteStyle}>Students see only their own answers and feedback, never their classmates’. Trial students cannot answer, because exercises need an enrolled YanLearn account. You can practise in the Recorder’s <strong>Try the recorder</strong> mode, which sends nothing to anyone.</p>
+          <p className={noteStyle}>Students see only their own answers and feedback, never their classmates’. They also see how many people have gotten the current question perfect, without names. Trial students cannot answer, because exercises need an enrolled YanLearn account. You can practise in the Recorder’s <strong>Try the recorder</strong> mode, which sends nothing to anyone.</p>
         </>,
       },
       {
