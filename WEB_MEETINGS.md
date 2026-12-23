@@ -122,6 +122,15 @@ depends on Safari. Rehearse at normal zoom using **Test your class room** on
 two devices. If the combined view is too small, share one larger window at a
 time rather than exposing a whole display.
 
+### Pausing a share
+
+**Pause sharing** (`sharePause.ts`) keeps the share published but swaps its live
+track for a still of the last picture, marked "Paused", and mutes the share's
+sound. The class, the recording and late joiners see the still. The media library
+holds only the still while paused, so a reconnection cannot send the live screen.
+**Resume sharing** puts the live track back without the browser's picker. Pausing
+does not affect the microphone, camera, whiteboard or recording.
+
 ## Practice room
 
 `/meet/test` (linked from My classes and Help) lets anyone signed in try the class

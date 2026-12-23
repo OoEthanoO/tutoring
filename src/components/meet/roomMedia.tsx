@@ -102,7 +102,7 @@ export function useRoomMedia(room: Room | null): RoomMedia {
   const share = room?.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.videoTrack;
   const screenTrack = share?.mediaStreamTrack;
   useEffect(() => {
-    if (screenTrack && isSafari()) return preferNativeScreenCapture(screenTrack);
+    if (screenTrack && !("canvas" in screenTrack) && isSafari()) return preferNativeScreenCapture(screenTrack);
   }, [screenTrack]);
   const sender = share?.sender;
   const viewers = room?.remoteParticipants.size ?? 0;

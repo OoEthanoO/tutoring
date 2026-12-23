@@ -6,6 +6,7 @@ import ExercisePanel from "./ExercisePanel";
 import PracticeExercises from "@/components/PracticeExercises";
 import { Room, RoomEvent, Track } from "livekit-client";
 import { screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
+import { useSharePause } from "@/components/meet/sharePause";
 import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -76,6 +77,7 @@ export default function PracticeRoom() {
   const leaving = useRef(false);
   const connectRef = useRef<() => Promise<void>>(async () => {});
   const media = useRoomMedia(room);
+  const share = useSharePause(room, t("Paused"));
   const local = room?.localParticipant ?? null;
   const micOn = local?.isMicrophoneEnabled ?? false;
   const otherDevices = room ? room.remoteParticipants.size : 0;
@@ -212,6 +214,8 @@ export default function PracticeRoom() {
       ),
       t("Screen sharing did not start.")
     );
+  const togglePause = () =>
+    attempt(share.toggle, share.paused ? t("Sharing did not resume.") : t("Sharing could not be paused. The class can still see your screen."));
 
   useEffect(() => {
     if (!recordingUrl) return;
@@ -382,6 +386,9 @@ export default function PracticeRoom() {
               {status === "reconnecting" ? t("Reconnecting…") : t("Connecting…")}
             </span>
           )}
+          {share.paused ? (
+            <span role="status" className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">{t("Sharing paused: others see a still picture")}</span>
+          ) : null}
           {otherDevices > 0 ? (
             <span className="rounded bg-neutral-800 px-2 py-1 text-neutral-300">
               {t("Other devices here: {count}", { count: otherDevices })}
@@ -453,6 +460,16 @@ export default function PracticeRoom() {
         <button type="button" className={local?.isScreenShareEnabled ? active : idle} onClick={toggleScreen}>
           {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
         </button>
+        {local?.isScreenShareEnabled ? (
+          <button
+            type="button"
+            className={share.paused ? active : idle}
+            disabled={share.changing}
+            onClick={() => void togglePause()}
+          >
+            {share.paused ? t("Resume sharing") : t("Pause sharing")}
+          </button>
+        ) : null}
         <button type="button" className={panel === "checklist" ? active : idle} aria-expanded={panel === "checklist"}
           aria-controls={panel === "checklist" ? "practice-checklist" : undefined}
           onClick={() => setPanel((current) => current === "checklist" ? null : "checklist")}>

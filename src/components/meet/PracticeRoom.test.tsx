@@ -11,6 +11,7 @@ vi.mock("@/components/meet/roomMedia", () => ({
   Stage: ({ showScreenDimensions }: { showScreenDimensions?: boolean }) =>
     <div data-resolution={String(Boolean(showScreenDimensions))} />,
 }));
+vi.mock("@/components/meet/sharePause", () => ({ useSharePause: () => ({ paused: false, changing: false, toggle: async () => undefined }) }));
 const audio = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("livekit-client", () => ({
   Room: class {

@@ -9,6 +9,7 @@ import { lazy, Suspense } from "react";
 const MeetingExercises = lazy(() => import("@/components/MeetingExercises"));
 import { isSafari, screenShareCaptureOptions, screenSharePublishOptions } from "@/components/meet/screenShare";
 import { RoomAudio, Stage, useRoomMedia } from "@/components/meet/roomMedia";
+import { useSharePause } from "@/components/meet/sharePause";
 import { useBoard } from "@/components/meet/useBoard";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { nudgeTopic } from "@/lib/meetRules";
@@ -244,6 +245,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
   }, [awaitingRecording]);
 
   const media = useRoomMedia(room);
+  const share = useSharePause(room, t("Paused"));
   // A discreet visit watches and listens only: no staff controls, even for management.
   const staff = info?.staff === true && !discreet;
   const board = useBoard({
@@ -350,6 +352,8 @@ export default function MeetRoom({ classId }: { classId: string }) {
       ),
       t("Screen sharing did not start.")
     );
+  const togglePause = () =>
+    attempt(share.toggle, share.paused ? t("Sharing did not resume.") : t("Sharing could not be paused. The class can still see your screen."));
 
   const post = async (path: string, body: unknown, failure: string) => {
     setBusy(true);
@@ -499,6 +503,9 @@ export default function MeetRoom({ classId }: { classId: string }) {
             <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
               {status === "reconnecting" ? t("Reconnecting…") : t("Connecting…")}
             </span>
+          ) : null}
+          {share.paused ? (
+            <span role="status" className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">{t("Sharing paused: others see a still picture")}</span>
           ) : null}
           {discreet ? (
             <span className="rounded bg-sky-500/20 px-2 py-1 text-sky-200">
@@ -805,6 +812,16 @@ export default function MeetRoom({ classId }: { classId: string }) {
             >
               {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
             </button>
+            {local?.isScreenShareEnabled ? (
+              <button
+                type="button"
+                className={share.paused ? active : idle}
+                disabled={status !== "connected" || share.changing}
+                onClick={() => void togglePause()}
+              >
+                {share.paused ? t("Resume sharing") : t("Pause sharing")}
+              </button>
+            ) : null}
             <button type="button" className={boardOpen ? active : idle} onClick={() => board.setOpen(!boardOpen)}>
               {boardOpen ? t("Close whiteboard") : t("Whiteboard")}
             </button>

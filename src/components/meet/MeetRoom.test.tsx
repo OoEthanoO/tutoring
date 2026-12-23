@@ -14,13 +14,16 @@ vi.mock("@/components/meet/roomMedia", () => ({
 vi.mock("@/components/meet/useBoard", () => ({
   useBoard: () => ({ state: { isOpen: false }, pageStrokes: [], liveStrokes: new Map() }),
 }));
+const pause = vi.hoisted(() => ({ paused: false, changing: false, toggle: vi.fn(async () => undefined) }));
+vi.mock("@/components/meet/sharePause", () => ({ useSharePause: () => pause }));
 const live = vi.hoisted(() => ({ refresh: null as null | (() => Promise<void>) }));
 vi.mock("@/lib/useLiveRefresh", () => ({
   useLiveRefresh: (refresh: () => Promise<void>) => { live.refresh = refresh; },
 }));
+const sharing = vi.hoisted(() => ({ isScreenShareEnabled: false }));
 vi.mock("livekit-client", () => ({
   Room: class {
-    localParticipant = {};
+    localParticipant = sharing;
     on() {}
     connect = async () => undefined;
     disconnect = async () => undefined;
@@ -55,6 +58,8 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  sharing.isScreenShareEnabled = false;
+  pause.paused = false;
   vi.useRealTimers();
 });
 async function join(isWide: boolean) {
@@ -166,4 +171,18 @@ it("opens a new student exercise once and notifies without replacing another pan
   expect(button("Class exercises")?.textContent).toContain("New exercise");
   await click("Class exercises");
   expect(button("Class exercises")?.textContent).not.toContain("New exercise");
+});
+
+it("offers staff a pause only while they share, and says when it is paused", async () => {
+  await join(true);
+  expect(button("Pause sharing")).toBeUndefined();
+  sharing.isScreenShareEnabled = true;
+  await refresh();
+  await click("Pause sharing");
+  expect(pause.toggle).toHaveBeenCalledTimes(1);
+  pause.paused = true;
+  await click("People (0)");
+  expect(button("Resume sharing")).toBeDefined();
+  expect(button("Stop sharing")).toBeDefined();
+  expect(container.querySelector("header")?.textContent).toContain("Sharing paused");
 });
