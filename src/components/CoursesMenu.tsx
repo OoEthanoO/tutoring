@@ -1,4 +1,5 @@
 "use client";
+import { listedHoursTaught } from "@/lib/hoursTaught";
 import { enrollmentBlocksApplication } from "@/lib/enrollmentRequests";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -69,6 +70,7 @@ const getClassTimeStyle = (start: Date, end: Date) => {
 type Course = {
   id: string;
   coming_soon?: boolean | null;
+  unlisted?: boolean | null;
   title: string;
   description: string | null;
   is_completed?: boolean;
@@ -508,45 +510,7 @@ export default function CoursesMenu({ initialCourseId = null }: { initialCourseI
     [courses, isAvailableSectionCourse, isComingSoon]
   );
 
-  const totalClassTimeMinutes = useMemo(() => {
-    const minutes = courses.reduce((sum, course) => {
-      if (course.is_completed) {
-        const completedCount =
-          typeof course.completed_class_count === "number"
-            ? course.completed_class_count
-            : 0;
-        const safeCompletedCount =
-          Number.isFinite(completedCount) && completedCount > 0
-            ? completedCount
-            : 0;
-        return sum + safeCompletedCount * 60;
-      }
-
-      const classMinutes = (course.course_classes ?? []).reduce(
-        (classSum, courseClass) => {
-          const { start, end } = getClassTimes(courseClass.starts_at, courseClass.duration_hours || 1);
-          const startMs = start.getTime();
-          const endMs = end.getTime();
-          if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
-            return classSum;
-          }
-          const fullDurationMinutes = Math.round((endMs - startMs) / (60 * 1000));
-          if (nowMs >= endMs) {
-            return classSum + fullDurationMinutes;
-          }
-          if (nowMs <= startMs) {
-            return classSum;
-          }
-          const elapsedMinutes = Math.floor((nowMs - startMs) / (60 * 1000));
-          const boundedElapsed = Math.max(0, Math.min(fullDurationMinutes, elapsedMinutes));
-          return classSum + boundedElapsed;
-        },
-        0
-      );
-      return sum + classMinutes;
-    }, 0);
-    return minutes;
-  }, [courses, nowMs]);
+  const hoursTaught = useMemo(() => listedHoursTaught(courses, nowMs), [courses, nowMs]);
 
   // Search and filters narrow every section the same way.
   const isFiltering = query.trim() !== "" || subjectFilter !== null || openOnly;
@@ -589,7 +553,6 @@ export default function CoursesMenu({ initialCourseId = null }: { initialCourseI
     setSubjectFilter(null);
     setOpenOnly(false);
   };
-  const hoursTaught = Math.floor(totalClassTimeMinutes / 60);
   const hoursTaughtLabel =
     hoursTaught === 1 ? t("1 hour") : t("{count} hours", { count: hoursTaught.toLocaleString(locale) });
 

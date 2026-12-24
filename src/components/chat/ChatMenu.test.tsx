@@ -22,7 +22,7 @@ it("shows tonight's Python class first and searches hidden past courses without 
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const channels: ChatChannel[] = [
     { courseId: pastId, title: "Python Intermediate (previous session)", role: "tutor",
-      unread: 1, lastMessage: { authorName: "YanBot", preview: "Recording is ready", createdAt: "2026-12-19T15:00:00Z" },
+      unread: 1, lastMessage: { authorName: "YanLearn", preview: "Recording is ready", createdAt: "2026-12-19T15:00:00Z" },
       schedule: { liveStart: null, nextStart: null, lastEnd: "2026-12-01T01:00:00Z" } },
     { courseId: pythonId, title: "Python - Intermediate (Level 2)", role: "tutor", unread: 0,
       lastMessage: null, schedule: { liveStart: null, nextStart: "2026-12-20T01:00:00Z", lastEnd: null } },
@@ -45,6 +45,8 @@ it("shows tonight's Python class first and searches hidden past courses without 
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(container.textContent).toContain("previous session");
+    expect(container.textContent).toContain("Recording is ready");
+    expect(container.textContent).not.toMatch(/YanBot|YanLearn:/);
     await act(async () => container.querySelector<HTMLButtonElement>("nav button")!.click());
     expect(next.push).toHaveBeenCalledWith(`/?menu=chat&course=${pythonId}`, { scroll: false });
   } finally {

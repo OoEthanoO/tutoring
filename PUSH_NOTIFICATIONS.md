@@ -1,6 +1,6 @@
 # Chat push notifications (December 2026)
 
-Every course chat message (YanBot's too) is pushed to the YanLearn app on the
+Every course chat message (automatic notices too, sent with no name) is pushed to the YanLearn app on the
 phones and iPads of the course's tutor, co-tutor and enrolled students, except
 the author and anyone who blocked the author. Management is not notified for
 every course it can read. The app hides the banner while that chat is open,

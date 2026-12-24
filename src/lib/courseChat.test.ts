@@ -161,7 +161,7 @@ describe("groupChatMessages", () => {
     expect(groups[0].day).toBe("2026-11-27");
   });
   it("starts a new run after a pause, for a reply and for a system notice", () => {
-    const bot = { id: null, name: "YanBot", badge: "YanBot" as const };
+    const bot = { id: null, name: "YanLearn", badge: null };
     const groups = groupChatMessages([
       message("1", at(27, 9, 0)),
       message("2", at(27, 9, 10)),

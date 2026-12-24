@@ -12,6 +12,7 @@ import {
   mergeChatMessages,
   olderCursor,
   ruleMessageOf,
+  shownAuthorName,
   validateChatBody,
   type ChatBadge,
   type ChatMessage,
@@ -87,13 +88,12 @@ const initialsOf = (name: string) =>
 const badgeClass: Record<ChatBadge, string> = {
   Tutor: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
   Management: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
-  YanBot: "bg-[var(--border)] text-[var(--muted)]",
 };
 
 function Badge({ badge }: { badge: ChatBadge | null }) {
   const { t } = useI18n();
   if (!badge) return null;
-  const label = badge === "Tutor" ? t("Tutor") : badge === "Management" ? t("Management") : badge;
+  const label = badge === "Tutor" ? t("Tutor") : t("Management");
   return <span className={`rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none ${badgeClass[badge]}`}>{label}</span>;
 }
 
@@ -509,6 +509,7 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
 
   const renderQuote = (message: ChatMessage) => {
     const quote = message.replyTo;
+    const quotedName = quote ? shownAuthorName(quote.authorName) : null;
     if (!quote) return null;
     if (quote.deleted) {
       return <p className="mb-0.5 border-l-2 border-[var(--border)] pl-2 text-xs italic text-[var(--muted)]">{t("Original message was deleted")}</p>;
@@ -520,7 +521,8 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
         title={t("Go to the message")}
         className="mb-0.5 block max-w-full truncate border-l-2 border-[var(--border)] pl-2 text-left text-xs text-[var(--muted)] transition hover:border-[var(--foreground)] hover:text-[var(--foreground)]"
       >
-        <span className="font-semibold">{quote.authorName}</span> {quote.preview}
+        {quotedName ? <span className="font-semibold">{quotedName} </span> : null}
+        {quote.preview}
       </button>
     );
   };
@@ -581,7 +583,6 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
                         <div className={`${rowClass(first)} border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2`}>
                           {renderActions(first)}
                           <p className="mb-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-                            <Badge badge="YanBot" />
                             <time dateTime={first.createdAt}>{timeLabel(first.createdAt, locale)}</time>
                           </p>
                           <p className="text-sm leading-relaxed text-[var(--foreground)]">
@@ -649,7 +650,10 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
           {replyTo ? (
             <p className="mb-2 flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-3 py-1.5 text-xs text-[var(--muted)]">
               <span className="min-w-0 flex-1 truncate">
-                {t("Replying to")} <span className="font-semibold text-[var(--foreground)]">{replyTo.author.name}</span>
+                {t("Replying to")}
+                {replyTo.kind === "system" ? null : (
+                  <> <span className="font-semibold text-[var(--foreground)]">{replyTo.author.name}</span></>
+                )}
                 {t(":")} {replyTo.body}
               </span>
               <button type="button" className="shrink-0 underline" onClick={() => setReplyTo(null)}>

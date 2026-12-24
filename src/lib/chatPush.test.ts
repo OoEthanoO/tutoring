@@ -40,6 +40,10 @@ describe("chatPushPayload", () => {
       messageId: "m1",
     });
   });
+  it("sends an automatic notice without a name", () => {
+    const payload = chatPushPayload({ courseId: "c1", courseTitle: "Grade 9 Math", messageId: "m1", authorName: null, body: "Class starts soon" });
+    expect(payload.aps.alert.body).toBe("Class starts soon");
+  });
 });
 
 describe("device tokens", () => {

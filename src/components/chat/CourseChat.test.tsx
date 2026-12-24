@@ -35,7 +35,7 @@ beforeEach(() => {
     message("m1", 0),
     message("m2", 1, { body: "see https://example.com/page <b>bold</b>" }),
     message("m3", 2, { author: { id: "me", name: "Sam Student", badge: null }, body: "my own" }),
-    message("bot", 3, { kind: "system", author: { id: null, name: "YanBot", badge: "YanBot" }, body: "Class starts soon" }),
+    message("bot", 3, { kind: "system", author: { id: null, name: "YanLearn", badge: null }, body: "Class starts soon" }),
   ];
   vi.stubGlobal("confirm", vi.fn(() => true));
   vi.stubGlobal(
@@ -99,8 +99,19 @@ it("shows messages grouped by author, with badges, links as links and markup as 
   expect(link.getAttribute("rel")).toContain("noopener");
   expect(row("m2").querySelector("b")).toBeNull();
   expect(row("m2").textContent).toContain("<b>bold</b>");
-  expect(row("bot").textContent).toContain("YanBot");
+  // An automatic notice shows its text and time, never the bot's name.
+  expect(row("bot").textContent).toContain("Class starts soon");
+  expect(container.textContent).not.toMatch(/YanBot|YanLearn/);
   expect(calls.some((call) => call.url.endsWith("/read"))).toBe(true);
+});
+
+it("leaves the bot's name out of a reply to a notice", async () => {
+  store.push(message("m4", 4, { replyTo: { id: "bot", authorName: "YanLearn", preview: "Class starts soon", deleted: false } }));
+  await mount();
+  expect(row("m4").textContent).toContain("Class starts soon");
+  await act(async () => button(row("bot"), "Reply")!.click());
+  expect(container.textContent).toContain("Replying to: Class starts soon");
+  expect(container.textContent).not.toMatch(/YanBot|YanLearn/);
 });
 
 it("offers edit and delete only where the rules allow", async () => {

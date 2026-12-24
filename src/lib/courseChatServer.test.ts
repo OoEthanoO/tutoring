@@ -226,7 +226,7 @@ describe("messages", () => {
       ["Tara", "Tutor", "message"],
       ["Mona", "Management", "message"],
       ["Sam", null, "message"],
-      ["YanBot", "YanBot", "system"],
+      ["YanLearn", null, "system"],
     ]);
     expect(JSON.stringify(data)).not.toContain("@example.test");
   });
@@ -353,7 +353,7 @@ describe("channels", () => {
     expect(channels[0]).toMatchObject({
       role: "student",
       unread: 2,
-      lastMessage: { authorName: "YanBot", preview: "Class in 10 minutes" },
+      lastMessage: { authorName: "YanLearn", preview: "Class in 10 minutes" },
     });
     expect(channels[1]).toMatchObject({ unread: 0, lastMessage: null });
 

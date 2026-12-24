@@ -30,7 +30,7 @@ export type ReportableMessage = { kind: string; authorId: string | null; deleted
 
 /** Why a message cannot be reported, or null when it can. */
 export const reportRefusal = (message: ReportableMessage, reporterId: string): string | null => {
-  if (message.kind !== "message" || message.authorId === null) return "YanBot's messages cannot be reported.";
+  if (message.kind !== "message" || message.authorId === null) return "Automatic notices cannot be reported.";
   if (message.authorId === reporterId) return "You cannot report your own message.";
   if (message.deleted) return "That message has already been deleted.";
   return null;

@@ -21,8 +21,8 @@ describe("reportRefusal", () => {
   });
   it("refuses your own message, YanBot's, and deleted ones", () => {
     expect(reportRefusal(message, "a")).toMatch(/your own/);
-    expect(reportRefusal({ ...message, kind: "system", authorId: null }, "b")).toMatch(/YanBot/);
-    expect(reportRefusal({ ...message, authorId: null }, "b")).toMatch(/YanBot/);
+    expect(reportRefusal({ ...message, kind: "system", authorId: null }, "b")).toMatch(/Automatic notices/);
+    expect(reportRefusal({ ...message, authorId: null }, "b")).toMatch(/Automatic notices/);
     expect(reportRefusal({ ...message, deleted: true }, "b")).toMatch(/deleted/);
   });
 });

@@ -21,7 +21,15 @@ export const chatRefreshEvent = "yl-chat-refresh";
 /** Dispatched on `window` after the viewer reads or posts, so unread badges elsewhere refetch. */
 export const chatUnreadEvent = "yl-chat-unread";
 
-export type ChatBadge = "Tutor" | "Management" | "YanBot";
+export type ChatBadge = "Tutor" | "Management";
+
+/**
+ * The author the API gives automatic notices. The YanLearn app shows it, but
+ * the website shows a notice with no name (see shownAuthorName).
+ */
+export const systemAuthorName = "YanLearn";
+/** The name the website shows for an author: none for an automatic notice. */
+export const shownAuthorName = (name: string): string | null => (name === systemAuthorName ? null : name);
 
 export type ChatAuthor = {
   id: string | null;

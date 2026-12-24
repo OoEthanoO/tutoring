@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CourseChat from "@/components/chat/CourseChat";
 import TutorChatPolicyNotice from "@/components/chat/TutorChatPolicyNotice";
-import { chatUnreadEvent, unreadLabel, type ChatChannel } from "@/lib/courseChat";
+import { chatUnreadEvent, shownAuthorName, unreadLabel, type ChatChannel } from "@/lib/courseChat";
 import { groupChatChannels } from "@/lib/courseChatOrdering";
 import { isUuid } from "@/lib/courseAccess";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -144,7 +144,7 @@ export default function ChatMenu() {
               ) : null}
               <span className="w-full truncate text-xs text-[var(--muted)]">
                 {channel.lastMessage
-                  ? `${channel.lastMessage.authorName}: ${channel.lastMessage.preview}`
+                  ? [shownAuthorName(channel.lastMessage.authorName), channel.lastMessage.preview].filter(Boolean).join(": ")
                   : t("No messages yet")}
               </span>
             </button>

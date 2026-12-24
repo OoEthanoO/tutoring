@@ -45,16 +45,20 @@ export type ChatPushMessage = {
   courseId: string;
   courseTitle: string;
   messageId: string | null;
-  authorName: string;
+  /** Null for an automatic notice, which is sent with no name. */
+  authorName: string | null;
   body: string;
 };
 
-/** The APNs payload: course as the title, "Name: text" as the body, grouped per course. */
+/** The APNs payload: course as the title, "Name: text" as the body (just the text for a notice), grouped per course. */
 export const chatPushPayload = (message: ChatPushMessage) => ({
   aps: {
     alert: {
       title: message.courseTitle.trim() || "YanLearn",
-      body: `${message.authorName.trim() || "Someone"}: ${pushPreview(message.body)}`,
+      body:
+        message.authorName === null
+          ? pushPreview(message.body)
+          : `${message.authorName.trim() || "Someone"}: ${pushPreview(message.body)}`,
     },
     sound: "default",
     "thread-id": `chat-${message.courseId}`,

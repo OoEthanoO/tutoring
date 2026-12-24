@@ -27,7 +27,7 @@ export const notifyChatMessage = async (
     const memberIds = [...staffIds, ...(enrollments ?? []).map((row) => row.student_id)];
 
     const blockedAuthorBy = new Set<string>();
-    let authorName = "YanBot";
+    let authorName: string | null = null;
     if (message.authorId) {
       const [{ data: blocks }, { data: author }] = await Promise.all([
         db.from("chat_blocks").select("blocker_id").eq("blocked_id", message.authorId),

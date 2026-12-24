@@ -22,6 +22,7 @@ import {
   chatRateLimit,
   countUnread,
   pollSince,
+  systemAuthorName,
   validateChatBody,
   type ChatAuthor,
   type ChatChannel,
@@ -93,7 +94,7 @@ const channelScanLimit = 1000;
 /** Changed messages one poll returns at most. */
 const pollLimit = 200;
 
-const yanBot: ChatAuthor = { id: null, name: "YanBot", badge: "YanBot" };
+const noticeAuthor: ChatAuthor = { id: null, name: systemAuthorName, badge: null };
 const formerMember: ChatAuthor = { id: null, name: "Former member", badge: null };
 
 const fail = (error: { message: string } | null, what: string) => {
@@ -144,7 +145,7 @@ const loadAuthors = async (
 };
 
 const authorOf = (row: Pick<MessageRow, "author_id" | "kind">, authors: Map<string, ChatAuthor>): ChatAuthor => {
-  if (row.kind === "system") return yanBot;
+  if (row.kind === "system") return noticeAuthor;
   return (row.author_id ? authors.get(row.author_id) : null) ?? formerMember;
 };
 
