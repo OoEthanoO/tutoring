@@ -126,7 +126,7 @@ export const readmeParts: Part[] = [
         body: <>
           <p>Courses created from late 2026 meet in the website’s own class room instead of Discord. Courses that were already running stay on Discord until they end, unless management moves them. A website class has a green <strong>Class room</strong> button in <Link href="/?menu=my_classes" className={linkStyle}>My classes</Link>; the room opens for tutors 15 minutes before the start and for students 5 minutes before.</p>
           <ul className={listStyle}>
-            <li>Only tutors can turn on a camera, share a screen (with its sound) or write on the whiteboard. Students can turn on their microphones unless Zen mode is on.</li>
+            <li>Only tutors can turn on a camera (the site asks them to confirm first), share a screen (with its sound) or write on the whiteboard. Students can turn on their microphones unless Zen mode is on.</li>
             <li><strong>Pause sharing</strong> freezes your shared screen on its last picture, for the class and the recording, and mutes the screen’s sound. Your microphone stays on. <strong>Resume sharing</strong> shows your live screen again without choosing it a second time.</li>
             <li>The whiteboard is read-only for students. To write by hand, open the same class on a tablet and tick “second device”: it joins silent, so your computer can share its screen while the tablet has the board.</li>
             <li>On the whiteboard, a quick tap with two fingers switches between the pen and the eraser.</li>

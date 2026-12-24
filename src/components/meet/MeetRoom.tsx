@@ -16,6 +16,7 @@ import { nudgeTopic } from "@/lib/meetRules";
 import { boardColours, boardWidths, maxBoardPages } from "@/lib/whiteboard";
 import { maxBreakoutRooms } from "@/lib/breakoutRooms";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import CameraButton from "@/components/meet/CameraButton";
 
 /**
  * A class that meets on the website. Everyone hears the class, sees what the
@@ -795,14 +796,13 @@ export default function MeetRoom({ classId }: { classId: string }) {
         {staff ? (
           <>
             {!companion ? (
-              <button
-                type="button"
+              <CameraButton
+                on={local?.isCameraEnabled ?? false}
                 className={local?.isCameraEnabled ? active : idle}
                 disabled={status !== "connected"}
-                onClick={() => void toggleCamera()}
-              >
-                {local?.isCameraEnabled ? t("Stop camera") : t("Camera")}
-              </button>
+                explanation={t("Everyone in the class will see you, and the recording may show you too.")}
+                onToggle={() => void toggleCamera()}
+              />
             ) : null}
             <button
               type="button"

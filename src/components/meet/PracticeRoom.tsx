@@ -9,6 +9,7 @@ import { screenShareCaptureOptions, screenSharePublishOptions } from "@/componen
 import { useSharePause } from "@/components/meet/sharePause";
 import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import CameraButton from "@/components/meet/CameraButton";
 
 /**
  * /meet/test: a practice class room. Anyone signed in can check, before a real class,
@@ -454,9 +455,12 @@ export default function PracticeRoom() {
         <button type="button" className={idle} onClick={() => void playChime()}>
           {t("Play test sound")}
         </button>
-        <button type="button" className={local?.isCameraEnabled ? active : idle} onClick={toggleCamera}>
-          {local?.isCameraEnabled ? t("Stop camera") : t("Camera")}
-        </button>
+        <CameraButton
+          on={local?.isCameraEnabled ?? false}
+          className={local?.isCameraEnabled ? active : idle}
+          explanation={t("Only you can see it in this practice room.")}
+          onToggle={() => void toggleCamera()}
+        />
         <button type="button" className={local?.isScreenShareEnabled ? active : idle} onClick={toggleScreen}>
           {local?.isScreenShareEnabled ? t("Stop sharing") : t("Share screen")}
         </button>
