@@ -163,6 +163,44 @@ function Clear-PgEnvironment {
 
 # Returns the tool's output; PowerShell 5.1 would otherwise turn every
 # stderr notice into a terminating error under Stop.
+# The live database can run in a Docker container inside WSL (server.json:
+# liveDatabase = { distribution, container }). Only scripts that call this reach
+# it; the install, restore and cutover scripts keep to the native service.
+# WSL belongs to the account that installed it, so SYSTEM cannot reach it.
+$script:LiveDatabase = $null
+function Use-LiveDatabase([string]$Root, [string]$User, [string]$Database) {
+    $live = (Read-Json (Join-Path $Root 'server.json')).liveDatabase
+    if (-not $live) { Use-LocalDatabase $Root $User $Database; return }
+    foreach ($name in @([string]$live.distribution, [string]$live.container)) {
+        if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'server.json has an invalid liveDatabase.' }
+    }
+    $script:LiveDatabase = $live
+    $env:PGUSER = $User
+    $env:PGDATABASE = $Database
+}
+
+# cmd.exe does the redirection: PowerShell 5.1 would re-encode a binary dump.
+function Invoke-LiveTool([string]$Tool, [string[]]$Arguments, [string]$InputFile, [string]$OutputFile) {
+    foreach ($argument in $Arguments) { if ($argument -notmatch '^[A-Za-z0-9_=./-]+$') { throw "Unsupported argument for ${Tool}: $argument" } }
+    $command = 'wsl.exe -d {0} -- docker exec -i {1} {2} -U {3} -d {4} {5}' -f $script:LiveDatabase.distribution,
+        $script:LiveDatabase.container, $Tool, $env:PGUSER, $env:PGDATABASE, ($Arguments -join ' ')
+    $command += if ($InputFile) { ' < "{0}"' -f $InputFile } else { ' < NUL' }
+    $command += if ($OutputFile) { ' > "{0}"' -f $OutputFile } else { ' 2>&1' }
+    $start = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', ('/d /s /c "' + $command + '"')
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $output = $process.StandardOutput.ReadToEnd() + $process.StandardError.ReadToEnd()
+        $process.WaitForExit()
+        $lines = @($output -split "\r?\n" | Where-Object { $_ })
+        if ($process.ExitCode -ne 0) { throw ("$Tool failed with exit code $($process.ExitCode): " + (($lines | Select-Object -Last 6) -join ' | ')) }
+        return $lines
+    } finally { $process.Dispose() }
+}
+
 function Invoke-PgTool([string]$Bin, [string]$Tool, [string[]]$Arguments) {
     $oldPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -235,7 +273,10 @@ function Invoke-Sql([string]$Root, [string]$Sql, [string[]]$Arguments = @()) {
     New-Item -ItemType Directory -Path $work -Force | Out-Null
     $file = Join-Path $work ('sql-' + [Guid]::NewGuid().ToString('N') + '.sql')
     [IO.File]::WriteAllText($file, $Sql, (New-Object Text.UTF8Encoding $false))
-    try { return Invoke-PgTool $layout.Bin 'psql' (@('-X', '-v', 'ON_ERROR_STOP=1', '-f', $file) + $Arguments) }
+    try {
+        if ($script:LiveDatabase) { return Invoke-LiveTool 'psql' (@('-X', '-v', 'ON_ERROR_STOP=1') + $Arguments) $file }
+        return Invoke-PgTool $layout.Bin 'psql' (@('-X', '-v', 'ON_ERROR_STOP=1', '-f', $file) + $Arguments)
+    }
     finally { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
 }
 

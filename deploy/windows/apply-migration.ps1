@@ -1,4 +1,4 @@
-# Applies a migration to the self-hosted database: as yanlearn_owner, so the
+# Applies a migration to the live database (server.json: liveDatabase): as yanlearn_owner, so the
 # default privileges give service_role (every API request) the new objects,
 # in one transaction unless the file manages its own, recorded with its
 # SHA-256 in yanlearn_meta.migrations, then PostgREST reloads its schema
@@ -16,7 +16,7 @@ Assert-Administrator
 function ConvertTo-SqlLiteral([string]$Value) { return "'" + $Value.Replace("'", "''") + "'" }
 
 try {
-    Use-LocalDatabase $Root 'postgres' 'yanlearn'
+    Use-LiveDatabase $Root 'postgres' 'yanlearn'
     Invoke-Sql $Root @'
 create schema if not exists yanlearn_meta;
 revoke all on schema yanlearn_meta from public;

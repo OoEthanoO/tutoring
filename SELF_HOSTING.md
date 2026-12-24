@@ -24,19 +24,24 @@ secrets, so do not delete it as a leftover of the move.
   container `finprint-yanlearn-postgrest` (`127.0.0.1:23110`) and the task
   `Finprint YanLearn Private DB Gateway` (`127.0.0.1:23103`, the live
   `SUPABASE_URL`). Task `Finprint Migration WSL Runtime` keeps WSL running.
+- **Database scripts:** `liveDatabase` in `server.json` names the WSL
+  distribution and container. `ops\apply-migration.ps1` and `ops\backup-db.ps1`
+  follow it. The install, restore and cutover scripts do not: they only touch
+  the old native service. Without that setting, all of them use the old one.
 - **Old database, not live:** the Windows service `yanlearn-postgres` (5432),
   the task `yanlearn-postgrest` (3110) and the gateway on 3111 still run, but
-  the website does not use them. **`ops\apply-migration.ps1`, `backup-db.ps1`
-  and the 3111 tunnel all reach this old copy.** A migration applied with that
-  script does not reach the live site.
+  the website does not use them.
 - **Reminders:** task `Finprint YanLearn Class Reminder Tick`, every minute.
   `yanlearn-reminders` is disabled; keep it so, or reminders go out twice.
-- **Backups:** task `Finprint YanLearn Local Backup`, every 6 hours, into
-  `<private>\private-yanlearn\verified-local-backups`, kept 14 days. These stay
-  on this computer. The encrypted off-site copies and the failure emails came
-  from `yanlearn-db-backup`, which is disabled and last ran on 2026-11-28.
-- **Zen gateway:** task `Finprint YanLearn Voice Gateway` (port 3102). It was
-  not running on 2026-12-24 (last result 1). `yanlearn-zen-gateway` is disabled.
+- **Backups:** `yanlearn-db-backup` backs up the live database every 6 hours:
+  a copy in `backups\db` and an encrypted off-site one (see "Backups and
+  restore"). It runs as `ethan`, because SYSTEM cannot reach WSL. It was off
+  from 2026-11-28 to 2026-12-24; a restore of the first new off-site copy was
+  tested. `Finprint YanLearn Local Backup` also keeps local dumps in
+  `<private>\private-yanlearn\verified-local-backups` for 14 days.
+- **Zen gateway:** task `Finprint YanLearn Voice Gateway` (port 3102). It starts
+  at boot and is retried every 5 minutes, because a failed start at the
+  2026-12-21 boot left it off for days. `yanlearn-zen-gateway` is disabled.
 - **Class rooms:** see "What is installed" in `WEB_MEETINGS.md`.
 
 The rest of this file is the record of the original finprint-host setup.
@@ -304,9 +309,8 @@ the last backup.
 
 ### Migrations
 
-> **Do not use these commands for the live site:** they change the old database
-> on port 5432. The live one is the container `finprint-yanlearn-db`, and no
-> script here applies migrations to it yet.
+> These commands reach the live database through `liveDatabase` in
+> `server.json` (since 2026-12-24).
 
 Apply a migration before pushing code that reads it. Copy it to the server
 and run `apply-migration.ps1`. It runs the file as `yanlearn_owner`, in one
@@ -324,7 +328,7 @@ afterwards, or a PostgREST restart.
 ### Backups and restore
 
 `backup-db.ps1` runs every 6 hours, and 5 minutes after every boot, as the
-SYSTEM task `yanlearn-db-backup` (register it with `-Register`). The boot
+task `yanlearn-db-backup` (register it with `-Register`, signed in as `ethan`). The boot
 trigger is there because after a restart on 2026-11-20 Windows stopped firing
 the repeating trigger of tasks that had nothing else; `yanlearn-deploy` has one
 for the same reason. If a task's last run time reads 1999 and it never runs,
@@ -382,19 +386,16 @@ the privilege statements in `database.ps1` (`$PrivilegesSql`).
 
 ### Local development
 
-> The tunnel below reaches the old database. The live gateway is
-> `127.0.0.1:23103` on the server.
-
 The database is not reachable from the network. Tunnel to the gateway and
-use the service-role key from `secrets\database.json` in `.env.local`:
+use the service-role key from `secrets\web-production.json` in `.env.local`:
 
 ```bash
-ssh -N -L 3111:127.0.0.1:3111 finprint-host
+ssh -N -L 3111:127.0.0.1:23103 finprint-host
 ```
 
 ```
 SUPABASE_URL=http://127.0.0.1:3111
-SUPABASE_SERVICE_ROLE_KEY=<ServiceRoleKey from secrets\database.json>
+SUPABASE_SERVICE_ROLE_KEY=<the one in secrets\web-production.json>
 ```
 
 The tunnel reaches production data, so treat local writes as real.

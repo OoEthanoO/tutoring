@@ -1,4 +1,4 @@
-# Backups of the self-hosted database, every 6 hours and after every boot (task yanlearn-db-backup):
+# Backups of the live database (server.json: liveDatabase), every 6 hours and after every boot (task yanlearn-db-backup):
 # pg_dump into backups\db, kept 14 days, and an AES-256-GCM copy in the
 # recordings bucket under db-backups/, kept 60 days. Emails the founder when a
 # run fails or no backup has succeeded for 26 hours (at most every 12 hours).
@@ -22,8 +22,12 @@ if ($Register) {
     $trigger = @($boot, (New-ScheduledTaskTrigger -Once -At ([DateTime]::Today.AddHours(3).AddMinutes(30)) -RepetitionInterval (New-TimeSpan -Hours 6)))
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
         -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    # SYSTEM has no WSL distributions, so a database in WSL is backed up as the account that owns them.
+    $principal = if ((Read-Json (Join-Path $Root 'server.json')).liveDatabase) {
+        New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U -RunLevel Highest
+    } else { New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest }
     Register-ScheduledTask -TaskName 'yanlearn-db-backup' -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments) `
-        -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+        -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
     Write-Output 'Registered yanlearn-db-backup: every 6 hours from 03:30, and 5 minutes after every boot.'
     return
 }
@@ -34,7 +38,9 @@ $statusPath = Join-Path $Root 'db-backup-status.json'
 $status = Read-Json $statusPath
 if (-not $status) { $status = [pscustomobject]@{} }
 function Set-Status([string]$Name, $Value) { $status | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force }
-$production = Read-Json (Join-Path $Root 'secrets\production.json')
+# The website's own settings, when it has a separate file (as run.ps1 does).
+$production = Read-Json (Join-Path $Root 'secrets\web-production.json')
+if (-not $production) { $production = Read-Json (Join-Path $Root 'secrets\production.json') }
 
 # Sends through the site's own SMTP settings (EMAIL.md): SMTP2GO on port 587
 # with STARTTLS in production; Gmail when SMTP_HOST is not set.
@@ -111,7 +117,13 @@ try {
         return
     }
     $dump = Join-Path $folder ('yanlearn-{0}Z.dump' -f $started.ToString('yyyyMMdd-HHmmss'))
-    try { Use-LocalDatabase $Root 'yanlearn_backup' 'yanlearn'; Invoke-PgTool $layout.Bin 'pg_dump' @('--format=custom', "--file=$dump") | Out-Null }
+    try {
+        # Anyone who can run docker exec is a superuser there already, and yanlearn_backup
+        # has no read grants in the container's copy, so the live dump runs as postgres.
+        Use-LiveDatabase $Root 'postgres' 'yanlearn'
+        if ($script:LiveDatabase) { Invoke-LiveTool 'pg_dump' @('--format=custom') '' $dump | Out-Null }
+        else { Use-LocalDatabase $Root 'yanlearn_backup' 'yanlearn'; Invoke-PgTool $layout.Bin 'pg_dump' @('--format=custom', "--file=$dump") | Out-Null }
+    }
     finally { Clear-PgEnvironment }
     Get-ChildItem -LiteralPath $folder -Filter 'yanlearn-*.dump' | Where-Object { $_.LastWriteTimeUtc -lt $started.AddDays(-14) } | Remove-Item -Force
     $result = Invoke-BackupTool @('upload', $dump, (Split-Path -Leaf $dump)) | Select-Object -Last 1 | ConvertFrom-Json
@@ -128,10 +140,12 @@ try {
         $restored = Join-Path $folder 'drill.dump'
         Invoke-BackupTool @('download', $latest, $restored) | Out-Null
         try {
-            Use-LocalDatabase $Root 'postgres' 'postgres'
+            Use-LiveDatabase $Root 'postgres' 'postgres'
             Invoke-Sql $Root "drop database if exists yanlearn_drill with (force);`ncreate database yanlearn_drill owner yanlearn_owner;" | Out-Null
             $env:PGDATABASE = 'yanlearn_drill'
-            Invoke-PgTool $layout.Bin 'pg_restore' @('--dbname=yanlearn_drill', '--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction', $restored) | Out-Null
+            $restoreOptions = @('--no-owner', '--no-privileges', '--exit-on-error', '--single-transaction')
+            if ($script:LiveDatabase) { Invoke-LiveTool 'pg_restore' $restoreOptions $restored | Out-Null }
+            else { Invoke-PgTool $layout.Bin 'pg_restore' (@('--dbname=yanlearn_drill') + $restoreOptions + $restored) | Out-Null }
             # Exact row counts of every public table, in both databases.
             $countSql = "select string_agg(format('%s=%s', c.relname, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]), ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r';"
             $drillCounts = (Invoke-Sql $Root $countSql @('-A', '-t')) -join ''

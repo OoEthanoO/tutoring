@@ -7,9 +7,8 @@ December 2026) behind Caddy: **pushing to `master` deploys to production**
 through the local `yanlearn-deploy` task (September 2026). Since 2026-10-20
 the database is self-hosted there too: PostgreSQL 17 behind PostgREST,
 still reached with `supabase-js` (hosted Supabase is no longer used). Apply
-migrations BEFORE pushing code that reads the new schema, but not with
-`ops\apply-migration.ps1`: it still targets the old database (see the top of
-`SELF_HOSTING.md`). `vercel.json`
+migrations with `ops\apply-migration.ps1` BEFORE pushing code that reads the
+new schema (see the top of `SELF_HOSTING.md`). `vercel.json`
 disables Vercel Git deployments. The local `Finprint YanLearn Class Reminder Tick` task invokes
 the class-reminders tick with a `CRON_SECRET` bearer; cron-job.org is disabled.
 DNS is on Cloudflare, with a local updater for the home address. See
@@ -29,7 +28,7 @@ DNS is on Cloudflare, with a local updater for the home address. See
   integration/UI tests).
 - Local dev needs `.env.local` (database URL/keys, Discord bot token); without
   it the app cannot run against data. The database is loopback-only on
-  finprint-host: tunnel to it (`ssh -N -L 3111:127.0.0.1:3111 finprint-host`)
+  finprint-host: tunnel to it (`ssh -N -L 3111:127.0.0.1:23103 finprint-host`)
   and set `SUPABASE_URL=http://127.0.0.1:3111`.
 - Recorder app: `cd recorder && npm install && node scripts/fetch-ffmpeg.mjs &&
   npm run icons && npm run dev` (Node 20 + Rust stable; macOS also needs the
@@ -264,9 +263,7 @@ DNS is on Cloudflare, with a local updater for the home address. See
   and Manage enrollments.
 - Migrations: `supabase/migrations/<timestamp>_<name>.sql`; every table gets
   `enable row level security` + a deny-all policy (access is service-role
-  only). **The live database moved in December 2026 and
-  `ops\apply-migration.ps1` still targets the old one; read the top of
-  `SELF_HOSTING.md` first.** Apply them to the self-hosted database with
+  only). Apply them to the self-hosted database with
   `ops\apply-migration.ps1` over SSH BEFORE deploying code that references
   the new schema; it runs them as `yanlearn_owner`, so `service_role` gets the
   new objects automatically. Never apply them to the old Supabase project.
