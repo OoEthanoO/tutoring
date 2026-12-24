@@ -27,7 +27,16 @@ export default function CameraButton({ on, disabled = false, className, explanat
 
   // Cancel has the focus, so a repeated Enter or Space does not confirm.
   useEffect(() => {
-    if (open) cancel.current?.focus();
+    if (!open) return;
+    cancel.current?.focus();
+    // On the document, so Escape works even if a click beside the question took the focus.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setAsking(false);
+      button.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   const close = () => {
@@ -48,7 +57,12 @@ export default function CameraButton({ on, disabled = false, className, explanat
         {on ? t("Stop camera") : t("Camera")}
       </button>
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          // The second click of a double press lands here; keep the focus on Cancel.
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) event.preventDefault();
+          }}
+        >
           <div
             role="alertdialog"
             aria-modal="true"
@@ -56,7 +70,6 @@ export default function CameraButton({ on, disabled = false, className, explanat
             aria-describedby={textId}
             className="w-full max-w-sm rounded-lg border border-neutral-700 bg-neutral-900 p-4 text-left text-neutral-100 shadow-xl"
             onKeyDown={(event) => {
-              if (event.key === "Escape") close();
               if (event.key === "Tab") {
                 event.preventDefault();
                 (document.activeElement === cancel.current ? confirm : cancel).current?.focus();

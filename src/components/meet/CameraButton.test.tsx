@@ -50,6 +50,19 @@ it("leaves the camera off after Cancel or Escape", async () => {
   expect(toggle).not.toHaveBeenCalled();
 });
 
+it("closes on Escape after a click beside the question took the focus", async () => {
+  await show();
+  await press("Camera");
+  const backdrop = dialog()!.parentElement!;
+  const click = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  await act(async () => { backdrop.dispatchEvent(click); });
+  expect(click.defaultPrevented).toBe(true);
+  (document.activeElement as HTMLElement).blur();
+  await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(dialog()).toBeNull();
+  expect(toggle).not.toHaveBeenCalled();
+});
+
 it("turns the camera off at once, and drops the question for good if the connection goes", async () => {
   await show({ on: true });
   await press("Stop camera");
