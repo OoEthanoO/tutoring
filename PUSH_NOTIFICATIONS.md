@@ -28,7 +28,7 @@ Nothing is sent until the server has an APNs key; until then
    and note its Key ID.
 2. Identifiers → `com.ethanyanxu.yanlearn` → tick **Push Notifications**
    (Xcode's automatic signing usually does this on the first device build).
-3. On YanLaptop, put the `.p8` file somewhere only the service account can
+3. On finprint-host, put the `.p8` file somewhere only the service account can
    read (for example `C:\ProgramData\YanLearn\secrets\apns.p8`) and add to the
    production environment file:
 

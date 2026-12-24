@@ -83,7 +83,7 @@ function Import-ProductionEnvironment([string]$Root, [switch]$WebRelease) {
     foreach ($p in $values.PSObject.Properties) { [Environment]::SetEnvironmentVariable($p.Name, [string]$p.Value, 'Process') }
     $env:NODE_ENV = 'production'
     $env:NEXT_TELEMETRY_DISABLED = '1'
-    $env:YANLEARN_HOST = 'yanlaptop'
+    $env:YANLEARN_HOST = 'finprint-host'
     $env:VERCEL_GIT_COMMIT_REF = 'master'
     $env:VERCEL_GIT_REPO_OWNER = 'OoEthanoO'
     $env:VERCEL_GIT_REPO_SLUG = 'tutoring'
@@ -212,7 +212,7 @@ function Switch-Caddy([string]$Root, $Config, [int]$Port) {
     $site = @"
 learn.ethanyanxu.com {
     encode zstd gzip
-    header X-YanLearn-Host yanlaptop
+    header X-YanLearn-Host finprint-host
     # Class rooms: the LiveKit media server's signalling (WebSocket at /rtc) and
     # API (/twirp) share this name, so no second DNS name or certificate is needed.
     # Audio and video do not pass through here; they use the router's media ports.

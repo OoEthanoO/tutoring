@@ -2,14 +2,15 @@
 
 Free online tutoring platform (learn.ethanyanxu.com). Next.js App Router +
 PostgreSQL/RLS + Discord bot integration. Hosted on native Windows
-`YanLaptop` (192.168.18.254; it was `finprint-host` until 2026-11-28, and
-older notes still say so) behind Caddy: **pushing to `master` deploys to production**
+`finprint-host` (192.168.18.10; it was on YanLaptop from 2026-11-28 to
+December 2026) behind Caddy: **pushing to `master` deploys to production**
 through the local `yanlearn-deploy` task (September 2026). Since 2026-10-20
 the database is self-hosted there too: PostgreSQL 17 behind PostgREST,
 still reached with `supabase-js` (hosted Supabase is no longer used). Apply
-migrations with `ops\apply-migration.ps1` BEFORE pushing code that reads the
-new schema (see "Database" in `SELF_HOSTING.md`). `vercel.json`
-disables Vercel Git deployments. The local `yanlearn-reminders` task invokes
+migrations BEFORE pushing code that reads the new schema, but not with
+`ops\apply-migration.ps1`: it still targets the old database (see the top of
+`SELF_HOSTING.md`). `vercel.json`
+disables Vercel Git deployments. The local `Finprint YanLearn Class Reminder Tick` task invokes
 the class-reminders tick with a `CRON_SECRET` bearer; cron-job.org is disabled.
 DNS is on Cloudflare, with a local updater for the home address. See
 `SELF_HOSTING.md` for deployment, rollback, scheduler and DNS procedures.
@@ -263,7 +264,9 @@ DNS is on Cloudflare, with a local updater for the home address. See
   and Manage enrollments.
 - Migrations: `supabase/migrations/<timestamp>_<name>.sql`; every table gets
   `enable row level security` + a deny-all policy (access is service-role
-  only). Apply them to the self-hosted database with
+  only). **The live database moved in December 2026 and
+  `ops\apply-migration.ps1` still targets the old one; read the top of
+  `SELF_HOSTING.md` first.** Apply them to the self-hosted database with
   `ops\apply-migration.ps1` over SSH BEFORE deploying code that references
   the new schema; it runs them as `yanlearn_owner`, so `service_role` gets the
   new objects automatically. Never apply them to the old Supabase project.

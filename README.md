@@ -33,7 +33,7 @@ The build runs `scripts/generate-commits.js` first (creates
 `src/generated/commits.json`, which the typecheck also needs).
 
 The class-reminders tick runs every minute through the home server's
-`yanlearn-reminders` task using a `CRON_SECRET` bearer. Keep the former
+`Finprint YanLearn Class Reminder Tick` task using a `CRON_SECRET` bearer. Keep the former
 cron-job.org job disabled to avoid duplicate reminders.
 
 ## Documentation

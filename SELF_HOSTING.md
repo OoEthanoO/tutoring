@@ -1,39 +1,45 @@
-# YanLearn on YanLaptop (formerly finprint-host)
+# YanLearn on finprint-host
 
-**Moved on 2026-11-28.** YanLearn (website, database, reminders, auto-deploy,
-Zen gateway, backups, and the class-room media server) now runs on
-**YanLaptop**, `192.168.18.254` (`ssh ethan@192.168.18.254`, an administrator;
-fixed address set on the laptop, since the router's reservation page is
-locked). The layout under `C:\ProgramData\YanLearn` and every `ops` command
-below are the same there; read "finprint-host" in the older sections as
-"YanLaptop" unless a line here says otherwise.
+**Current host (checked over SSH on 2026-12-24): finprint-host**,
+`192.168.18.10`, Windows computer name `windows`. See "SSH access" below.
+YanLearn ran on YanLaptop (`192.168.18.254`) from 2026-11-28 until it moved
+back in December 2026 (the final database copy is dated December 15). YanLaptop
+no longer answers on the network and serves nothing for YanLearn.
 
-- **Front door:** the router forwards 80 and 443 (TCP and UDP) to YanLaptop.
-  Its Caddy (task `yanfront-caddy`, `C:\ProgramData\YanFront\Caddyfile`,
-  certificates in `C:\ProgramData\YanFront\data`) serves YanLearn and
-  reverse-proxies every other site name to finprint-host's Caddy over the LAN
-  without verifying its certificate, because finprint-host can no longer renew.
-  A new site on finprint-host needs its name added to that Caddyfile.
-- **Smart App Control is on** on YanLaptop: programs built on the machine do
-  not run. Use published binaries (winget, official releases); never turn it off.
-- **Still on finprint-host:** the other sites, the Cloudflare DDNS task (the
-  home address is the same, so `learn` still follows it), YanVPN (8443). Its
-  YanLearn tasks are disabled and its copy of the database is frozen at
-  2026-11-28 20:03 UTC. Its `C:\ProgramData\YanLearn\Caddyfile` was replaced
-  by a bridge to YanLaptop (original: `Caddyfile.before-move`).
-- **Not portable:** the DPAPI secrets. The backup passphrase has to be set
-  again on YanLaptop with `set-backup-passphrase.ps1`; the Cloudflare token
-  stayed on finprint-host.
-- **The move itself:** `install.ps1` and `install-database.ps1` on the new
-  machine with `secrets\database.json` and `production.json` copied first (so
-  the keys match), `deploy.ps1 -PrepareOnly`, then stop the old tasks, a final
-  `pg_dump`, `pg_restore` as the superuser into a fresh `yanlearn` database
-  (owners and grants come from the dump), `rollback.ps1 -ActivatePrepared`,
-  and `install.ps1 -EnableAutoDeploy -EnableReminders`.
-- **Class rooms:** see `WEB_MEETINGS.md`. The site's Caddy block sends `/rtc`
-  and `/twirp` to the LiveKit server on port 7880.
+What runs now differs from the older sections below. Where they disagree,
+this list is right. `<private>` is
+`C:\Users\ethan\YanLaptop-migration-20261215`; it holds live services and
+secrets, so do not delete it as a leftover of the move.
 
-The rest of this file is the original record of the finprint-host setup.
+- **Website:** `yanlearn-deploy` still deploys `master` every minute from
+  `C:\ProgramData\YanLearn`, alternating ports 3194 and 3195
+  (`webDeploymentPorts` in `server.json`). Its settings are in
+  `secrets\web-production.json`, not `production.json`. Task
+  `Finprint YanLearn Web` (port 3101) is the fixed fallback release that
+  `externalWebFallback` in `server.json` points to.
+- **Front door:** task `finprint-caddy` answers 80 and 443 for every site and
+  imports `C:\ProgramData\YanLearn\Caddyfile`.
+- **Database:** PostgreSQL 17 in the Docker container `finprint-yanlearn-db`
+  (volume `finprint-yanlearn-data`) inside WSL `Ubuntu-24.04`, behind the
+  container `finprint-yanlearn-postgrest` (`127.0.0.1:23110`) and the task
+  `Finprint YanLearn Private DB Gateway` (`127.0.0.1:23103`, the live
+  `SUPABASE_URL`). Task `Finprint Migration WSL Runtime` keeps WSL running.
+- **Old database, not live:** the Windows service `yanlearn-postgres` (5432),
+  the task `yanlearn-postgrest` (3110) and the gateway on 3111 still run, but
+  the website does not use them. **`ops\apply-migration.ps1`, `backup-db.ps1`
+  and the 3111 tunnel all reach this old copy.** A migration applied with that
+  script does not reach the live site.
+- **Reminders:** task `Finprint YanLearn Class Reminder Tick`, every minute.
+  `yanlearn-reminders` is disabled; keep it so, or reminders go out twice.
+- **Backups:** task `Finprint YanLearn Local Backup`, every 6 hours, into
+  `<private>\private-yanlearn\verified-local-backups`, kept 14 days. These stay
+  on this computer. The encrypted off-site copies and the failure emails came
+  from `yanlearn-db-backup`, which is disabled and last ran on 2026-11-28.
+- **Zen gateway:** task `Finprint YanLearn Voice Gateway` (port 3102). It was
+  not running on 2026-12-24 (last result 1). `yanlearn-zen-gateway` is disabled.
+- **Class rooms:** see "What is installed" in `WEB_MEETINGS.md`.
+
+The rest of this file is the record of the original finprint-host setup.
 
 Migration status (September 30, 2026): YanLearn is running on finprint-host.
 Database access, Recorder CORS, protected routes and public HTTPS at the home
@@ -258,6 +264,9 @@ data; do not publish them without reviewing/redacting their contents.
 
 ## Database
 
+> This section describes the old native database, which the live site no longer
+> uses. See the top of this file for the live one.
+
 On 2026-10-20 the database moved from hosted Supabase to finprint-host. The
 app still uses `supabase-js`, so the same pieces run locally, all on loopback:
 
@@ -294,6 +303,10 @@ the app's own `app_sessions`). Recording playback tokens are signed with
 the last backup.
 
 ### Migrations
+
+> **Do not use these commands for the live site:** they change the old database
+> on port 5432. The live one is the container `finprint-yanlearn-db`, and no
+> script here applies migrations to it yet.
 
 Apply a migration before pushing code that reads it. Copy it to the server
 and run `apply-migration.ps1`. It runs the file as `yanlearn_owner`, in one
@@ -368,6 +381,9 @@ the privilege statements in `database.ps1` (`$PrivilegesSql`).
   cutover snapshot is `backups\db\yanlearn-20261020-105935Z-cutover.dump`.
 
 ### Local development
+
+> The tunnel below reaches the old database. The live gateway is
+> `127.0.0.1:23103` on the server.
 
 The database is not reachable from the network. Tunnel to the gateway and
 use the service-role key from `secrets\database.json` in `.env.local`:

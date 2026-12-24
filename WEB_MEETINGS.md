@@ -202,9 +202,19 @@ server alone at first; the website can stay on finprint-host.
 The egress container must be able to open `https://learn.ethanyanxu.com` (for
 the recording view) and reach the bucket.
 
-## What is installed (YanLaptop, 2026-11-28)
+## What is installed
 
-The media server runs on YanLaptop (Windows, 24 cores, Ethernet), set up over
+**Now on finprint-host (checked 2026-12-24):** task `Finprint YanLearn LiveKit`
+runs the media server (signalling on 7880, media on TCP 7881 and UDP 7882).
+The recorder and Redis are the containers `finprint-livekit-egress` and
+`finprint-livekit-redis` in WSL `Ubuntu-24.04`. Task `Finprint YanLearn Media
+Boot` refreshes their addresses at each start. The settings are in
+`C:\Users\ethan\YanLaptop-migration-20261215\private-livekit`. The website uses
+`wss://learn.ethanyanxu.com`, which Caddy passes to 7880.
+
+## Earlier setup on YanLaptop (2026-11-28, no longer used)
+
+The media server ran on YanLaptop (Windows, 24 cores, Ethernet), set up over
 SSH. Everything is under `C:\ProgramData\YanLearnMeet` (Administrators and
 SYSTEM only): `bin\livekit-server.exe` (1.13.11, checksum verified),
 `livekit.yaml`, `keys.json` (the API key and secret, generated there), `logs`.
