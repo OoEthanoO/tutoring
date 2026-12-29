@@ -8,6 +8,7 @@ import ClassRecordings from "@/components/ClassRecordings";
 import RecorderNotice from "@/components/RecorderNotice";
 import BreakoutRoomsPanel from "@/components/BreakoutRoomsPanel";
 import ZenModeControl from "@/components/ZenModeControl";
+import { ClassroomCodeControl } from "@/components/ClassroomCode";
 import { breakoutRoomsOpenBeforeStartMs } from "@/lib/breakoutRooms";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -232,6 +233,9 @@ export default function MyClassesMenu() {
       {/* A website class has its Zen mode switch in the class room itself. */}
       {[...new Map(classes.filter(c => c.role_in_course !== "student" && !c.meets_on_website).map(c => [c.course_id, c])).values()]
         .map(c => <ZenModeControl key={c.course_id} courseId={c.course_id} courseTitle={c.course_title} />)}
+      {/* The code is shown in the website's class room, so only website courses have one. */}
+      {[...new Map(classes.filter(c => c.role_in_course !== "student" && c.meets_on_website).map(c => [c.course_id, c])).values()]
+        .map(c => <ClassroomCodeControl key={c.course_id} courseId={c.course_id} courseTitle={c.course_title} />)}
 
       <div className="space-y-3">
         {classes.map((cls) => {

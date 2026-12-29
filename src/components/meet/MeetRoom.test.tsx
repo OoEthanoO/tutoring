@@ -20,7 +20,10 @@ const live = vi.hoisted(() => ({ refresh: null as null | (() => Promise<void>) }
 vi.mock("@/lib/useLiveRefresh", () => ({
   useLiveRefresh: (refresh: () => Promise<void>) => { live.refresh = refresh; },
 }));
-const sharing = vi.hoisted(() => ({ isScreenShareEnabled: false }));
+const sharing = vi.hoisted(() => ({
+  isScreenShareEnabled: false,
+  permissions: undefined as undefined | { canPublish: boolean },
+}));
 vi.mock("livekit-client", () => ({
   Room: class {
     localParticipant = sharing;
@@ -33,7 +36,7 @@ vi.mock("livekit-client", () => ({
 
 let chat: { messages: { id: string; kind: string; author: { id: string }; createdAt: string; deleted: boolean }[]; lastReadAt: string };
 let container: HTMLDivElement, root: Root;
-let fixture: { staff: boolean; currentExerciseId: string | null; recording?: boolean; recordingStartsAt?: string | null };
+let fixture: { staff: boolean; currentExerciseId: string | null; recording?: boolean; recordingStartsAt?: string | null; classroomCode?: string | null };
 const buttons = () => Array.from(container.querySelectorAll("button"));
 const button = (name: string) => buttons().find((el) => (el.getAttribute("aria-label") || el.textContent?.trim()) === name);
 const click = (name: string) => act(async () => {
@@ -63,6 +66,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   sharing.isScreenShareEnabled = false;
+  sharing.permissions = undefined;
   pause.paused = false;
   vi.useRealTimers();
 });
@@ -209,4 +213,43 @@ it("offers staff a pause only while they share, and says when it is paused", asy
   expect(button("Resume sharing")).toBeDefined();
   expect(button("Stop sharing")).toBeDefined();
   expect(container.querySelector("header")?.textContent).toContain("Sharing paused");
+});
+
+it("shows a microphone level only to people who may speak", async () => {
+  fixture.staff = false;
+  await join(false);
+  const meter = () => container.querySelector("footer [role='meter']");
+  expect(meter()?.getAttribute("aria-valuenow")).toBe("0");
+  sharing.permissions = { canPublish: false };
+  await refresh();
+  expect(meter()).toBeNull();
+});
+
+it("shows students the Google Classroom code, and nothing while there is none", async () => {
+  fixture.staff = false;
+  await join(false);
+  const header = () => container.querySelector("header")!.textContent;
+  expect(header()).not.toContain("Google Classroom");
+  fixture.classroomCode = "abc123x";
+  await refresh();
+  expect(header()).toContain("Google Classroom code: abc123x");
+  expect(button("Copy code")).toBeDefined();
+  expect(button("Edit code")).toBeUndefined();
+});
+
+it("lets staff set the Google Classroom code during class", async () => {
+  await join(false);
+  await click("Add Google Classroom code");
+  const input = container.querySelector<HTMLInputElement>("[aria-label='Google Classroom code']")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "abc123x");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith("/classroom-code") ? Response.json(JSON.parse(String(init?.body))) : answer(url, init));
+  await click("Save");
+  expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/courses/python/classroom-code", expect.objectContaining({ body: '{"code":"abc123x"}' }));
+  expect(container.querySelector("header")!.textContent).toContain("Google Classroom code: abc123x");
+  expect(button("Edit code")).toBeDefined();
 });
