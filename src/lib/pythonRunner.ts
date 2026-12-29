@@ -3,7 +3,7 @@
  * The frame/worker CSP forbids network access. The authenticated parent fetches
  * only these fixed integrity-checked runtime assets, without cookies/referrer.
  */
-import { unpack } from "./pythonProject";
+import { unpack, type SourceFile } from "./pythonProject";
 
 const BASE = "https://cdn.jsdelivr.net/pyodide/v0.29.2/full/";
 const ASSETS = [
@@ -16,7 +16,9 @@ const ASSETS = [
 const setupTimeout = 45000, runTimeout = 8000, maxOutput = 24000;
 export type PythonRunMode = "run" | "check";
 export type PythonRunStatus = "ok" | "python-error" | "timeout" | "cancelled" | "unavailable";
-export type PythonRunResult = { status: PythonRunStatus; stdout: string; stderr: string; error?: string; truncated: boolean };
+export type PythonRunResult = { status: PythonRunStatus; stdout: string; stderr: string; error?: string; truncated: boolean;
+  /** Text files in the program's folder when it ended, and the names of any that are not text or are too long. */
+  files?: SourceFile[]; unreadableFiles?: string[] };
 export type PythonValidation = { code: string; mode: PythonRunMode; result: PythonRunResult };
 type Assets = {loader: string; asm: string; wasm: ArrayBuffer; stdlib: ArrayBuffer; lock: string};
 export type PythonPrompt = {
@@ -24,6 +26,8 @@ export type PythonPrompt = {
   stderr: string;
   remaining: number;
   replay: boolean;
+  /** Text files the program has saved so far. */
+  files?: SourceFile[];
   reply: (line: string | null) => void;
 };
 type Request = {
@@ -104,7 +108,7 @@ const DRIVER = String.raw`
       };
     };
     const out = stream(), err = stream();
-    let status = "ok", error;
+    let status = "ok", error, saved = {};
     try {
       const files = new Map([
         ["https://python-runtime.invalid/pyodide.asm.wasm", [data.wasm, "application/wasm"]],
@@ -139,10 +143,27 @@ const DRIVER = String.raw`
       python.setStdout({write:out.write});
       python.setStderr({write:err.write});
       report({type:"ready"});
+      const home = python.FS.cwd();
       for (const file of data.files) python.FS.writeFile(file.name, file.source);
-      const scope = python.toPy({__yanlearn_source:data.code, __modules:data.files.filter(f=>f.name.endsWith(".py")).map(f=>f.name)});
+      // The worker is thrown away after the run, so hand back what the program saved.
+      const savedFiles = () => {
+        const files = [], unreadableFiles = [];
+        for (const name of python.FS.readdir(home).slice(0, 60)) {
+          const path = home + "/" + name;
+          try {
+            const info = python.FS.stat(path);
+            if (!python.FS.isFile(info.mode)) continue;
+            if (info.size > 90000) throw new Error("Too long");
+            const source = new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(python.FS.readFile(path)).replace(/\r\n?/g, "\n");
+            if (source.length > 30000 || source.includes("\0")) throw new Error("Not a text tab");
+            files.push({name, source});
+          } catch { unreadableFiles.push(name); }
+        }
+        return {files, unreadableFiles};
+      };
+      const scope = python.toPy({__yanlearn_source:data.code, __modules:data.files.filter(f=>data.mode === "check" && f.name.endsWith(".py")).map(f=>f.name)});
       try {
-        python.runPython('import sys, os\nsys.path.insert(0, os.getcwd())\nfor filename in __modules:\n    with open(filename, encoding="utf-8") as source:\n        compile(source.read(), filename, "exec")', {globals:scope});
+        python.runPython('import sys, os\nsys.path.insert(0, os.getcwd())\nsys.dont_write_bytecode = True\nfor filename in __modules:\n    with open(filename, encoding="utf-8") as source:\n        compile(source.read(), filename, "exec")', {globals:scope});
         if (data.interactive) {
           const echo = answer => {
             out.write(new TextEncoder().encode(answer));
@@ -150,7 +171,7 @@ const DRIVER = String.raw`
           };
           scope.set("_get_line", suspend => {
             if (line < data.answers.length) return echo(data.answers[line++]);
-            report({type:"input", stdout:out.snapshot(), stderr:err.snapshot(), replay:!suspend});
+            report({type:"input", stdout:out.snapshot(), stderr:err.snapshot(), replay:!suspend, files:savedFiles().files});
             if (!suspend) return ""; // The frame discards this worker on receiving the request.
             return new Promise(resolve => {
               self.onmessage = event => {
@@ -164,20 +185,28 @@ const DRIVER = String.raw`
         }
         const value = await python.runPythonAsync(data.mode === "check"
           ? 'compile(__yanlearn_source, "<your code>", "exec")'
-          : 'exec(compile(__yanlearn_source, "<your code>", "exec"), {"__name__": "__main__", "__file__":"main.py"})',
+          // exit() and sys.exit() end a program normally; they are not mistakes in it.
+          : 'try:\n    exec(compile(__yanlearn_source, "<your code>", "exec"), {"__name__": "__main__", "__file__":"main.py"})\nexcept SystemExit as stopped:\n    if stopped.code is not None and not isinstance(stopped.code, int):\n        print(stopped.code, file=sys.stderr)',
           {globals:scope});
         value?.destroy?.();
       } catch (cause) {
         status = "python-error";
         const full = String(cause);
-        const first = full.indexOf('  File "<your code>"');
+        // Start at the student's own code, not at the engine's lines above it.
+        const first = full.search(/ {2}File "(?!\/lib\/|<exec>)/);
         error = (first >= 0 ? full.slice(first) : full).slice(0,2500);
-      } finally { scope.destroy(); }
+      }
+      try {
+        // Python writes out files left open when it exits; do the same before reading them.
+        python.runPython('import gc, io, sys\nfor item in gc.get_objects():\n    if isinstance(item, (io.TextIOWrapper, io.BufferedWriter)):\n        try:\n            item.flush()\n        except Exception:\n            pass', {globals:scope});
+      } catch {}
+      scope.destroy();
+      if (data.mode === "run") try { saved = savedFiles(); } catch {}
     } catch {
       status = "unavailable";
       error = "The Python engine could not start in this browser. Try reloading the page.";
     }
-    report({type:"result", result:{status,stdout:out.finish(),stderr:err.finish(),error,truncated}});
+    report({type:"result", result:{status,stdout:out.finish(),stderr:err.finish(),error,truncated,...saved}});
   };
 })();
 `;
@@ -234,6 +263,10 @@ addEventListener("message", function start(event) {
 });
 `;
 
+function isFileList(value: unknown): value is SourceFile[] {
+  return Array.isArray(value) && value.length <= 60
+    && value.every(f => typeof f?.name === "string" && typeof f.source === "string" && f.source.length <= 30000);
+}
 function isRunResult(value: unknown): value is PythonRunResult {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
@@ -241,7 +274,9 @@ function isRunResult(value: unknown): value is PythonRunResult {
     && typeof v.stdout === "string" && v.stdout.length <= maxOutput
     && typeof v.stderr === "string" && v.stderr.length <= maxOutput
     && (v.error === undefined || (typeof v.error === "string" && v.error.length <= maxOutput))
-    && typeof v.truncated === "boolean";
+    && typeof v.truncated === "boolean"
+    && (v.files === undefined || isFileList(v.files))
+    && (v.unreadableFiles === undefined || (Array.isArray(v.unreadableFiles) && v.unreadableFiles.length <= 60 && v.unreadableFiles.every(name => typeof name === "string")));
 }
 const result = (status: PythonRunStatus, error?: string): PythonRunResult =>
   ({status, stdout:"", stderr:"", truncated:false, ...(error ? {error} : {})});
@@ -308,7 +343,7 @@ export function createPythonRunner() {
             waiting = true;
             const replay = data.replay === true;
             let sent = false;
-            onInput({replay, stdout: data.stdout, stderr: data.stderr, remaining: remaining - 1, reply(line) {
+            onInput({replay, ...(isFileList(data.files) ? {files: data.files} : {}), stdout: data.stdout, stderr: data.stderr, remaining: remaining - 1, reply(line) {
               if (finished || sent || !waiting) return;
               sent = true;
               waiting = false;
