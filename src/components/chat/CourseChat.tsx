@@ -11,8 +11,11 @@ import {
   groupChatMessages,
   mergeChatMessages,
   olderCursor,
+  privateCommand,
+  readPrivateCommand,
   ruleMessageOf,
   shownAuthorName,
+  startsCommand,
   validateChatBody,
   type ChatBadge,
   type ChatMessage,
@@ -137,6 +140,8 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState("");
+  const [toTutor, setToTutor] = useState(false);
+  const [menuClosed, setMenuClosed] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -302,11 +307,20 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
     if (scroller.scrollTop < PINNED_SLACK_PX) void loadOlder();
   };
 
-  const remaining = chatMaxLength - draft.trim().length;
-  const canSend = !busy && draft.trim().length > 0 && remaining >= 0;
+  const command = readPrivateCommand(draft);
+  const remaining = chatMaxLength - command.body.trim().length;
+  const canSend = !busy && command.body.trim().length > 0 && remaining >= 0;
+  // A tutor's private messages are answers, so only the reply decides for them.
+  const mayWriteTutor = viewer !== null && viewer.role !== "tutor";
+  const isPrivate = Boolean(replyTo?.privateWith) || (mayWriteTutor && (toTutor || command.isPrivate));
+  const showCommands = mayWriteTutor && !menuClosed && startsCommand(draft);
+  const pickCommand = () => {
+    setDraft(`${privateCommand} `);
+    inputRef.current?.focus();
+  };
 
   const send = async () => {
-    const checked = validateChatBody(draft);
+    const checked = validateChatBody(command.body);
     if (busy) return;
     if (!checked.ok) {
       if (draft.trim()) setNotice(checked.error);
@@ -317,7 +331,12 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
     try {
       const data = await request<{ message: ChatMessage }>(`/api/chat/${courseId}/messages`, {
         method: "POST",
-        body: JSON.stringify({ body: checked.body, replyToId: replyTo?.id ?? null }),
+        body: JSON.stringify({
+          // A tutor's text goes as typed: the server answers a command it cannot carry out.
+          body: mayWriteTutor ? checked.body : draft,
+          replyToId: replyTo?.id ?? null,
+          ...(isPrivate ? { private: true } : {}),
+        }),
       });
       pinnedRef.current = true;
       markedRef.current = data.message.id;
@@ -412,7 +431,12 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
   };
 
   const onComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (showCommands && !event.shiftKey && !event.nativeEvent.isComposing && (event.key === "Enter" || event.key === "Tab")) {
+      event.preventDefault();
+      pickCommand();
+    } else if (showCommands && event.key === "Escape") {
+      setMenuClosed(true);
+    } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send();
     } else if (event.key === "Escape" && replyTo) {
@@ -607,6 +631,11 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
                           <time dateTime={first.createdAt} className="text-xs text-[var(--muted)]">
                             {timeLabel(first.createdAt, locale)}
                           </time>
+                          {first.privateWith ? (
+                            <span className="rounded-full bg-violet-500/15 px-1.5 py-0.5 text-xs font-semibold leading-none text-violet-700 dark:text-violet-300">
+                              {first.privateWith.id === viewer.id ? t("Private with the tutor") : t("Private with {name}", { name: first.privateWith.name })}
+                            </span>
+                          ) : null}
                         </p>
                         {run.messages.map((message) => (
                           <div
@@ -661,19 +690,64 @@ function ChatRoom({ courseId, variant = "page", onActivity }: CourseChatProps) {
               </button>
             </p>
           ) : null}
-          <div className="flex items-end gap-2">
+          {mayWriteTutor ? (
+            <div role="group" aria-label={t("Send to")} className="mb-2 flex flex-wrap items-center gap-1 text-xs">
+              <span className="mr-1 text-[var(--muted)]">{t("Send to")}</span>
+              {[false, true].map((tutor) => (
+                <button
+                  key={String(tutor)}
+                  type="button"
+                  aria-pressed={isPrivate === tutor}
+                  disabled={Boolean(replyTo?.privateWith) || command.isPrivate}
+                  onClick={() => {
+                    setToTutor(tutor);
+                    inputRef.current?.focus();
+                  }}
+                  className={`rounded-full border border-[var(--border)] px-2.5 py-1 font-semibold text-[var(--muted)] transition aria-pressed:text-white ${
+                    tutor ? "aria-pressed:border-violet-600 aria-pressed:bg-violet-600" : "aria-pressed:border-sky-700 aria-pressed:bg-sky-700"
+                  }`}
+                >
+                  {tutor ? t("Tutor only") : t("Everyone")}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {isPrivate ? (
+            <p className="mb-2 text-xs text-violet-700 dark:text-violet-300">
+              {mayWriteTutor
+                ? t("Private: only you and the course's tutor and co-tutor can read this.")
+                : t("Private: only {name} and the course's tutor and co-tutor can read this.", { name: replyTo?.privateWith?.name ?? "" })}
+            </p>
+          ) : null}
+          <div className="relative flex items-end gap-2">
+            {showCommands ? (
+              <div className="absolute bottom-full left-0 right-0 z-20 mb-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg">
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={pickCommand}
+                  className="block w-full rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-left text-sm"
+                >
+                  <span className="font-semibold">{privateCommand}</span>{" "}
+                  <span className="text-xs text-[var(--muted)]">{t("Send a private message to the tutor")}</span>
+                </button>
+              </div>
+            ) : null}
             <textarea
               ref={inputRef}
               aria-label={t("Message")}
-              placeholder={t("Message the class")}
+              placeholder={!isPrivate ? t("Message the class") : mayWriteTutor ? t("Message the tutor") : t("Reply privately")}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
+                setMenuClosed(false);
                 if (notice) setNotice("");
               }}
               onKeyDown={onComposerKey}
               rows={Math.min(6, Math.max(1, draft.split("\n").length))}
-              className="min-h-10 flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--foreground)]"
+              className={`min-h-10 min-w-0 flex-1 resize-none rounded-xl border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--muted)] ${
+                isPrivate ? "border-violet-500 focus:border-violet-600" : "border-[var(--border)] focus:border-[var(--foreground)]"
+              }`}
             />
             <button
               type="button"
