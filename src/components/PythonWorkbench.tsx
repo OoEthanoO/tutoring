@@ -192,14 +192,14 @@ export default function PythonWorkbench({
         <button type="button" disabled={disabled} className="rounded bg-emerald-700 px-3 py-2" onClick={addFile}>Create</button>
       </div>}
       <PythonSource filename={file.name} value={file.source} limit={maxLength-code.length+file.source.length} disabled={disabled}
-        onEdit={source=>update(pack(files.map(f=>f===file?{...f,source}:f)))} run={()=>void execute("run")} warn={setWarning} autoFocus={autoFocus}/>
+        onEdit={source=>update(pack(files.map(f=>f===file?{...f,source}:f)))} run={()=>void execute("run")} warn={setWarning} autoFocus={autoFocus} files={pythonFiles}/>
       <div className="flex justify-between gap-2 px-3 py-2 text-xs text-slate-300">
         <span>Python 3 · {code.length.toLocaleString("en-US")} / 30,000</span>
         <a className="underline" download={file.name} href={"data:text/plain;charset=utf-8,"+encodeURIComponent(file.source)}>Download file</a>
       </div>
     </div>
     {warning && <p role="alert" className="text-sm text-red-600">{warning}</p>}
-    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py, or restarts it. Alt+C (Mac: Option+C) copies all the Python code.</p>
+    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents, or accepts a suggestion when a list is open. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py, or restarts it. Alt+C (Mac: Option+C) copies all the Python code.</p>
     <p role="status" className={copied ? "text-xs font-semibold" : "sr-only"}>{copied}</p>
     </div>
     <div className="min-w-0 space-y-3">

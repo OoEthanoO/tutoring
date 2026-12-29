@@ -1,18 +1,21 @@
 "use client";
 import {useEffect, useRef} from "react";
 import {EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection} from "@codemirror/view";
-import {Annotation, Compartment, EditorState} from "@codemirror/state";
+import {Annotation, Compartment, EditorState, Prec} from "@codemirror/state";
 import {defaultKeymap, historyKeymap, history, indentWithTab} from "@codemirror/commands";
 import {bracketMatching, indentUnit} from "@codemirror/language";
-import {autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap} from "@codemirror/autocomplete";
-import {python} from "@codemirror/lang-python";
+import {acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext} from "@codemirror/autocomplete";
+import {python, pythonLanguage} from "@codemirror/lang-python";
 import {oneDark} from "@codemirror/theme-one-dark";
 import {canAutoFocus} from "@/lib/autoFocus";
-import {divider, hidesDivider} from "@/lib/pythonProject";
+import {completeMember} from "@/lib/pythonComplete";
+import {divider, hidesDivider, type SourceFile} from "@/lib/pythonProject";
 
-type Props={value:string; filename:string; limit:number; disabled:boolean; onEdit:(s:string)=>void; run:()=>void; warn:(s:string)=>void; autoFocus?:boolean};
+type Props={value:string; filename:string; limit:number; disabled:boolean; onEdit:(s:string)=>void; run:()=>void; warn:(s:string)=>void; autoFocus?:boolean; files?:readonly SourceFile[]};
 /** Marks text put in by the page (a file the program saved, a loaded draft), which is not an edit to report back. */
 const fromPage=Annotation.define<boolean>();
+/** Tab takes the highlighted suggestion and Enter always starts a new line. With no list open, Tab indents. */
+const suggestionKeys=Prec.highest(keymap.of([{key:"Tab",run:acceptCompletion},...completionKeymap.filter(k=>k.key!=="Enter")]));
 const access=(disabled:boolean)=>[EditorState.readOnly.of(disabled), EditorView.editable.of(!disabled)];
 export default function PythonSource(props:Props) {
   const host=useRef<HTMLDivElement>(null);
@@ -32,8 +35,11 @@ export default function PythonSource(props:Props) {
         EditorView.contentAttributes.of({"aria-label":"Python editor • "+filename,spellcheck:"false",autocorrect:"off",autocapitalize:"off"}),
         editing.current.of(access(current.current.disabled)),
         EditorState.tabSize.of(4), indentUnit.of("    "),
-        ...(filename.endsWith(".py")?[python(),bracketMatching(),closeBrackets(),autocompletion()]:[]),
-        keymap.of([{key:"Mod-Enter",run:runMain},{key:"Ctrl-Enter",run:runMain},...closeBracketsKeymap,...completionKeymap,indentWithTab,...defaultKeymap,...historyKeymap]),
+        ...(filename.endsWith(".py")?[python(),bracketMatching(),closeBrackets(),
+          // No waiting period: a quick Tab after the list opens must accept, not indent.
+          autocompletion({defaultKeymap:false,interactionDelay:0}),suggestionKeys,
+          pythonLanguage.data.of({autocomplete:(context:CompletionContext)=>completeMember(context,current.current.files)})]:[]),
+        keymap.of([{key:"Mod-Enter",run:runMain},{key:"Ctrl-Enter",run:runMain},...closeBracketsKeymap,indentWithTab,...defaultKeymap,...historyKeymap]),
         oneDark,EditorView.theme({
           "&":{fontSize:"clamp(15px,1.2vw,18px)",backgroundColor:"#141c29"},
           ".cm-scroller":{overflow:"auto",maxHeight:"65dvh",fontFamily:"ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",lineHeight:"1.65"},
