@@ -68,6 +68,14 @@ describe("Python workbench", () => {
     expect(container.textContent).toContain("Finished with no Python errors.");
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({code:"print(57) \n# %% file: tasks.txt\nStudy\n\n# %% file: notes.txt\nHi"}));
   });
+  it("copies all the Python code with Alt+C and leaves other files out", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    await mount("import helpers\n# %% file: notes.txt\nsecret\n# %% file: helpers.py\nx = 1");
+    await act(async () => { container.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ç", code: "KeyC", altKey: true, bubbles: true, cancelable: true })); });
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("# File: helpers.py\nx = 1\n# File: main.py\nimport helpers\n");
+    expect(container.textContent).toContain("Python code copied.");
+  });
   it("starts interactively, waits for a line, then validates only after completion", async () => {
     await mount('t = int(input("enter a number: "))\nprint("you inputted", t)');
     const reply = vi.fn();

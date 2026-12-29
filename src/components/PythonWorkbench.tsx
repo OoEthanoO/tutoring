@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
 import { canAutoFocus } from "@/lib/autoFocus";
-import { mergeSaved, pack, unpack, validFilename, type SourceFile } from "@/lib/pythonProject";
+import { mergeSaved, pack, pythonToCopy, unpack, validFilename, type SourceFile } from "@/lib/pythonProject";
 
 const field = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2";
 const button = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -31,6 +31,7 @@ export default function PythonWorkbench({
   const [filename,setFilename] = useState("");
   const [warning,setWarning] = useState("");
   const files = (() => { try { return unpack(code); } catch { return [{name:"main.py",source:code}]; } })();
+  const pythonFiles = files.filter(f => f.name.endsWith(".py"));
   const file = files.find(f=>f.name===tab) ?? files[0];
   function addFile() {
     const name = filename.trim();
@@ -40,6 +41,23 @@ export default function PythonWorkbench({
     const next=pack([...files,{name,source:""}]);
     if(next.length>maxLength) {setWarning("Project is too long.");return;}
     update(next);setTab(name);setFilename("");setAdding(false);
+  }
+  const [copied, setCopied] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  /** Copies every .py file, whichever tab is open; other files are left out. */
+  async function copyCode() {
+    const text = pythonToCopy(code);
+    if (!text.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(t("Python code copied."));
+    } catch {
+      setCopied(t("The browser did not allow copying."));
+    }
   }
   const [stdin, setStdin] = useState("");
   const [phase, setPhase] = useState<"loading" | "running" | null>(null);
@@ -132,7 +150,14 @@ export default function PythonWorkbench({
     onValidationChange?.({ code: current, mode, result });
   }
 
-  return <section ref={section} className="@container min-w-0" aria-label={t("Python editor")}
+  return <section ref={section} className="@container min-w-0 outline-none" aria-label={t("Python editor")} tabIndex={-1}
+    onKeyDownCapture={e => {
+      // By position on the keyboard: Option+C types another character on a Mac.
+      if (e.code !== "KeyC" || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) void copyCode();
+    }}
     onKeyDown={e => {
       if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.defaultPrevented) return;
       e.preventDefault();
@@ -147,6 +172,8 @@ export default function PythonWorkbench({
           disabled={disabled || !!phase || !files[0].source.trim()} onClick={() => void execute("run")}>{t("Run Python")}</button>
         <button type="button" className={button} disabled={disabled || !!phase || !files[0].source.trim()}
           onClick={() => void execute("check")}>{t("Check syntax")}</button>
+        <button type="button" className={button} disabled={!pythonFiles.some(f => f.source.trim())} title="Alt+C (Mac: Option+C)" aria-keyshortcuts="Alt+C"
+          onClick={() => void copyCode()}>{t("Copy code")}</button>
         {phase && <button type="button" className={button} onClick={() => instance.current?.cancel()}>{t("Stop execution")}</button>}
       </div>
     </div>
@@ -172,7 +199,8 @@ export default function PythonWorkbench({
       </div>
     </div>
     {warning && <p role="alert" className="text-sm text-red-600">{warning}</p>}
-    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py, or restarts it.</p>
+    <p id={id + "-help"} className="text-xs text-[var(--muted)]">Tab indents. Esc then Tab leaves the editor. Ctrl/⌘+Enter runs main.py, or restarts it. Alt+C (Mac: Option+C) copies all the Python code.</p>
+    <p role="status" className={copied ? "text-xs font-semibold" : "sr-only"}>{copied}</p>
     </div>
     <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center gap-2">
