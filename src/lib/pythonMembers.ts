@@ -1,0 +1,38 @@
+// Made by asking Python itself what each module and type has. The first letter of each name is its
+// kind: f function, c class, m module, v value.
+export const moduleMembers: Record<string, string> = {
+  math: "facos facosh fasin fasinh fatan fatan2 fatanh fcbrt fceil fcomb fcopysign fcos fcosh fdegrees fdist ve ferf ferfc fexp fexp2 fexpm1 ffabs ffactorial ffloor ffmod ffrexp ffsum fgamma fgcd fhypot vinf fisclose fisfinite fisinf fisnan fisqrt flcm fldexp flgamma flog flog10 flog1p flog2 fmodf vnan fnextafter fperm vpi fpow fprod fradians fremainder fsin fsinh fsqrt fsumprod ftan ftanh vtau ftrunc fulp",
+  random: "fbetavariate fbinomialvariate fchoice fchoices fexpovariate fgammavariate fgauss fgetrandbits fgetstate flognormvariate fnormalvariate fparetovariate frandbytes frandint cRandom frandom frandrange fsample fseed fsetstate fshuffle cSystemRandom ftriangular funiform fvonmisesvariate fweibullvariate",
+  string: "vascii_letters vascii_lowercase vascii_uppercase fcapwords vdigits cFormatter vhexdigits voctdigits vprintable vpunctuation cTemplate vwhitespace",
+  time: "valtzone fasctime fctime vdaylight fget_clock_info fgmtime flocaltime fmktime fmonotonic fmonotonic_ns fperf_counter fperf_counter_ns fprocess_time fprocess_time_ns fsleep fstrftime fstrptime cstruct_time fthread_time fthread_time_ns ftime ftime_ns vtimezone vtzname",
+  datetime: "cdate cdatetime vMAXYEAR vMINYEAR ctime ctimedelta ctimezone ctzinfo vUTC",
+  json: "fdump fdumps cJSONDecodeError cJSONDecoder cJSONEncoder fload floads",
+  csv: "cDialect cDictReader cDictWriter cError cexcel cexcel_tab ffield_size_limit fget_dialect flist_dialects vQUOTE_ALL vQUOTE_MINIMAL vQUOTE_NONE vQUOTE_NONNUMERIC vQUOTE_NOTNULL vQUOTE_STRINGS freader fregister_dialect cSniffer cunix_dialect funregister_dialect fwriter",
+  os: "fchdir fcpu_count vcurdir venviron fgetcwd fgetenv vlinesep flistdir fmakedirs fmkdir mpath fremove fremovedirs frename freplace frmdir fscandir vsep fstat fwalk",
+  sys: "vargv vbyteorder fexit vfloat_info fgetrecursionlimit fgetsizeof vmaxsize vmodules vpath vplatform fsetrecursionlimit vstderr vstdin vstdout vversion vversion_info",
+  re: "vA vASCII fcompile vDOTALL cerror fescape ffindall ffinditer ffullmatch vI vIGNORECASE vL vLOCALE vM fmatch cMatch vMULTILINE vNOFLAG cPattern fpurge cRegexFlag vS fsearch fsplit fsub fsubn ftemplate vU vUNICODE vVERBOSE vX",
+  statistics: "fcorrelation fcovariance ffmean fgeometric_mean fharmonic_mean flinear_regression fmean fmedian fmedian_grouped fmedian_high fmedian_low fmode fmultimode cNormalDist fpstdev fpvariance fquantiles cStatisticsError fstdev fvariance",
+  collections: "cChainMap cCounter cdefaultdict cdeque fnamedtuple cOrderedDict cUserDict cUserList cUserString",
+  itertools: "caccumulate cbatched cchain ccombinations ccombinations_with_replacement ccompress ccount ccycle cdropwhile cfilterfalse cgroupby cislice cpairwise cpermutations cproduct crepeat cstarmap ctakewhile ftee czip_longest",
+  functools: "fcache ccached_property fcmp_to_key flru_cache cpartial cpartialmethod freduce fsingledispatch csingledispatchmethod ftotal_ordering fupdate_wrapper vWRAPPER_ASSIGNMENTS vWRAPPER_UPDATES fwraps",
+  copy: "fcopy fdeepcopy cError",
+  calendar: "vAPRIL vAUGUST fcalendar cCalendar cDay vday_abbr vday_name vDECEMBER vFEBRUARY ffirstweekday vFRIDAY cHTMLCalendar cIllegalMonthError cIllegalWeekdayError fisleap vJANUARY vJULY vJUNE fleapdays cLocaleHTMLCalendar cLocaleTextCalendar vMARCH vMAY vMONDAY fmonth cMonth vmonth_abbr vmonth_name fmonthcalendar fmonthrange vNOVEMBER vOCTOBER fprcal fprmonth vSATURDAY vSEPTEMBER fsetfirstweekday vSUNDAY cTextCalendar vTHURSDAY ftimegm vTUESDAY vWEDNESDAY fweekday fweekheader",
+  textwrap: "fdedent ffill findent fshorten cTextWrapper fwrap",
+};
+export const typeMembers: Record<string, string> = {
+  str: "fcapitalize fcasefold fcenter fcount fencode fendswith fexpandtabs ffind fformat fformat_map findex fisalnum fisalpha fisascii fisdecimal fisdigit fisidentifier fislower fisnumeric fisprintable fisspace fistitle fisupper fjoin fljust flower flstrip fmaketrans fpartition fremoveprefix fremovesuffix freplace frfind frindex frjust frpartition frsplit frstrip fsplit fsplitlines fstartswith fstrip fswapcase ftitle ftranslate fupper fzfill",
+  list: "fappend fclear fcopy fcount fextend findex finsert fpop fremove freverse fsort",
+  dict: "fclear fcopy ffromkeys fget fitems fkeys fpop fpopitem fsetdefault fupdate fvalues",
+  set: "fadd fclear fcopy fdifference fdifference_update fdiscard fintersection fintersection_update fisdisjoint fissubset fissuperset fpop fremove fsymmetric_difference fsymmetric_difference_update funion fupdate",
+  tuple: "fcount findex",
+  int: "fas_integer_ratio fbit_count fbit_length fconjugate vdenominator ffrom_bytes vimag fis_integer vnumerator vreal fto_bytes",
+  float: "fas_integer_ratio fconjugate ffromhex fhex vimag fis_integer vreal",
+  file: "fclose vclosed vencoding fflush vmode vname fread freadable freadline freadlines fseek fseekable ftell ftruncate fwritable fwrite fwritelines",
+  datetime: "fastimezone fcombine fctime fdate vday fdst vfold ffromisocalendar ffromisoformat ffromordinal ffromtimestamp vhour fisocalendar fisoformat fisoweekday vmax vmicrosecond vmin vminute vmonth fnow freplace vresolution vsecond fstrftime fstrptime ftime ftimestamp ftimetuple ftimetz ftoday ftoordinal vtzinfo ftzname futcfromtimestamp futcnow futcoffset futctimetuple fweekday vyear",
+  date: "fctime vday ffromisocalendar ffromisoformat ffromordinal ffromtimestamp fisocalendar fisoformat fisoweekday vmax vmin vmonth freplace vresolution fstrftime ftimetuple ftoday ftoordinal fweekday vyear",
+  timedelta: "vdays vmax vmicroseconds vmin vresolution vseconds ftotal_seconds",
+  Counter: "fclear fcopy felements ffromkeys fget fitems fkeys fmost_common fpop fpopitem fsetdefault fsubtract ftotal fupdate fvalues",
+  defaultdict: "fclear fcopy vdefault_factory ffromkeys fget fitems fkeys fpop fpopitem fsetdefault fupdate fvalues",
+  deque: "fappend fappendleft fclear fcopy fcount fextend fextendleft findex finsert vmaxlen fpop fpopleft fremove freverse frotate",
+  path: "fabspath valtsep fbasename fcommonpath fcommonprefix vcurdir vdefpath vdevnull fdirname fexists fexpanduser fexpandvars vextsep fgetatime fgetctime fgetmtime fgetsize fisabs fisdir fisfile fisjunction fislink fismount fjoin flexists fnormcase fnormpath vpardir vpathsep frealpath frelpath fsamefile fsameopenfile fsamestat vsep fsplit fsplitdrive fsplitext fsplitroot vsupports_unicode_filenames",
+};
