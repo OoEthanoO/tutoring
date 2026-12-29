@@ -31,6 +31,7 @@ vi.mock("livekit-client", () => ({
   RoomEvent: { DataReceived: "data", Disconnected: "disconnect" },
 }));
 
+let chat: { messages: { id: string; kind: string; author: { id: string }; createdAt: string; deleted: boolean }[]; lastReadAt: string };
 let container: HTMLDivElement, root: Root;
 let fixture: { staff: boolean; currentExerciseId: string | null; recording?: boolean; recordingStartsAt?: string | null };
 const buttons = () => Array.from(container.querySelectorAll("button"));
@@ -45,7 +46,10 @@ const refresh = () => act(async () => { await live.refresh?.(); });
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture = { staff: true, currentExerciseId: null };
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.includes("/token")
+  chat = { messages: [], lastReadAt: "2026-12-20T20:00:00Z" };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.startsWith("/api/chat/")
+    ? { viewer: { id: "me" }, cursor: "2026-12-20T20:00:00Z", ...chat }
+    : url.includes("/token")
     ? { url: "wss://rooms.example.test", token: "mock", roomKey: "main" }
     : { window: "open", courseId: "python", courseTitle: "Intermediate Python", classTitle: "Tuples",
         startsAt: "2026-12-20T20:00:00Z", roomKey: "main", ...fixture })));
@@ -171,6 +175,26 @@ it("opens a new student exercise once and notifies without replacing another pan
   expect(button("Class exercises")?.textContent).toContain("New exercise");
   await click("Class exercises");
   expect(button("Class exercises")?.textContent).not.toContain("New exercise");
+});
+
+it("counts new chat messages on the Chat button while another panel is open", async () => {
+  await join(false);
+  await click("Class exercises");
+  const badge = () => button("Chat")?.textContent;
+  const said = (id: string, author: string, minute: string, kind = "message") =>
+    ({ id, kind, author: { id: author }, createdAt: `2026-12-20T20:${minute}:00Z`, deleted: false });
+  const nudge = () => act(async () => { window.dispatchEvent(new CustomEvent("yl-chat-refresh", { detail: { courseId: "python" } })); });
+  expect(badge()).toBe("Chat");
+  chat.messages = [said("a", "ann", "01"), said("b", "me", "02"), said("c", "bot", "03", "system"), said("d", "bo", "04")];
+  await nudge();
+  expect(badge()).toBe("Chat2");
+  expect(button("Class exercises")?.getAttribute("aria-expanded")).toBe("true");
+  await click("Chat");
+  expect(badge()).toBe("Chat");
+  chat.lastReadAt = "2026-12-20T20:05:00Z";
+  await act(async () => { window.dispatchEvent(new CustomEvent("yl-chat-unread")); });
+  await click("Class exercises");
+  expect(badge()).toBe("Chat");
 });
 
 it("offers staff a pause only while they share, and says when it is paused", async () => {
