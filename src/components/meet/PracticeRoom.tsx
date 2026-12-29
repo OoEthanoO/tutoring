@@ -10,6 +10,7 @@ import { useSharePause } from "@/components/meet/sharePause";
 import { RoomAudio, Stage, useRoomMedia, type StageBoard } from "@/components/meet/roomMedia";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import CameraButton from "@/components/meet/CameraButton";
+import MicLevel from "@/components/meet/MicLevel";
 
 /**
  * /meet/test: a practice class room. Anyone signed in can check, before a real class,
@@ -67,7 +68,6 @@ export default function PracticeRoom() {
   const [exercisesVisited, setExercisesVisited] = useState(false);
   const [notice, setNotice] = useState("");
   const [room, setRoom] = useState<Room | null>(null);
-  const [level, setLevel] = useState(0);
   const [recording, setRecording] = useState<Recording>("idle");
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [recordingNotice, setRecordingNotice] = useState("");
@@ -82,8 +82,6 @@ export default function PracticeRoom() {
   const local = room?.localParticipant ?? null;
   const micOn = local?.isMicrophoneEnabled ?? false;
   const otherDevices = room ? room.remoteParticipants.size : 0;
-  // The last reading stays in `level` after the microphone is turned off; show nothing then.
-  const shownLevel = micOn ? level : 0;
 
   const connect = useCallback(async () => {
     setStatus((current) => (current === "connected" ? "reconnecting" : "connecting"));
@@ -143,31 +141,6 @@ export default function PracticeRoom() {
     },
     []
   );
-
-  // The microphone's loudness, for the bar under the controls.
-  const micTrack = local?.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null;
-  useEffect(() => {
-    if (!micOn || !micTrack) return;
-    const context = new AudioContext();
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 512;
-    context.createMediaStreamSource(new MediaStream([micTrack])).connect(analyser);
-    const samples = new Float32Array(analyser.fftSize);
-    let frame = 0;
-    const tick = () => {
-      analyser.getFloatTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) sum += sample * sample;
-      // Root mean square, scaled so ordinary speech fills most of the bar.
-      setLevel(Math.min(1, Math.sqrt(sum / samples.length) * 6));
-      frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => {
-      cancelAnimationFrame(frame);
-      void context.close().catch(() => undefined);
-    };
-  }, [micOn, micTrack]);
 
   const attempt = async (action: () => Promise<unknown>, failure: string) => {
     setNotice("");
@@ -433,16 +406,7 @@ export default function PracticeRoom() {
         <button type="button" className={micOn ? active : idle} onClick={toggleMic}>
           {micOn ? t("Mute") : t("Unmute")}
         </button>
-        <div
-          className="h-2 w-24 overflow-hidden rounded-full bg-neutral-800"
-          role="meter"
-          aria-label={t("Microphone level")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(shownLevel * 100)}
-        >
-          <div className="h-full bg-emerald-400 transition-[width] duration-75" style={{ width: `${Math.round(shownLevel * 100)}%` }} />
-        </div>
+        <MicLevel participant={local} />
         <button type="button" className={idle} onClick={() => void recordSample()} disabled={!local || recording !== "idle"}>
           {recording === "recording" ? t("Recording… speak now") : t("Record 5 seconds")}
         </button>

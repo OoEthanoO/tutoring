@@ -19,6 +19,8 @@ import { boardColours, boardWidths, maxBoardPages } from "@/lib/whiteboard";
 import { maxBreakoutRooms } from "@/lib/breakoutRooms";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import CameraButton from "@/components/meet/CameraButton";
+import MicLevel from "@/components/meet/MicLevel";
+import ClassroomCode from "@/components/ClassroomCode";
 
 /**
  * A class that meets on the website. Everyone hears the class, sees what the
@@ -53,6 +55,7 @@ type Info = {
   recordingStartsAt?: string | null;
   students?: Student[];
   currentExerciseId?: string | null;
+  classroomCode?: string | null;
 };
 
 type Status = "idle" | "connecting" | "connected" | "reconnecting";
@@ -502,6 +505,12 @@ export default function MeetRoom({ classId }: { classId: string }) {
             {info.courseTitle} · {roomLabel(roomKey, t)}
           </p>
         </div>
+        <ClassroomCode
+          courseId={info.courseId}
+          code={info.classroomCode ?? null}
+          canEdit={staff}
+          onSaved={(classroomCode) => setInfo((current) => (current ? { ...current, classroomCode } : current))}
+        />
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           {status !== "connected" ? (
             <span className="rounded bg-amber-500/20 px-2 py-1 text-amber-200">
@@ -796,6 +805,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
             {!canSpeak ? t("Microphone off (Zen mode)") : local?.isMicrophoneEnabled ? t("Mute") : t("Unmute")}
           </button>
         )}
+        {canSpeak && !discreet ? <MicLevel participant={local} /> : null}
         {staff ? (
           <>
             {!companion ? (
