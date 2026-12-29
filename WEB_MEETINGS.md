@@ -137,6 +137,20 @@ holds only the still while paused, so a reconnection cannot send the live screen
 **Resume sharing** puts the live track back without the browser's picker. Pausing
 does not affect the microphone, camera, whiteboard or recording.
 
+## Google Classroom code
+
+Tutors and management can give a website course a Google Classroom code, in My
+classes or at the top of the class room (`ClassroomCode.tsx`,
+`api/courses/[courseId]/classroom-code`). Everyone in the class sees it there with
+a copy button, within seconds of a change; saving it empty removes it. A pasted
+invite link works too. It lives in `course_classroom_codes`, not on `courses`,
+because anyone who has the code can join. Apply
+`20261229120000_course_classroom_codes.sql` before deployment. Without it classes
+run as before, but no code can be loaded or saved.
+
+The class room also has the practice room's microphone level bar
+(`meet/MicLevel.tsx`) beside Mute, for anyone who may speak.
+
 ## Practice room
 
 `/meet/test` (linked from My classes and Help) lets anyone signed in try the class
