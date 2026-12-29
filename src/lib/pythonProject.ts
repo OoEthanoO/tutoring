@@ -32,6 +32,16 @@ export function mergeSaved(code: string, saved: SourceFile[], maxLength = 30000)
   }
   return {code: pack(files), skipped};
 }
+/**
+ * The project's Python as one text to paste elsewhere: modules first and main.py last, each under
+ * a "# File:" line. A lone main.py is copied as it is. Text and data files are never included.
+ */
+export function pythonToCopy(code: string): string {
+  const [main,...rest] = unpack(code);
+  const modules = rest.filter(f => f.name.endsWith(".py"));
+  if (!modules.length) return main.source;
+  return [...modules,main].map(({name,source}) => "# File: " + name + "\n" + source.trim() + "\n").join("");
+}
 export function pack(files: SourceFile[]) {
   return files.map(({name,source},index) => index ? divider + name + "\n" + source : source).join("");
 }
