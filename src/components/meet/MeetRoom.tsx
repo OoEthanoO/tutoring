@@ -11,6 +11,8 @@ import { isSafari, screenShareCaptureOptions, screenSharePublishOptions } from "
 import { RoomAudio, Stage, useRoomMedia } from "@/components/meet/roomMedia";
 import { useSharePause } from "@/components/meet/sharePause";
 import { useBoard } from "@/components/meet/useBoard";
+import { useChatUnread } from "@/components/meet/useChatUnread";
+import { unreadLabel } from "@/lib/courseChat";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { nudgeTopic } from "@/lib/meetRules";
 import { boardColours, boardWidths, maxBoardPages } from "@/lib/whiteboard";
@@ -231,6 +233,7 @@ export default function MeetRoom({ classId }: { classId: string }) {
     };
   }, []);
 
+  const chatUnread = useChatUnread(joined ? info?.courseId ?? "" : "", panel === "chat");
   useLiveRefresh(refresh, { intervalMs: joined ? 3000 : 15000 });
 
   // useLiveRefresh rests while the tab is hidden, but the server starts the recording when a
@@ -848,10 +851,18 @@ export default function MeetRoom({ classId }: { classId: string }) {
         >
           {t("People ({count})", { count: media.people.length })}
         </button>
-        <button type="button" className={panel === "chat" ? active : idle} aria-expanded={panel === "chat"}
+        <button type="button" className={panel === "chat" ? active : idle} aria-label={t("Chat")} aria-expanded={panel === "chat"}
           aria-controls={panel === "chat" ? "meeting-panel" : undefined} onClick={() => togglePanel("chat")}>
           {t("Chat")}
+          {chatUnread ? (
+            <span aria-hidden="true" className="ml-1.5 inline-block min-w-5 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-xs font-semibold leading-none text-white">
+              {unreadLabel(chatUnread)}
+            </span>
+          ) : null}
         </button>
+        <span role="status" className="sr-only">
+          {chatUnread ? chatUnread === 1 ? t("1 new message") : t("{count} new messages", { count: unreadLabel(chatUnread) }) : ""}
+        </span>
         <button type="button" className={panel === "exercises" ? active : idle} aria-label={t("Class exercises")}
           aria-expanded={panel === "exercises"} aria-controls={exercisesVisited ? "meeting-exercises-panel" : undefined}
           onClick={() => togglePanel("exercises")}>

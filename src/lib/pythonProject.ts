@@ -1,6 +1,6 @@
 // Keep submissions readable by Recorder and preserve exact UTF-16 offsets for comments.
 export type SourceFile = {name: string; source: string};
-export const validFilename = (name: string) => /^[A-Za-z_]\w{0,39}\.(py|txt|csv|json)$/.test(name);
+export const validFilename = (name: string) => /^\w[\w-]{0,39}\.(py|txt|csv|json|md|log)$/.test(name);
 export const divider = "\n# %% file: ";
 export function unpack(code: string): SourceFile[] {
   const [main,...rest] = code.split(divider);
@@ -13,6 +13,24 @@ export function unpack(code: string): SourceFile[] {
     files.push({name,source:part.slice(end+1)});
   }
   return files;
+}
+/** Whether a file's text would be mistaken for the start of another file once packed. */
+export const hidesDivider = (source: string) => ("\n" + source).includes(divider);
+/**
+ * Puts the files a program left behind back into its project, so they show as tabs and the
+ * next run starts with them. A file that cannot be a tab is named in `skipped`, not lost quietly.
+ */
+export function mergeSaved(code: string, saved: SourceFile[], maxLength = 30000): {code: string; skipped: string[]} {
+  let files = unpack(code);
+  const skipped: string[] = [];
+  for (const {name,source} of saved) {
+    const index = files.findIndex(f => f.name === name);
+    if (index >= 0 && files[index].source === source) continue;
+    const next = index < 0 ? [...files,{name,source}] : files.map((f,i) => i === index ? {name,source} : f);
+    if (index === 0 || name === "main.py" || !validFilename(name) || hidesDivider(source) || next.length > 10 || pack(next).length > maxLength) skipped.push(name);
+    else files = next;
+  }
+  return {code: pack(files), skipped};
 }
 export function pack(files: SourceFile[]) {
   return files.map(({name,source},index) => index ? divider + name + "\n" + source : source).join("");

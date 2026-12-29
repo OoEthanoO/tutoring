@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { unpack, pack } from "./pythonProject";
+import { mergeSaved, unpack, pack } from "./pythonProject";
 import { intermediatePython } from "./intermediatePython";
 import { hasPythonSyntaxErrors } from "./pythonSyntax";
 
@@ -10,6 +10,17 @@ it("provides four editable prompts for each unit, with no solutions",()=>{
     expect(prompt).not.toMatch(/Solution:|Homework Question/);
     expect(pack(unpack(starter??""))).toEqual(starter??"");
   });
+});
+it("turns files a program saved into tabs and names the ones that cannot be",()=>{
+  const code='main\n# %% file: notes.txt\nold\n';
+  const saved=mergeSaved(code,[{name:"notes.txt",source:"new\n"},{name:"high-scores.txt",source:"9\n"},{name:"empty.txt",source:""}]);
+  expect(saved.skipped).toEqual([]);
+  expect(unpack(saved.code)).toEqual([{name:"main.py",source:"main"},{name:"notes.txt",source:"new\n"},{name:"high-scores.txt",source:"9\n"},{name:"empty.txt",source:""}]);
+  expect(mergeSaved(code,[{name:"notes.txt",source:"old\n"}])).toEqual({code,skipped:[]});
+  const bad=[{name:"main.py",source:"x"},{name:"my notes.txt",source:"x"},{name:"trap.txt",source:"# %% file: a.txt\n"},{name:"long.txt",source:"x".repeat(30000)}];
+  expect(mergeSaved(code,bad)).toEqual({code,skipped:bad.map(f=>f.name)});
+  const many=Array.from({length:10},(_,i)=>({name:"f"+i+".txt",source:""}));
+  expect(mergeSaved("main",many).skipped).toEqual(["f9.txt"]);
 });
 it("preserves offsets and parses every module but excludes text files",()=>{
   const code = 'import mymath\n# %% file: notes.txt\ntext 🌟 (not Python!\n# %% file: mymath.py\ndef double(x): return x * 2\n';

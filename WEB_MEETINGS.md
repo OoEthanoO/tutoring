@@ -83,6 +83,8 @@ into one room, and the pass says what that browser may send.
   sender's name. The tutor handbook says management may observe any class.
 - Attendance: asking for a pass or the room's state writes `class_attendance`
   (`source = 'web'`, no Discord id). Management visiting is not attendance.
+- The meeting's Chat button counts unread messages from other people while the
+  chat panel is closed (`useChatUnread.ts`); automatic notices do not count.
 - Chat: one channel per course. Outside a class it polls every 3 seconds; in a
   class the server nudges the room so it refreshes at once. There is no
   separate meeting chat.

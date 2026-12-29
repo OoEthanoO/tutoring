@@ -1,5 +1,6 @@
 const zh: Record<string, string> = {
-  "Add a .txt file for reading exercises or a .py file for imports. Your draft stays in this tab. Each run starts with a fresh copy of your files.": "添加 .txt 文件练习读取数据，或添加 .py 文件练习导入模块。草稿仅保存在当前标签页中。每次运行都会使用一份新的文件副本。",
+  "Add a .txt file for reading exercises or a .py file for imports. Files your program creates appear as tabs and are kept for the next run. Your draft stays in this browser tab.": "添加 .txt 文件练习读取数据，或添加 .py 文件练习导入模块。程序创建的文件会显示为标签，并保留到下次运行。草稿仅保存在当前浏览器标签页中。",
+  "Your program saved {names}, but it can’t be shown as a tab. A project holds up to 10 text files and 30,000 characters.": "程序保存了 {names}，但无法显示为标签。一个项目最多包含 10 个文本文件，共 30,000 个字符。",
   "Python editor": "Python 编辑器",
   "Python code": "Python 代码",
   "Run Python": "运行 Python",
