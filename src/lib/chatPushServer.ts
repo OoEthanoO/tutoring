@@ -10,7 +10,7 @@ import { hiddenFromStaffInApp } from "@/lib/unlistedCourses";
  */
 export const notifyChatMessage = async (
   db: SupabaseClient,
-  message: { courseId: string; messageId: string | null; authorId: string | null; body: string }
+  message: { courseId: string; messageId: string | null; authorId: string | null; body: string; privateWith?: string | null }
 ): Promise<void> => {
   if (!isApnsConfigured()) return;
   try {
@@ -21,7 +21,10 @@ export const notifyChatMessage = async (
       .maybeSingle();
     if (!course || course.deleted_at) return;
 
-    const { data: enrollments } = await db.from("course_enrollments").select("student_id").eq("course_id", message.courseId);
+    // A private message reaches the tutors and the one member it is with, never the class.
+    const { data: enrollments } = message.privateWith
+      ? { data: [{ student_id: message.privateWith }] }
+      : await db.from("course_enrollments").select("student_id").eq("course_id", message.courseId);
     // An unlisted course notifies only its students (src/lib/unlistedCourses.ts); push exists only in the app.
     const staffIds = hiddenFromStaffInApp(course) ? [] : [course.created_by, course.co_tutor_id];
     const memberIds = [...staffIds, ...(enrollments ?? []).map((row) => row.student_id)];
@@ -34,7 +37,7 @@ export const notifyChatMessage = async (
         db.from("app_users").select("full_name").eq("id", message.authorId).maybeSingle(),
       ]);
       for (const row of blocks ?? []) blockedAuthorBy.add(row.blocker_id);
-      authorName = String(author?.full_name ?? "").trim() || "Someone";
+      authorName = (String(author?.full_name ?? "").trim() || "Someone") + (message.privateWith ? " (private)" : "");
     }
 
     const recipients = chatPushRecipients({ memberIds, authorId: message.authorId, blockedAuthorBy });

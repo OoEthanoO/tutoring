@@ -14,6 +14,7 @@ import {
   markChatRead,
   postChatMessage,
 } from "./courseChatServer";
+import { reportChatMessage } from "./chatReportsServer";
 
 /** A small in-memory stand-in for the PostgREST client: only what the chat uses. */
 type Row = Record<string, unknown>;
@@ -384,5 +385,56 @@ describe("channels", () => {
       ["Algebra", "management"],
       ["Python", "management"],
     ]);
+  });
+});
+
+describe("private messages", () => {
+  const secret = "private words";
+  const send = () => postChatMessage(db, student, course, { body: secret, private: true });
+
+  it("reach the tutor and their sender, and nobody else by any route", async () => {
+    const sent = await send();
+    expect(sent.privateWith).toEqual({ id: student.id, name: "Sam" });
+    const cursor = new Date(Date.now() - 60_000).toISOString();
+    for (const user of [student, tutor]) {
+      expect(JSON.stringify(await listChatMessages(db, user, course))).toContain(secret);
+      expect(JSON.stringify(await listChatChannels(db, user))).toContain(secret);
+    }
+    expect((await listChatChannels(db, tutor))[0].unread).toBe(1);
+    for (const user of [classmate, manager]) {
+      expect((await listChatMessages(db, user, course)).messages).toEqual([]);
+      expect((await listChatMessages(db, user, course, { after: cursor })).messages).toEqual([]);
+      const channel = (await listChatChannels(db, user, { includeSchedule: true })).find((item) => item.courseId === course);
+      expect(channel).toMatchObject({ unread: 0, lastMessage: null, hasUnreadHumanMessage: false });
+      expect(await status(postChatMessage(db, user, course, { body: "hm", replyToId: sent.id }))).toBe(409);
+      expect(await status(editChatMessage(db, user, course, sent.id, { body: "x" }))).toBe(404);
+      expect(await status(deleteChatMessage(db, user, course, sent.id))).toBe(404);
+      expect(await status(reportChatMessage(db, user, course, sent.id, { reason: "x" }))).toBe(404);
+    }
+  });
+
+  it("are answered privately, to the same student", async () => {
+    const sent = await send();
+    const answer = await postChatMessage(db, tutor, course, { body: "only for Sam", replyToId: sent.id });
+    expect(answer.privateWith?.id).toBe(student.id);
+    expect(JSON.stringify(await listChatMessages(db, student, course))).toContain("only for Sam");
+    expect(JSON.stringify(await listChatMessages(db, classmate, course))).not.toContain("only for Sam");
+    expect(await status(postChatMessage(db, tutor, course, { body: "to whom?", private: true }))).toBe(400);
+  });
+
+  it("stay private when edited, and can be deleted by their author", async () => {
+    const sent = await send();
+    expect((await editChatMessage(db, student, course, sent.id, { body: "fixed" })).privateWith?.id).toBe(student.id);
+    expect((await listChatMessages(db, classmate, course)).messages).toEqual([]);
+    expect((await deleteChatMessage(db, student, course, sent.id)).deleted).toBe(true);
+  });
+
+  it("can be written with the command, which is never posted to the class", async () => {
+    const sent = await postChatMessage(db, student, course, { body: " /Private  can I retake it?" });
+    expect(sent).toMatchObject({ body: "can I retake it?", privateWith: { id: student.id } });
+    expect(await status(postChatMessage(db, student, course, { body: "/private" }))).toBe(400);
+    expect(await status(postChatMessage(db, tutor, course, { body: "/private hello" }))).toBe(400);
+    expect((await listChatMessages(db, classmate, course)).messages).toEqual([]);
+    expect((await postChatMessage(db, student, course, { body: "see src/private now" })).privateWith).toBeUndefined();
   });
 });

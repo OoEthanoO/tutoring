@@ -54,6 +54,8 @@ export type ChatMessage = {
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
+  /** Set on a private message: who it is between, besides the tutor and co-tutor. */
+  privateWith?: { id: string; name: string } | null;
 };
 
 export type ChatViewer = { id: string; role: CourseRole };
@@ -82,6 +84,31 @@ export type ChatMessagesResponse = {
   cursor: string;
   lastReadAt: string | null;
 };
+
+/**
+ * A private message is between one member and the course's tutor and co-tutor.
+ * Its row's kind names that member, so the tutor's answer reaches the same person.
+ */
+const privatePrefix = "private:";
+export const privateKind = (memberId: string): string => privatePrefix + memberId;
+/** The member a private message is with, or null for any other message. */
+export const privateMemberOf = (kind: string): string | null =>
+  kind.startsWith(privatePrefix) ? kind.slice(privatePrefix.length) : null;
+/** The kinds someone may read in a course, or null for all of them (its tutors). */
+export const readableKinds = (viewer: ChatViewer): string[] | null =>
+  viewer.role === "tutor" ? null : ["message", "system", privateKind(viewer.id)];
+export const canReadKind = (kind: string, viewer: ChatViewer): boolean =>
+  readableKinds(viewer)?.includes(kind) ?? true;
+
+export const privateCommand = "/private";
+/** Takes the command off the front of a message, if it is there. */
+export const readPrivateCommand = (text: string): { isPrivate: boolean; body: string } => {
+  const match = /^\s*\/private(?:\s+|$)/i.exec(text);
+  return match ? { isPrivate: true, body: text.slice(match[0].length) } : { isPrivate: false, body: text };
+};
+/** Whether the text so far is the start of a command. */
+export const startsCommand = (text: string): boolean =>
+  text.length > 0 && privateCommand.startsWith(text.toLowerCase());
 
 export type ChatBodyResult = { ok: true; body: string } | { ok: false; error: string };
 
@@ -257,6 +284,7 @@ export const groupChatMessages = (messages: ChatMessage[]): ChatDayGroup[] => {
       previous.kind === "message" &&
       message.kind === "message" &&
       !message.replyTo &&
+      (previous.privateWith?.id ?? null) === (message.privateWith?.id ?? null) &&
       previous.author.id !== null &&
       previous.author.id === message.author.id &&
       timeOf(message.createdAt) - timeOf(previous.createdAt) < chatGroupGapMs;
