@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
 import { canAutoFocus } from "@/lib/autoFocus";
-import { pack, unpack, validFilename } from "@/lib/pythonProject";
+import { mergeSaved, pack, unpack, validFilename, type SourceFile } from "@/lib/pythonProject";
 
 const field = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2";
 const button = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -102,22 +102,34 @@ export default function PythonWorkbench({
     const version = ++generation.current;
     if (section.current?.contains(document.activeElement)) focusEditor();
     setPrompt(null);
+    setWarning("");
     setPhase("loading");
     setLast(null);
     onValidationChange?.(null);
+    // Files the program saves become tabs, and are there for its next run, as on a computer.
+    let current = code;
+    const keepFiles = (saved: SourceFile[] = [], unreadable: string[] = []) => {
+      const merged = mergeSaved(current, saved, maxLength);
+      if (merged.code !== current) onCodeChange(current = merged.code);
+      const missing = [...merged.skipped, ...unreadable];
+      setWarning(missing.length ? t("Your program saved {names}, but it can’t be shown as a tab. A project holds up to 10 text files and 30,000 characters.", { names: missing.join(", ") }) : "");
+    };
     const runner = instance.current ??= createPythonRunner();
     const result = await runner.execute({
       code, stdin: interactive ? "" : stdin, mode,
       onInput: interactive && mode === "run" ? next => {
-        if (version === generation.current) setPrompt(next);
+        if (version !== generation.current) return;
+        keepFiles(next.files);
+        setPrompt(next);
       } : undefined,
       onReady: () => { if (version === generation.current) setPhase("running"); },
     });
     if (version !== generation.current) return;
-    setLast({ code, stdin, mode, result });
+    if (mode === "run" && result.files) keepFiles(result.files, result.unreadableFiles);
+    setLast({ code: current, stdin, mode, result });
     setPrompt(null);
     setPhase(null);
-    onValidationChange?.({ code, mode, result });
+    onValidationChange?.({ code: current, mode, result });
   }
 
   return <section ref={section} className="@container min-w-0" aria-label={t("Python editor")}

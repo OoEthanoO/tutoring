@@ -1,15 +1,18 @@
 "use client";
 import {useEffect, useRef} from "react";
 import {EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection} from "@codemirror/view";
-import {Compartment, EditorState} from "@codemirror/state";
+import {Annotation, Compartment, EditorState} from "@codemirror/state";
 import {defaultKeymap, historyKeymap, history, indentWithTab} from "@codemirror/commands";
 import {bracketMatching, indentUnit} from "@codemirror/language";
 import {autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap} from "@codemirror/autocomplete";
 import {python} from "@codemirror/lang-python";
 import {oneDark} from "@codemirror/theme-one-dark";
 import {canAutoFocus} from "@/lib/autoFocus";
+import {divider, hidesDivider} from "@/lib/pythonProject";
 
 type Props={value:string; filename:string; limit:number; disabled:boolean; onEdit:(s:string)=>void; run:()=>void; warn:(s:string)=>void; autoFocus?:boolean};
+/** Marks text put in by the page (a file the program saved, a loaded draft), which is not an edit to report back. */
+const fromPage=Annotation.define<boolean>();
 const access=(disabled:boolean)=>[EditorState.readOnly.of(disabled), EditorView.editable.of(!disabled)];
 export default function PythonSource(props:Props) {
   const host=useRef<HTMLDivElement>(null);
@@ -41,11 +44,11 @@ export default function PythonSource(props:Props) {
         }),
         EditorState.changeFilter.of(tr=>{
           if (!tr.docChanged) return true;
-          if (tr.newDoc.length<=current.current.limit && !tr.newDoc.toString().includes("\n# %% file: ")) return true;
+          if (tr.newDoc.length<=current.current.limit && !(filename==="main.py" ? tr.newDoc.toString().includes(divider) : hidesDivider(tr.newDoc.toString()))) return true;
           current.current.warn("Keep the project under 30,000 characters. Use + File to add files.");
           return false;
         }),
-        EditorView.updateListener.of(update=>{if(update.docChanged)current.current.onEdit(update.state.doc.toString());}),
+        EditorView.updateListener.of(update=>{if(update.docChanged && !update.transactions.some(tr=>tr.annotation(fromPage)))current.current.onEdit(update.state.doc.toString());}),
       ],
     });
     view.current=editor;
@@ -57,7 +60,7 @@ export default function PythonSource(props:Props) {
   useEffect(()=>{ view.current?.dispatch({effects:editing.current.reconfigure(access(disabled))}); },[filename,disabled]);
   useEffect(()=>{
     const editor=view.current;
-    if(editor && editor.state.doc.toString()!==value) editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value},filter:false});
+    if(editor && editor.state.doc.toString()!==value) editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:value},filter:false,annotations:fromPage.of(true)});
   },[value]);
   return <div ref={host} className="min-w-0 overflow-hidden"/>;
 }

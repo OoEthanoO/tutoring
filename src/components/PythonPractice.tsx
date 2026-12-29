@@ -28,6 +28,6 @@ export default function PythonPractice() {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">
       <PythonWorkbench code={code} onCodeChange={save} autoFocus />
     </div>
-    <p className="text-sm text-[var(--muted)]">{t("Add a .txt file for reading exercises or a .py file for imports. Your draft stays in this tab. Each run starts with a fresh copy of your files.")}</p>
+    <p className="text-sm text-[var(--muted)]">{t("Add a .txt file for reading exercises or a .py file for imports. Files your program creates appear as tabs and are kept for the next run. Your draft stays in this browser tab.")}</p>
   </main>;
 }

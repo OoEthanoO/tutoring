@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PythonWorkbench from "./PythonWorkbench";
@@ -45,6 +45,28 @@ describe("Python workbench", () => {
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ code:"print(57)",mode:"run" }));
     expect(container.textContent).toContain("<i>value</i>");
     expect(container.querySelector("i")).toBeNull();
+  });
+  it("shows a file the program saved as a tab and validates the project that includes it", async () => {
+    function Host() {
+      const [code, setCode] = useState("print(57)");
+      return <PythonWorkbench code={code} onCodeChange={setCode} onValidationChange={notify} />;
+    }
+    await act(async () => root.render(<Host key="host" />));
+    runner.execute.mockImplementationOnce(({onInput}) => {
+      onInput({stdout:"",stderr:"",remaining:11999,reply:vi.fn(),files:[{name:"tasks.txt",source:"Study\n"}]});
+      return new Promise(() => {});
+    });
+    await click("Run Python");
+    const tabs = () => [...container.querySelectorAll("button.font-mono")].map(b => b.textContent);
+    expect(tabs()).toEqual(["main.py","tasks.txt"]);
+    expect(container.querySelector("input")).not.toBeNull();
+    await enter(0,"print(57) ");
+    runner.execute.mockResolvedValueOnce({...ok,files:[{name:"tasks.txt",source:"Study\n"},{name:"notes.txt",source:"Hi"}],unreadableFiles:["photo.png"]});
+    await click("Run Python");
+    expect(tabs()).toEqual(["main.py","tasks.txt","notes.txt"]);
+    expect(container.querySelector("[role=alert]")?.textContent).toContain("photo.png");
+    expect(container.textContent).toContain("Finished with no Python errors.");
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({code:"print(57) \n# %% file: tasks.txt\nStudy\n\n# %% file: notes.txt\nHi"}));
   });
   it("starts interactively, waits for a line, then validates only after completion", async () => {
     await mount('t = int(input("enter a number: "))\nprint("you inputted", t)');
