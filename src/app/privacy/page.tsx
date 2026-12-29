@@ -118,6 +118,7 @@ export default async function PrivacyPage() {
         <Section title={t("Who can see it")}>
           <ul className="list-disc space-y-1 pl-5">
             <li>{t("The tutors of a course see the names of its students, its chat, and its attendance.")}</li>
+            <li>{t("A private message in a course chat is seen by its sender and that course's tutor and co-tutor. If one of them reports it, YanLearn's management sees it too.")}</li>
             <li>
               {t(
                 "Other students in a course see your name and what you write in its chat, and hear and see you in class if you speak or share.",
