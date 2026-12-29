@@ -87,7 +87,11 @@ into one room, and the pass says what that browser may send.
   chat panel is closed (`useChatUnread.ts`); automatic notices do not count.
 - Chat: one channel per course. Outside a class it polls every 3 seconds; in a
   class the server nudges the room so it refreshes at once. There is no
-  separate meeting chat.
+  separate meeting chat. A member can write privately to the tutor and
+  co-tutor; the row's `kind` is `private:<member id>`, and every read filters
+  on it (`readableKinds`). Replies to one are always private. Management does
+  not see them unless one is reported, and they do not count for the tutor
+  read policy.
 
 ## Showing code and documents
 
