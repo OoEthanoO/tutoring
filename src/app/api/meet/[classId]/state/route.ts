@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getRequestUser } from "@/lib/authServer";
 import { meetingOpensAtMs, meetingWindow } from "@/lib/meetRules";
 import { closeEndedMeeting, getMeetAccess, readMeetState } from "@/lib/meetServer";
+import { classroomCodeForMeeting } from "@/lib/classroomCodeServer";
 import { meetFailure, type MeetContext } from "@/lib/meetRoute";
 
 /**
@@ -36,12 +37,13 @@ export async function GET(request: NextRequest, context: MeetContext) {
       });
     }
     const discreet = request.nextUrl.searchParams.get("discreet") === "1";
-    const [state, exercises] = await Promise.all([
+    const [state, exercises, classroomCode] = await Promise.all([
       readMeetState(access, request.nextUrl.searchParams.get("room"), { discreet }),
       access.db.from("class_exercise_rooms").select("current_question_id").eq("class_id", access.lesson.id).maybeSingle(),
+      classroomCodeForMeeting(access.db, access.lesson.course.id),
     ]);
     // Only send the question ID here. The private exercise API handles all content.
-    return NextResponse.json({ window, ...state, currentExerciseId: exercises.data?.current_question_id ?? null });
+    return NextResponse.json({ window, ...state, currentExerciseId: exercises.data?.current_question_id ?? null, classroomCode });
   } catch (error) {
     return meetFailure(error);
   }
