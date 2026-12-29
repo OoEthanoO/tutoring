@@ -42,11 +42,13 @@ export const reportAlert = ({
   authorName,
   reason,
   body,
+  isPrivate = false,
 }: {
   courseTitle: string;
   authorName: string;
   reason: string;
   body: string;
+  isPrivate?: boolean;
 }): string => {
   const preview = body.length > 300 ? `${body.slice(0, 297)}…` : body;
   // Quoted line by line so a message's own formatting cannot break out of the quote.
@@ -57,6 +59,8 @@ export const reportAlert = ({
   return (
     `**A chat message was reported** in **${escapeDiscordMarkdown(courseTitle)}**.\n` +
     `From ${escapeDiscordMarkdown(authorName)}. Reason: ${escapeDiscordMarkdown(reason)}\n${quoted}\n` +
-    "Open the course's chat on the website to delete it if it breaks the rules."
+    (isPrivate
+      ? "It was a private message between a member and the course's tutor, so it does not show in the chat for you."
+      : "Open the course's chat on the website to delete it if it breaks the rules.")
   );
 };

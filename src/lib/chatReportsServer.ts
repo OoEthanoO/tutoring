@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionUser } from "@/lib/authServer";
 import { reportAlert, reportRefusal, validateReportReason } from "@/lib/chatReports";
+import { canReadKind } from "@/lib/courseChat";
 import { ChatError, requireChatAccess } from "@/lib/courseChatServer";
 import { managementChannelName, sendDiscordMessageByChannelName, sendEmail } from "@/lib/notificationsServer";
 
@@ -39,10 +40,10 @@ export const reportChatMessage = async (
     .eq("id", messageId)
     .maybeSingle();
   if (error) throw new ChatError("The chat could not be reached. Try again.", 502);
-  if (!message) throw new ChatError("Message not found.", 404);
+  if (!message || !canReadKind(message.kind, { id: user.id, role: access.role })) throw new ChatError("Message not found.", 404);
 
   const refusal = reportRefusal(
-    { kind: message.kind, authorId: message.author_id, deleted: Boolean(message.deleted_at) },
+    { kind: message.kind === "system" ? "system" : "message", authorId: message.author_id, deleted: Boolean(message.deleted_at) },
     user.id
   );
   if (refusal) throw new ChatError(refusal, 400);
@@ -72,13 +73,15 @@ export const reportChatMessage = async (
   if (existing) return { reported: true };
 
   const { data: author } = await db.from("app_users").select("full_name").eq("id", message.author_id).maybeSingle();
+  // Management cannot open a private message, so the alerts must not send them looking for it.
+  const isPrivate = message.kind !== "message";
   const authorName = String(author?.full_name ?? "").trim() || "A member";
   const courseTitle = String(access.course.title ?? "a course").trim();
   // Who reported stays out of both alerts: management can look it up in the table if needed.
   await Promise.allSettled([
     sendDiscordMessageByChannelName(
       managementChannelName(),
-      reportAlert({ courseTitle, authorName, reason: reason.reason, body: String(message.body) })
+      reportAlert({ courseTitle, authorName, reason: reason.reason, body: String(message.body), isPrivate })
     ),
     contactEmail(db).then((to) =>
       sendEmail(
@@ -87,7 +90,7 @@ export const reportChatMessage = async (
         `<p>A message in <strong>${escapeHtml(courseTitle)}</strong>'s chat was reported.</p>
 <p>From: ${escapeHtml(authorName)}<br>Reason: ${escapeHtml(reason.reason)}</p>
 <blockquote style="border-left:3px solid #ccc;margin:0;padding-left:10px">${escapeHtml(String(message.body)).replace(/\n/g, "<br>")}</blockquote>
-<p>Open the course's chat on the website to delete it if it breaks the rules.</p>`
+<p>${isPrivate ? "It was a private message between a member and the course's tutor, so it does not show in the chat for you." : "Open the course's chat on the website to delete it if it breaks the rules."}</p>`
       )
     ),
   ]);

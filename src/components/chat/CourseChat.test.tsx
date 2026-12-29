@@ -210,3 +210,45 @@ it("says so when the viewer has no access", async () => {
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("do not have access");
   expect(container.querySelector("textarea")).toBeNull();
 });
+
+const posts = () => calls.filter((call) => call.method === "POST" && call.url.endsWith("/messages")).map((call) => call.body);
+
+it("sends to the tutor alone when the student switches to it", async () => {
+  await mount();
+  expect(button(container, "Everyone")!.getAttribute("aria-pressed")).toBe("true");
+  await act(async () => button(container, "Tutor only")!.click());
+  expect(container.textContent).toContain("only you and the course's tutor");
+  await type(composer(), "a question");
+  await press(composer(), "Enter");
+  expect(posts()).toEqual([{ body: "a question", replyToId: null, private: true }]);
+});
+
+it("offers the command only once / is typed, and sends what follows it privately", async () => {
+  await mount();
+  expect(container.innerHTML).not.toContain("/private");
+  await type(composer(), "/");
+  expect(container.textContent).toContain("/private");
+  await press(composer(), "Enter");
+  expect(posts()).toEqual([]);
+  expect(composer().value).toBe("/private ");
+  await press(composer(), "Enter");
+  expect(posts()).toEqual([]);
+  await type(composer(), "/private am I late?");
+  await press(composer(), "Enter");
+  expect(posts()).toEqual([{ body: "am I late?", replyToId: null, private: true }]);
+});
+
+it("marks a private message, and has the tutor answer it privately", async () => {
+  viewer = { id: "tutor", role: "tutor" };
+  store.push(message("p1", 4, { author: { id: "sam", name: "Sam", badge: null }, privateWith: { id: "sam", name: "Sam" } }));
+  await mount();
+  expect(container.textContent).toContain("Private with Sam");
+  expect(button(container, "Tutor only")).toBeUndefined();
+  await type(composer(), "/");
+  expect(container.textContent).not.toContain("/private");
+  await act(async () => button(row("p1"), "Reply")!.click());
+  expect(container.textContent).toContain("only Sam and the course's tutor");
+  await type(composer(), "of course");
+  await press(composer(), "Enter");
+  expect(posts()).toEqual([{ body: "of course", replyToId: "p1", private: true }]);
+});

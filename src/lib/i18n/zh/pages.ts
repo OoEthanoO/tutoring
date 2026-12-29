@@ -33,6 +33,7 @@ const zh: Record<string, string> = {
   "Only to run YanLearn: to let you into your courses and classes, send class reminders and updates, keep course chats safe, record tutors' volunteer hours, and improve our courses from your feedback.":
     "仅用于运营 YanLearn：让您进入自己的课程和课堂、发送上课提醒和通知、维护课程聊天的安全、记录导师的志愿服务时长，并根据您的反馈改进课程。",
   "Who can see it": "谁能看到这些信息",
+  "A private message in a course chat is seen by its sender and that course's tutor and co-tutor. If one of them reports it, YanLearn's management sees it too.": "课程聊天中的私信只有发送者和该课程的导师及副导师能看到。如果其中有人举报，YanLearn 管理层也会看到。",
   "The tutors of a course see the names of its students, its chat, and its attendance.": "课程的导师能看到该课程学生的姓名、课程聊天和出勤记录。",
   "Other students in a course see your name and what you write in its chat, and hear and see you in class if you speak or share.":
     "同一课程的其他学生能看到您的姓名和您在课程聊天中发送的内容；如果您在课上发言或共享内容，他们也能听到、看到您。",

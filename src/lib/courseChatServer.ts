@@ -16,18 +16,24 @@ import {
 import {
   canDeleteChatMessage,
   canEditChatMessage,
+  canReadKind,
   chatMaxLength,
   chatPageSize,
   chatPreview,
   chatRateLimit,
   countUnread,
   pollSince,
+  privateKind,
+  privateMemberOf,
+  readableKinds,
+  readPrivateCommand,
   systemAuthorName,
   validateChatBody,
   type ChatAuthor,
   type ChatChannel,
   type ChatMessage,
   type ChatMessagesResponse,
+  type ChatViewer,
 } from "@/lib/courseChat";
 import { nudgeCourseRooms } from "@/lib/meetNudge";
 import { notifyChatMessage } from "@/lib/chatPushServer";
@@ -38,6 +44,8 @@ import { chunks, fetchAllRows, idChunkSize } from "@/lib/supabasePaging";
  * Course chat, server side. Each course has one channel
  * (course_chat_messages); a message with no author is YanBot's. Who may read
  * and post is getCourseAccess; what they may change is in courseChat.ts.
+ * A private message is read only by its member and the course's tutors:
+ * every query here that returns messages must go through canReadKind or readableKinds.
  */
 
 export const maxChatMessageLength = chatMaxLength;
@@ -153,7 +161,8 @@ const authorOf = (row: Pick<MessageRow, "author_id" | "kind">, authors: Map<stri
 const presentMessages = async (
   db: SupabaseClient,
   course: AccessCourse,
-  rows: MessageRow[]
+  rows: MessageRow[],
+  viewer: ChatViewer
 ): Promise<ChatMessage[]> => {
   const known = new Map(rows.map((row) => [row.id, row]));
   const missing = [...new Set(rows.map((row) => row.reply_to_id).filter((id): id is string => Boolean(id) && !known.has(id as string)))];
@@ -168,13 +177,15 @@ const presentMessages = async (
   }
   const authors = await loadAuthors(
     db,
-    [...known.values()].map((row) => row.author_id).filter((id): id is string => Boolean(id)),
+    [...known.values()].flatMap((row) => [row.author_id, privateMemberOf(row.kind)]).filter((id): id is string => Boolean(id)),
     course
   );
   return [...rows]
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1))
     .map((row) => {
-      const target = row.reply_to_id ? known.get(row.reply_to_id) : null;
+      const quoted = row.reply_to_id ? known.get(row.reply_to_id) : null;
+      const target = quoted && canReadKind(quoted.kind, viewer) ? quoted : null;
+      const memberId = privateMemberOf(row.kind);
       const deleted = Boolean(row.deleted_at);
       return {
         id: row.id,
@@ -192,6 +203,7 @@ const presentMessages = async (
         createdAt: row.created_at,
         editedAt: deleted ? null : row.edited_at,
         deleted,
+        ...(memberId ? { privateWith: { id: memberId, name: (authors.get(memberId) ?? formerMember).name } } : {}),
       };
     });
 };
@@ -219,6 +231,8 @@ export const listChatMessages = async (
   options: { before?: string | null; after?: string | null } = {}
 ): Promise<ChatMessagesResponse> => {
   const { user, access } = await requireChatAccess(db, sessionUser, courseId);
+  const viewer: ChatViewer = { id: user.id, role: access.role };
+  const kinds = readableKinds(viewer);
   // Taken before reading, so nothing written while this runs falls between two polls.
   const cursor = new Date().toISOString();
   let rows: MessageRow[] = [];
@@ -226,10 +240,9 @@ export const listChatMessages = async (
 
   if (options.after) {
     const since = pollSince(options.after);
-    const { data, error } = await db
-      .from("course_chat_messages")
-      .select(messageColumns)
-      .eq("course_id", courseId)
+    let query = db.from("course_chat_messages").select(messageColumns).eq("course_id", courseId);
+    if (kinds) query = query.in("kind", kinds);
+    const { data, error } = await query
       .or(`created_at.gt."${since}",edited_at.gt."${since}",deleted_at.gt."${since}"`)
       .order("created_at", { ascending: false })
       .limit(pollLimit);
@@ -237,6 +250,7 @@ export const listChatMessages = async (
     rows = (data ?? []) as MessageRow[];
   } else {
     let query = db.from("course_chat_messages").select(messageColumns).eq("course_id", courseId);
+    if (kinds) query = query.in("kind", kinds);
     if (options.before) query = query.lt("created_at", options.before);
     const { data, error } = await query.order("created_at", { ascending: false }).limit(chatPageSize + 1);
     fail(error, "Chat messages failed");
@@ -246,12 +260,12 @@ export const listChatMessages = async (
   }
 
   const [messages, lastReadAt] = await Promise.all([
-    presentMessages(db, access.course, rows),
+    presentMessages(db, access.course, rows, viewer),
     readLastReadAt(db, courseId, user.id),
   ]);
   return {
     course: { id: access.course.id, title: access.course.title },
-    viewer: { id: user.id, role: access.role },
+    viewer,
     messages,
     hasMore,
     cursor,
@@ -294,23 +308,34 @@ export const postChatMessage = async (
   payload: unknown
 ): Promise<ChatMessage> => {
   const { user, access } = await requireChatAccess(db, sessionUser, courseId);
-  const input = (payload && typeof payload === "object" ? payload : {}) as { body?: unknown; replyToId?: unknown };
-  const checked = validateChatBody(input.body);
+  const viewer: ChatViewer = { id: user.id, role: access.role };
+  const input = (payload && typeof payload === "object" ? payload : {}) as { body?: unknown; replyToId?: unknown; private?: unknown };
+  // Read here and not only on the page, so the app can never post one to the whole class.
+  const command = readPrivateCommand(typeof input.body === "string" ? input.body : "");
+  const checked = validateChatBody(command.body);
   if (!checked.ok) throw new ChatError(checked.error, 400);
 
   let replyToId: string | null = null;
+  let privateWith: string | null = null;
   if (input.replyToId !== undefined && input.replyToId !== null) {
     if (!isUuid(input.replyToId)) throw new ChatError("That message cannot be replied to.", 400);
     const { data, error } = await db
       .from("course_chat_messages")
-      .select("id, deleted_at")
+      .select("id, kind, deleted_at")
       .eq("course_id", courseId)
       .eq("id", input.replyToId)
       .maybeSingle();
     fail(error, "Chat reply target failed");
-    const target = data as { id: string; deleted_at: string | null } | null;
-    if (!target || target.deleted_at) throw new ChatError("The message you are replying to is gone.", 409);
+    const target = data as { id: string; kind: string; deleted_at: string | null } | null;
+    if (!target || target.deleted_at || !canReadKind(target.kind, viewer)) throw new ChatError("The message you are replying to is gone.", 409);
     replyToId = target.id;
+    // An answer to a private message is always private, so it can never be quoted to the class.
+    privateWith = privateMemberOf(target.kind);
+  }
+  if (!privateWith && (command.isPrivate || input.private === true)) {
+    if (access.role === "tutor") throw new ChatError("Reply to a student's private message to answer it privately.", 400);
+    if (!access.course.created_by && !access.course.co_tutor_id) throw new ChatError("This course has no tutor yet.", 409);
+    privateWith = user.id;
   }
 
   // The limit lives in the database's own rows, so it holds across server processes.
@@ -328,21 +353,21 @@ export const postChatMessage = async (
   const trackTutorRead = access.role === "student" && access.course.meeting_method === "web" && !access.course.unlisted && Boolean(tutorChatPolicyStart());
   const { data, error } = await db
     .from("course_chat_messages")
-    .insert({ course_id: courseId, author_id: user.id, kind: "message", body: checked.body, reply_to_id: replyToId,
+    .insert({ course_id: courseId, author_id: user.id, kind: privateWith ? privateKind(privateWith) : "message", body: checked.body, reply_to_id: replyToId,
       ...(trackTutorRead ? { tutor_read_policy: true } : {}),
     })
     .select(messageColumns)
     .single();
   fail(error, "Chat post failed");
   void nudgeCourseRooms(courseId, "chat");
-  void notifyChatMessage(db, { courseId, messageId: (data as MessageRow).id, authorId: user.id, body: checked.body });
+  void notifyChatMessage(db, { courseId, messageId: (data as MessageRow).id, authorId: user.id, body: checked.body, privateWith });
   // Whoever writes has seen the channel. Losing this only leaves a badge.
   await writeRead(db, courseId, user.id).catch(() => null);
-  const [message] = await presentMessages(db, access.course, [data as MessageRow]);
+  const [message] = await presentMessages(db, access.course, [data as MessageRow], viewer);
   return message;
 };
 
-const loadMessage = async (db: SupabaseClient, courseId: string, messageId: string): Promise<MessageRow> => {
+const loadMessage = async (db: SupabaseClient, courseId: string, messageId: string, viewer: ChatViewer): Promise<MessageRow> => {
   if (!isUuid(messageId)) throw new ChatError("Message not found.", 404);
   const { data, error } = await db
     .from("course_chat_messages")
@@ -351,11 +376,11 @@ const loadMessage = async (db: SupabaseClient, courseId: string, messageId: stri
     .eq("id", messageId)
     .maybeSingle();
   fail(error, "Chat message lookup failed");
-  if (!data) throw new ChatError("Message not found.", 404);
+  if (!data || !canReadKind((data as MessageRow).kind, viewer)) throw new ChatError("Message not found.", 404);
   return data as MessageRow;
 };
 
-const ruleRow = (row: MessageRow) => ({ kind: row.kind, authorId: row.author_id, deleted: Boolean(row.deleted_at) });
+const ruleRow = (row: MessageRow) => ({ kind: row.kind === "system" ? "system" : "message", authorId: row.author_id, deleted: Boolean(row.deleted_at) });
 
 export const editChatMessage = async (
   db: SupabaseClient,
@@ -365,14 +390,15 @@ export const editChatMessage = async (
   payload: unknown
 ): Promise<ChatMessage> => {
   const { user, access } = await requireChatAccess(db, sessionUser, courseId);
-  const row = await loadMessage(db, courseId, messageId);
+  const viewer: ChatViewer = { id: user.id, role: access.role };
+  const row = await loadMessage(db, courseId, messageId, viewer);
   if (!canEditChatMessage(ruleRow(row), user.id)) {
     throw new ChatError("Only the author can edit a message.", 403);
   }
   const checked = validateChatBody((payload as { body?: unknown } | null)?.body);
   if (!checked.ok) throw new ChatError(checked.error, 400);
   if (checked.body === row.body) {
-    return (await presentMessages(db, access.course, [row]))[0];
+    return (await presentMessages(db, access.course, [row], viewer))[0];
   }
   const { data, error } = await db
     .from("course_chat_messages")
@@ -385,7 +411,7 @@ export const editChatMessage = async (
   fail(error, "Chat edit failed");
   if (!data) throw new ChatError("That message was deleted.", 409);
   void nudgeCourseRooms(courseId, "chat");
-  return (await presentMessages(db, access.course, [data as MessageRow]))[0];
+  return (await presentMessages(db, access.course, [data as MessageRow], viewer))[0];
 };
 
 /** A soft delete: the row stays (replies still point at it) and its text is never sent again. */
@@ -396,11 +422,12 @@ export const deleteChatMessage = async (
   messageId: string
 ): Promise<ChatMessage> => {
   const { user, access } = await requireChatAccess(db, sessionUser, courseId);
-  const row = await loadMessage(db, courseId, messageId);
+  const viewer: ChatViewer = { id: user.id, role: access.role };
+  const row = await loadMessage(db, courseId, messageId, viewer);
   if (row.deleted_at) {
-    return (await presentMessages(db, access.course, [row]))[0];
+    return (await presentMessages(db, access.course, [row], viewer))[0];
   }
-  if (!canDeleteChatMessage(ruleRow(row), { id: user.id, role: access.role })) {
+  if (!canDeleteChatMessage(ruleRow(row), viewer)) {
     throw new ChatError("You cannot delete this message.", 403);
   }
   const { data, error } = await db
@@ -413,7 +440,7 @@ export const deleteChatMessage = async (
   fail(error, "Chat delete failed");
   if (!data) throw new ChatError("Message not found.", 404);
   void nudgeCourseRooms(courseId, "chat");
-  return (await presentMessages(db, access.course, [data as MessageRow]))[0];
+  return (await presentMessages(db, access.course, [data as MessageRow], viewer))[0];
 };
 
 type ScanRow = Pick<MessageRow, "id" | "course_id" | "author_id" | "kind" | "body" | "created_at" | "deleted_at">;
@@ -506,6 +533,7 @@ export const listChatChannels = async (
       ).then((pages) => chatSchedules(pages.flat(), Date.now())).catch(() => null)
     : Promise.resolve(null);
 
+  const viewerOf = (courseId: string): ChatViewer => ({ id: user.id, role: courses.get(courseId)?.role ?? "student" });
   const scanned = new Map<string, ScanRow[]>();
   let windowFull = false;
   for (const batch of chunks(courseIds, idChunkSize)) {
@@ -519,6 +547,7 @@ export const listChatChannels = async (
     const rows = (data ?? []) as ScanRow[];
     if (rows.length >= channelScanLimit) windowFull = true;
     for (const row of rows) {
+      if (!canReadKind(row.kind, viewerOf(row.course_id))) continue;
       const list = scanned.get(row.course_id);
       if (list) list.push(row);
       else scanned.set(row.course_id, [row]);
@@ -530,10 +559,10 @@ export const listChatChannels = async (
       courseIds
         .filter((id) => !scanned.has(id))
         .map(async (id) => {
-          const { data } = await db
-            .from("course_chat_messages")
-            .select(scanColumns)
-            .eq("course_id", id)
+          const kinds = readableKinds(viewerOf(id));
+          let query = db.from("course_chat_messages").select(scanColumns).eq("course_id", id);
+          if (kinds) query = query.in("kind", kinds);
+          const { data } = await query
             .order("created_at", { ascending: false })
             .limit(20);
           if (data && data.length > 0) scanned.set(id, data as ScanRow[]);
@@ -582,7 +611,7 @@ export const listChatChannels = async (
             schedule,
             courseCompleted: course.is_completed === true,
             hasUnreadHumanMessage: countUnread(
-              rows.filter((row) => row.kind === "message" && row.author_id !== null), readAt, user.id, 1
+              rows.filter((row) => row.kind !== "system" && row.author_id !== null), readAt, user.id, 1
             ) > 0,
             // Matches the schedule digest posted by YanBot, not ordinary class/recording reminders.
             hasUnreadScheduleUpdate: countUnread(
