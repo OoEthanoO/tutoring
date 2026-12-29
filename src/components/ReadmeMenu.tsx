@@ -108,7 +108,7 @@ export const readmeParts: Part[] = [
             <li><strong>Join the class voice channel at least 5 minutes before the start.</strong> It opens for you 15 minutes early so you have time to set up. If you have not joined by 5 minutes before, YanBot mentions you in the executives channel.</li>
             <li>If the course is recorded, have <a href="#readme-recorder" className={linkStyle}>YanLearn Recorder</a> open and signed in by then too.</li>
             <li>If you will not be able to join within 5 minutes of the start time, <strong>contact management immediately</strong>.</li>
-            <li>You can choose whatever learning management system you want, but Google Classroom should cover most of your needs. Post its class code in your course channel and pin the message.</li>
+            <li>You can choose whatever learning management system you want, but Google Classroom should cover most of your needs. Post its class code in your course channel and pin the message. For a website class, also add the code in <Link href="/?menu=my_classes" className={linkStyle}>My classes</Link> or at the top of the meeting, where everyone in the class will see it.</li>
           </ul>
         </>,
       },
