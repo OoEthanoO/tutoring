@@ -45,8 +45,11 @@ addresses anyway. Port 587 is open, which is what this uses.
 ## Compose a management email
 
 Under **Admin → Emails → Compose email**, search for an account by name or
-email, or choose a course and select **Add all students**. Repeat to combine
-groups. A course adds the accounts in `course_enrollments` when the directory
+email, or choose a course and select **Add all students**. To reach whole
+grades, tick one or more under **Grades** and select **Add selected grades**.
+Repeat to combine groups. A grade adds the student accounts whose profile has
+that grade (`app_users.grade`, last set when they enrolled or by management).
+Tutors, management and accounts without a grade are never added this way. A course adds the accounts in `course_enrollments` when the directory
 was loaded. Applications and trial guests are excluded. Refresh accounts and
 add the course again to include new enrollments. You can remove individual
 recipients before sending.

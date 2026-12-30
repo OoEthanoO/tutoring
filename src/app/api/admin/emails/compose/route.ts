@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminClient, getRequestUser } from "@/lib/authServer";
-import { isFounder, resolveAccountRole } from "@/lib/roles";
+import { isExecutive, isFounder, resolveAccountRole } from "@/lib/roles";
 import { chunks, fetchAllRows, idChunkSize } from "@/lib/supabasePaging";
 import { isEmailConfigured } from "@/lib/mailer";
 import { sendBccEmail } from "@/lib/notificationsServer";
-import { messageLimit, subjectLimit, type EmailDirectory, type EmailResult } from "@/lib/managementEmail";
+import { messageLimit, parseGrade, subjectLimit, type EmailDirectory, type EmailResult } from "@/lib/managementEmail";
 
 const error = (message: string, status: number) => NextResponse.json({ error: message }, { status });
 
@@ -27,16 +27,22 @@ export async function GET(request: NextRequest) {
   try {
     const db = getAdminClient();
     const [users, courses, enrollments] = await Promise.all([
-      fetchAllRows((from, to) => db.from("app_users").select("id, full_name, email")
+      fetchAllRows((from, to) => db.from("app_users")
+        .select("id, full_name, email, grade, role, custom_role, custom_roles(role_level)")
         .order("full_name").order("id").range(from, to)),
       fetchAllRows((from, to) => db.from("courses").select("id, title, created_by_name, is_completed")
         .is("deleted_at", null).order("is_completed").order("title").order("id").range(from, to)),
       fetchAllRows((from, to) => db.from("course_enrollments").select("course_id, student_id")
         .order("course_id").order("student_id").range(from, to)),
     ]);
-    const accounts = users.map(user => ({
-      id: user.id, name: user.full_name?.trim() || "", email: mailbox(user.email),
-    })).filter(account => account.email);
+    // Tutors have a grade too, so only a student's grade is sent to the browser.
+    const accounts = users.map(user => {
+      const grade = isExecutive(resolveAccountRole(user)) ? undefined : parseGrade(user.grade);
+      return {
+        id: user.id, name: user.full_name?.trim() || "", email: mailbox(user.email),
+        ...(grade ? { grade } : {}),
+      };
+    }).filter(account => account.email);
     // Enrollment, not a site's global role or an application, makes someone
     // a student of this course. Never use the old student_email snapshot.
     const students = new Map<string, string[]>();

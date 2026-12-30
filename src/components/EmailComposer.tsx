@@ -18,6 +18,7 @@ export default function EmailComposer({ onSent }: { onSent: () => void }) {
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [courseId, setCourseId] = useState("");
+  const [grades, setGrades] = useState<number[]>([]);
   const [selected, setSelected] = useState<EmailAccount[]>([]);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -34,6 +35,7 @@ export default function EmailComposer({ onSent }: { onSent: () => void }) {
     setError("");
     setNotice("");
     setCourseId("");
+    setGrades([]);
     try {
       const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error();
@@ -74,6 +76,16 @@ export default function EmailComposer({ onSent }: { onSent: () => void }) {
     setNotice(`Added ${recipientCount(count)} from ${course.title}.` +
       (missing ? ` ${missing} without a usable account email skipped.` : ""));
     setCourseId("");
+  };
+
+  const gradeCounts = new Map<number, number>();
+  for (const { grade } of accounts) if (grade) gradeCounts.set(grade, (gradeCounts.get(grade) ?? 0) + 1);
+  const gradeOptions = [...gradeCounts.keys()].sort((a, b) => a - b);
+  const addGrades = () => {
+    const chosen = [...grades].sort((a, b) => a - b);
+    const count = add(accounts.filter(person => person.grade && chosen.includes(person.grade)));
+    setNotice(`Added ${recipientCount(count)} from grade${chosen.length === 1 ? "" : "s"} ${chosen.join(", ")}.`);
+    setGrades([]);
   };
 
   const ready = directory && selected.length && subject.trim() && message.trim() && !loading;
@@ -178,6 +190,25 @@ export default function EmailComposer({ onSent }: { onSent: () => void }) {
                 <button type="button" className={`${button} mt-2`} disabled={!course?.studentIds.length}
                   onClick={addCourse}>Add all students</button>
               </div>
+              <fieldset className="min-w-0 md:col-span-2">
+                <legend className="text-sm font-medium">Grades</legend>
+                {gradeOptions.length ? (
+                  <>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {gradeOptions.map(grade => (
+                        <label key={grade} className="flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm">
+                          <input type="checkbox" value={grade} checked={grades.includes(grade)}
+                            onChange={() => setGrades(grades.includes(grade)
+                              ? grades.filter(item => item !== grade) : [...grades, grade])} />
+                          Grade {grade} · {gradeCounts.get(grade)}
+                        </label>
+                      ))}
+                    </div>
+                    <button type="button" className={`${button} mt-2`} disabled={!grades.length}
+                      onClick={addGrades}>Add selected grades</button>
+                  </>
+                ) : <p className={muted}>No student has a grade on their account yet.</p>}
+              </fieldset>
             </div>
           )}
         </div>

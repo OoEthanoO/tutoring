@@ -94,6 +94,16 @@ describe("management email", () => {
     ]);
   });
 
+  it("gives only students a grade, however the grade was typed", async () => {
+    tables.app_users = [
+      { grade: "8" }, { grade: "G5" }, { grade: " Grade 6 " }, { grade: "" }, { grade: null }, { grade: "University" },
+      { grade: "11", role: "executive" }, { grade: "12", role: "student", custom_role: "COO Shadow" },
+      { grade: "10", role: "student", custom_roles: { role_level: "Executive" } },
+    ].map((row, i) => ({ id: id(i), email: `u${i}@example.test`, ...row }));
+    const { accounts } = await (await GET(new NextRequest(url))).json();
+    expect(accounts.map((account: Row) => account.grade)).toEqual([8, 5, 6, ...Array(6).fill(undefined)]);
+  });
+
   it("resolves IDs to unique current addresses, escapes text and reports only failed IDs", async () => {
     mocks.send.mockResolvedValue({ sentCount: 1, failed: [{ email: "two@example.test", reason: "refused" }] });
     const response = await post({

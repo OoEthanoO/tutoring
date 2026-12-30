@@ -104,3 +104,28 @@ it("preserves the draft and retries just the failed accounts", async () => {
     accountIds: ["Bo"], subject: "Schedule", message: "Tomorrow at 5",
   });
 });
+
+it("adds several grades at once, skipping other grades, accounts without one and duplicates", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...directory, accounts: [
+    { id: "Ana", name: "Ana", email: "ana@example.test", grade: 5 },
+    { id: "Bo", name: "Bo", email: "bo@example.test", grade: 6 },
+    { id: "Cam", name: "Cam", email: "cam@example.test", grade: 7 },
+    { id: "Di", name: "Di", email: "di@example.test", grade: 8 },
+    { id: "Tutor", name: "Tutor", email: "tutor@example.test" },
+  ] }));
+  await click("Refresh accounts and courses");
+  expect(button("Add selected grades").disabled).toBe(true);
+  await fill("select", "math");
+  await click("Add all students");
+  for (const grade of [8, 5, 6]) {
+    await act(async () => container.querySelector<HTMLInputElement>(`input[type=checkbox][value="${grade}"]`)!.click());
+  }
+  await click("Add selected grades");
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("Added 1 recipient from grades 5, 6, 8.");
+  await write();
+  await click("Review email");
+  await click("Send to 3 recipients");
+  expect(submit).toHaveBeenCalledExactlyOnceWith({
+    accountIds: ["Ana", "Bo", "Di"], subject: "Schedule", message: "Tomorrow at 5",
+  });
+});
