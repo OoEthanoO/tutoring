@@ -19,6 +19,13 @@ export const noticeBreakdown = (counts: NoticeCounts): string => {
   return parts.join(", ");
 };
 
+const recoveredMoveText = (recovered: RecoveredChanges): string => {
+  const total = recovered.moves.total + recovered.movesWithUnknownNotice;
+  if (total === 0) return "0 moves";
+  const unknown = recovered.movesWithUnknownNotice > 0 ? `, ${recovered.movesWithUnknownNotice} with unknown notice` : "";
+  return `${plural(total, "move")} in ${plural(recovered.moveEdits, "edit")} (${noticeBreakdown(recovered.moves)}${unknown})`;
+};
+
 export type ScheduleReportEmailInput = {
   title: string;
   tutorNames: string[];
@@ -80,7 +87,7 @@ export const scheduleReportEmail = (input: ScheduleReportEmailInput): { subject:
     ? `<p><strong>These counts are not complete.</strong> This course was already running when YanLearn began keeping schedule history on ${escapeHtml(day(partialSince))}. "Published" below means its schedule on that day, and changes made before then are not in the counts above.</p>`
     : "";
   const recoveredNote = recovered
-    ? `<p><strong>Before that, from old update emails (${escapeHtml(day(recovered.from))} to ${escapeHtml(day(recovered.to))}):</strong> at least ${plural(recovered.moves.total + recovered.movesWithUnknownNotice, "move")} in ${plural(recovered.moveEdits, "edit")} and ${plural(recovered.cancellations.total, "cancellation")}. Emails do not hold every change, so the real numbers may be higher.</p>
+    ? `<p><strong>Before that, from old update emails (${escapeHtml(day(recovered.from))} to ${escapeHtml(day(recovered.to))}):</strong> at least ${plural(recovered.cancellations.total, "cancellation")}${recovered.cancellations.total > 0 ? ` (${noticeBreakdown(recovered.cancellations)})` : ""} and ${recoveredMoveText(recovered)}. Emails do not hold every change, so the real numbers may be higher.</p>
 <ul>${recovered.lines.map((line) => `<li>${escapeHtml(dateTime(line.at))}: ${escapeHtml(line.text)}</li>`).join("")}</ul>`
     : "";
 

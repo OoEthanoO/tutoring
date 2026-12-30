@@ -206,7 +206,8 @@ describe("the email", () => {
     });
     const { html } = scheduleReportEmail({ ...input, report: report(() => []), partialSince: two, recovered });
     expect(html).toContain("These counts are not complete.");
-    expect(html).toContain("at least 5 moves in 2 edits and 1 cancellation");
+    expect(html).toContain("at least 1 cancellation (0 with 24 hours' notice or more, 1 with less than 24 hours' notice)");
+    expect(html).toContain("and 5 moves in 2 edits (2 with 24 hours' notice or more, 0 with less than 24 hours' notice, 3 with unknown notice).");
     expect(html).toContain("Class 1 &lt;moved&gt;");
     expect(html).toContain("<strong>Moved:</strong> none.");
   });

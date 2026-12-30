@@ -270,8 +270,10 @@ const zh: Record<string, string> = {
   "Ended up at a different time than published: {count}": "最终时间与发布时不同：{count} 节",
   "Not complete: this course was already running when schedule history began on {date}. “Published” means its schedule on that day, and earlier changes are not counted above.":
     "数据不完整：{date} 开始记录时间更改时，这门课程已在进行中。“发布时”指当天的安排，更早的更改未计入以上数字。",
-  "Before that, old update emails ({from} to {to}) show at least this much; the real numbers may be higher. Moves: {moves} · edits: {edits} · cancelled: {cancellations}":
-    "在此之前，旧的更新邮件（{from} 至 {to}）显示至少有以下更改，实际数字可能更高。改时间：{moves} 次 · 操作：{edits} 次 · 取消：{cancellations} 节",
+  "Before that, old update emails ({from} to {to}) show at least this much; the real numbers may be higher.":
+    "在此之前，旧的更新邮件（{from} 至 {to}）显示至少有以下更改，实际数字可能更高。",
+  "Moves: {moves} · edits: {edits}": "改时间：{moves} 次 · 操作：{edits} 次",
+  "{count} with unknown notice": "提前时间不明 {count} 次",
   "Hide classes": "隐藏各节课",
   "Show classes": "显示各节课",
   "Class": "课次",

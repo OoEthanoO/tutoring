@@ -18,6 +18,9 @@ type ManagedReport = {
 
 const timeZone = "America/Toronto";
 
+/** Every move the old emails show, including those whose notice they don't give. */
+const recoveredMoves = (recovered: RecoveredChanges) => recovered.moves.total + recovered.movesWithUnknownNotice;
+
 /**
  * Admin → Schedule reports (management only): how each published course's
  * classes compare with the schedule it was published with (SCHEDULE_REPORTS.md).
@@ -145,13 +148,26 @@ export default function ScheduleReportsMenu() {
                 </p>
               ) : null}
               {recovered ? (
-                <p className="text-xs text-[var(--muted)]">
-                  {t("Before that, old update emails ({from} to {to}) show at least this much; the real numbers may be higher. Moves: {moves} · edits: {edits} · cancelled: {cancellations}", {
-                    from: day(recovered.from), to: day(recovered.to),
-                    moves: recovered.moves.total + recovered.movesWithUnknownNotice,
-                    edits: recovered.moveEdits, cancellations: recovered.cancellations.total,
-                  })}
-                </p>
+                <div className="space-y-1 text-xs text-[var(--muted)]">
+                  <p>{t("Before that, old update emails ({from} to {to}) show at least this much; the real numbers may be higher.", { from: day(recovered.from), to: day(recovered.to) })}</p>
+                  <ul className="space-y-1">
+                    <li>
+                      {t("Cancelled: {count}", { count: recovered.cancellations.total })}
+                      {recovered.cancellations.total > 0 ? ` (${breakdown(recovered.cancellations)})` : null}
+                    </li>
+                    <li>
+                      {t("Moves: {moves} · edits: {edits}", { moves: recoveredMoves(recovered), edits: recovered.moveEdits })}
+                      {recoveredMoves(recovered) > 0
+                        ? ` (${[
+                            breakdown(recovered.moves),
+                            ...(recovered.movesWithUnknownNotice > 0
+                              ? [t("{count} with unknown notice", { count: recovered.movesWithUnknownNotice })]
+                              : []),
+                          ].join(" · ")})`
+                        : null}
+                    </li>
+                  </ul>
+                </div>
               ) : null}
               <button
                 type="button"

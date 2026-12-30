@@ -55,6 +55,15 @@ describe("the schedule reports page", () => {
     expect(container.textContent).toContain("Not complete: this course was already running when schedule history began on Jan 5, 2027.");
   });
 
+  it("splits the changes found in old emails at 24 hours too", async () => {
+    await show({ courses: [{ ...course, partialSince: "2027-01-05T15:00:00Z", recovered: {
+      from: "2026-12-01T15:00:00Z", to: "2027-01-05T15:00:00Z", moves: { total: 1, early: 1, late: 0, afterStart: 0 }, moveEdits: 1,
+      movesWithUnknownNotice: 2, cancellations: { total: 2, early: 1, late: 1, afterStart: 0 }, addedCount: 0, lines: [],
+    } }] });
+    expect(container.textContent).toContain("Cancelled: 2 (1 with 24 hours' notice or more · 1 with less than 24 hours' notice)");
+    expect(container.textContent).toContain("Moves: 3 · edits: 1 (1 with 24 hours' notice or more · 0 with less than 24 hours' notice · 2 with unknown notice)");
+  });
+
   it("shows the server's refusal", async () => {
     await show({ error: "Forbidden." }, 403);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("Forbidden.");
