@@ -149,7 +149,9 @@ because anyone who has the code can join. Apply
 run as before, but no code can be loaded or saved.
 
 The class room also has the practice room's microphone level bar
-(`meet/MicLevel.tsx`) beside Mute, for anyone who may speak.
+(`meet/MicLevel.tsx`) beside Mute, for anyone who may speak. Next to it, in both
+rooms, is the name of the microphone in use, seen only by its owner. It appears once
+the microphone has been turned on, stays while muted, and follows a change of device.
 
 ## Practice room
 

@@ -366,6 +366,8 @@ const zh: Record<string, string> = {
   "Checklist": "检查清单",
   "Using a laptop's own microphone and speakers? The class room removes echo, but headphones work best.": "用笔记本电脑自带的麦克风和扬声器？课堂会消除回声，但戴耳机效果最好。",
   "Microphone level": "麦克风音量",
+  "Microphone:": "麦克风：",
+  "Microphone: {name}": "麦克风：{name}",
   "Recording… speak now": "正在录音……请说话",
   "Play recording": "播放录音",
   "Could not record your microphone. Check that the mic level moves and try again.": "无法录制麦克风音频。请确认音量条会跳动，然后重试。",
