@@ -226,6 +226,9 @@ DNS is on Cloudflare, with a local updater for the home address. See
   impact numbers skip it with its classes, enrollments and attendance. Made
   for the App Store review demo course. Rule: `src/lib/unlistedCourses.ts`;
   apply `20261201140000_course_unlisted.sql` before deployment.
+- `GET /api/courses` is public, so it sends tutors' email addresses to
+  management only (`src/lib/courseListPrivacy.ts`), and its `?trash=true` list
+  of deleted courses is refused to everyone else.
 
 - YanLearn app support (December 2026): the iOS/iPadOS app (`~/yanlearn-app`,
   separate repo) uses the site's own API with the `session` cookie; native

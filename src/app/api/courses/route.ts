@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isComingSoonCourse } from "@/lib/comingSoon";
 import { canSeeUnlistedCourse } from "@/lib/unlistedCourses";
+import { withTutorEmailsFor } from "@/lib/courseListPrivacy";
 import { createClient } from "@supabase/supabase-js";
 import { canManageCourses, isExecutive, isFounder, isHighRankingChiefExecutive, resolveUserRole } from "@/lib/roles";
 import { getRequestUser } from "@/lib/authServer";
@@ -226,8 +227,14 @@ export async function GET(request: NextRequest) {
     auth: { persistSession: false },
   });
 
+  const isManagement = user ? isFounder(resolveUserRole(user.email, user.role ?? null)) : false;
+
+  // Deleted courses are management's alone, like deleting and restoring them.
   const trash = request.nextUrl.searchParams.get("trash") === "true";
-  
+  if (trash && !isManagement) {
+    return NextResponse.json({ error: user ? "Forbidden." : "Unauthorized." }, { status: user ? 403 : 401 });
+  }
+
   let query = adminClient
     .from("courses")
     .select(
@@ -310,7 +317,6 @@ export async function GET(request: NextRequest) {
   );
 
   // An unlisted course is shown only to management, its tutors and its students.
-  const isManagement = user ? isFounder(resolveUserRole(user.email, user.role ?? null)) : false;
   const visible = data.filter((course) =>
     canSeeUnlistedCourse(course, { userId: user?.id ?? null, isManagement, enrolled: enrolledSet.has(course.id) })
   );
@@ -326,7 +332,7 @@ export async function GET(request: NextRequest) {
     const hidePrice = !trash && isComingSoonCourse(course);
 
     return {
-      ...course,
+      ...withTutorEmailsFor(course, { isManagement }),
       ...(hidePrice ? { donation_fee: null, paid_fee: null } : {}),
       enrollment_count: course.course_enrollments?.[0]?.count ?? 0,
       // A paid course is paid straight to its tutor, so it has no donation link.
