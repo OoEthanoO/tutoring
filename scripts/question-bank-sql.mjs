@@ -8,7 +8,7 @@
  * The JSON is an array of { title, prompt, starter? } in the order shown.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const field = 31, row = 30, none = 29; // Control characters no question contains.
@@ -59,7 +59,7 @@ end $check$;
 `;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   if (!process.argv[2]) throw new Error("Pass the questions' JSON file.");
   process.stdout.write(bankSql(JSON.parse(readFileSync(process.argv[2], "utf8"))));
 }
