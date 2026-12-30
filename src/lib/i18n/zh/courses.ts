@@ -1,5 +1,5 @@
-// Course list, course cards, enrollment form, My enrollments, paid courses
-// and post-course feedback.
+// Course list, course cards, enrollment form, My enrollments, paid courses,
+// post-course feedback and schedule reports.
 const zh: Record<string, string> = {
   // Subject labels (src/lib/courseVisuals.ts), shown with t(subject.label)
   "Coding": "编程",
@@ -241,6 +241,46 @@ const zh: Record<string, string> = {
   "Hide responses": "隐藏回答",
   "Show responses": "显示回答",
   "Chose not to answer.": "选择不作答。",
+
+  // Schedule reports (ScheduleReportsMenu)
+  "Schedule reports": "课程时间对比",
+  "Could not load the schedule reports.": "无法加载课程时间对比。",
+  "How each course's classes compare with the schedule it was published with. When a course ends, management gets its report by email. Notice is counted from when management entered the change here, not from when the tutor asked for it. Every move counts, even one that puts a class back. A class that was missed but never removed still shows on the final schedule. Only management can see this page.":
+    "对比每门课程的上课时间与最初发布时的安排。课程结束后，管理团队会收到该课程的对比邮件。提前通知的时间从管理团队在网站上录入更改时算起，而不是从导师提出时算起。每次改时间都会计数，包括改回原来时间的那一次。没有上但也没有从网站上删除的课，仍会显示在最终安排中。只有管理团队可以看到此页面。",
+  "No course has a schedule report yet.": "目前还没有课程时间对比。",
+  "{time} ({minutes} min)": "{time}（{minutes} 分钟）",
+  "24 hours or more ahead": "提前 24 小时或以上",
+  "less than 24 hours ahead": "提前不到 24 小时",
+  "after it was due to start": "在原定上课时间之后",
+  "{count} with 24 hours' notice or more": "提前 24 小时或以上 {count} 次",
+  "{count} with less than 24 hours' notice": "提前不到 24 小时 {count} 次",
+  "{count} entered after the class was due to start": "原定上课时间之后才录入 {count} 次",
+  "Cancelled": "已取消",
+  "As published": "与发布时相同",
+  "Added {time}": "于 {time} 添加",
+  "Moved from {from} to {to}, entered {entered}, {notice}": "从 {from} 改到 {to}，录入于 {entered}，{notice}",
+  "Length changed from {from} to {to} min, entered {entered}": "时长从 {from} 分钟改为 {to} 分钟，录入于 {entered}",
+  "Cancelled {entered}, {notice}": "于 {entered} 取消，{notice}",
+  "ends {date}": "{date} 结束",
+  "Classes: {published} published, {final} on the final schedule": "课次：发布时 {published} 节，最终安排 {final} 节",
+  "Cancelled: {count}": "取消：{count} 节",
+  "Moves: {moves} · classes moved: {classes} · edits: {edits}": "改时间：{moves} 次 · 涉及课次：{classes} 节 · 操作：{edits} 次",
+  "Added later: {count}": "后来添加：{count} 节",
+  "Length changes: {count}": "时长更改：{count} 次",
+  "Ended up at a different time than published: {count}": "最终时间与发布时不同：{count} 节",
+  "Not complete: this course was already running when schedule history began on {date}. “Published” means its schedule on that day, and earlier changes are not counted above.":
+    "数据不完整：{date} 开始记录时间更改时，这门课程已在进行中。“发布时”指当天的安排，更早的更改未计入以上数字。",
+  "Before that, old update emails ({from} to {to}) show at least this much; the real numbers may be higher. Moves: {moves} · edits: {edits} · cancelled: {cancellations}":
+    "在此之前，旧的更新邮件（{from} 至 {to}）显示至少有以下更改，实际数字可能更高。改时间：{moves} 次 · 操作：{edits} 次 · 取消：{cancellations} 节",
+  "Hide classes": "隐藏各节课",
+  "Show classes": "显示各节课",
+  "Class": "课次",
+  "Published": "发布时",
+  "Final schedule": "最终安排",
+  "Changes": "更改",
+  "Added": "后来添加",
+  "Not published": "发布时没有",
+  "None": "无",
 };
 
 export default zh;

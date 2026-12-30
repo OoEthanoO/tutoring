@@ -185,6 +185,15 @@ DNS is on Cloudflare, with a local updater for the home address. See
   after the form closes (My courses). Rules are pure in
   `src/lib/courseFeedback.ts`. See `COURSE_FEEDBACK.md`; apply
   `20261122120000_course_feedback.sql` before deployment.
+- Schedule reports (December 2026): a trigger on `course_classes` logs every
+  class added, moved, resized or removed (`course_schedule_changes`), and the
+  class-reminders cron fixes each course's published schedule and emails
+  management one comparison when the course ends
+  (`course_schedule_tracking`; also Admin → Schedule reports, management
+  only). A route that changes several classes in one save must give them the
+  same `schedule_edit_id`. Rules are pure in `src/lib/scheduleReport.ts`. See
+  `SCHEDULE_REPORTS.md`; apply `20261230120000_schedule_reports.sql` before
+  deployment.
 - Email (November 2026): every email goes through `deliverEmail` in
   `src/lib/mailer.ts` (nodemailer over SMTP; env `SMTP_USER`,
   `SMTP_PASSWORD`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`). Since 2026-11-26

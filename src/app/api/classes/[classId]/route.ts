@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { canManageCourses, isFounder, resolveUserRole } from "@/lib/roles";
@@ -104,7 +105,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Forbidden. Only founders, CEOs, and COOs can edit classes." }, { status: 403 });
   }
 
-  const updates: Record<string, string | number> = {};
+  // One value for every class this save changes, so the schedule history can
+  // tell a bulk shift from separate edits (SCHEDULE_REPORTS.md).
+  const scheduleEditId = randomUUID();
+  const updates: Record<string, string | number> = { schedule_edit_id: scheduleEditId };
   if (nextTitle) {
     updates.title = nextTitle;
   }
@@ -172,7 +176,9 @@ export async function PATCH(
         continue;
       }
 
-      const bulkUpdatePayload: { starts_at?: string; duration_hours?: number } = {};
+      const bulkUpdatePayload: { schedule_edit_id: string; starts_at?: string; duration_hours?: number } = {
+        schedule_edit_id: scheduleEditId,
+      };
       if (update.startsAt) {
         bulkUpdatePayload.starts_at = new Date(update.startsAt).toISOString();
       }

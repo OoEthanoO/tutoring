@@ -59,6 +59,7 @@ import {
 import { managementChannelName, sendBccEmail } from "@/lib/notificationsServer";
 import { deliverEmail, isEmailConfigured, MISSING_EMAIL_CONFIG } from "@/lib/mailer";
 import { sendFeedbackInvites, type FeedbackInviteResult } from "@/lib/courseFeedbackServer";
+import { runScheduleReports, type ScheduleReportResult } from "@/lib/scheduleReportServer";
 import { demoteExpiredPendingExecutives, type PendingDemotionResult } from "@/lib/pendingExecutivesServer";
 import { expireClassRecordings, type RecordingExpiryResult } from "@/lib/recordings";
 import { recorderDiagnosticsRetentionMs } from "@/lib/recorderDiagnostics";
@@ -3615,6 +3616,21 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
     }
   }
 
+  // --- Schedule reports ----------------------------------------------------------
+  // Fix each newly opened course's published schedule, and once a course has
+  // ended email management how its classes compared with it (SCHEDULE_REPORTS.md).
+  let scheduleReports: ScheduleReportResult = { publishedCourseIds: [], reportedCourseIds: [], errors: [] };
+  try {
+    scheduleReports = await runScheduleReports(adminClient, Date.now(), {
+      timeZone: torontoTimeZone,
+      emailEnabled: emailRemindersEnabled,
+    });
+  } catch (error) {
+    scheduleReports.errors.push(
+      `Schedule report pass failed (is the migration applied?): ${error instanceof Error ? error.message : "Unknown error"}`
+    );
+  }
+
   // --- YanLearn Recorder ---------------------------------------------------------
   // Recordings live for 7 days after upload; delete the ones past that. Then,
   // at each class's five-minute deadline, check that the tutor's recorder is
@@ -3796,6 +3812,7 @@ ${tutorWasPresent ? "" : `<p><strong>Note:</strong> you were not detected in the
   return NextResponse.json({
     tutorChatHalfStrikes,
     feedbackInvites,
+    scheduleReports,
     pendingDemotions,
     recorderDiagnosticsCleanupError,
     recordingExpiry,

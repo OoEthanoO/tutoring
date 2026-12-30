@@ -10,6 +10,7 @@ import EmailHistoryMenu from "@/components/EmailHistoryMenu";
 import CoursesMenu from "@/components/CoursesMenu";
 import EnrolledCoursesMenu from "@/components/EnrolledCoursesMenu";
 import CourseFeedbackMenu from "@/components/CourseFeedbackMenu";
+import ScheduleReportsMenu from "@/components/ScheduleReportsMenu";
 import AllCoursesTableMenu from "@/components/AllCoursesTableMenu";
 import HomeMenu from "@/components/HomeMenu";
 import OurTeamMenu from "@/components/OurTeamMenu";
@@ -48,6 +49,7 @@ export type MenuKey =
   | "manage_courses"
   | "manage_enrollments"
   | "course_feedback"
+  | "schedule_reports"
   | "founder_tools"
   | "tutor_recruitment"
   | "emails"
@@ -80,6 +82,7 @@ const ALL_MENU_KEYS: readonly MenuKey[] = [
   "manage_courses",
   "manage_enrollments",
   "course_feedback",
+  "schedule_reports",
   "founder_tools",
   "tutor_recruitment",
   "emails",
@@ -471,6 +474,7 @@ export default function DashboardMenus() {
       admin.push({ key: "founder_tools", label: t("Manage accounts") });
       admin.push({ key: "manage_enrollments", label: t("Manage enrollments") });
       admin.push({ key: "course_feedback", label: t("Course feedback") });
+      admin.push({ key: "schedule_reports", label: t("Schedule reports") });
     }
     if (role && isHighRankingChiefExecutive(role)) {
       admin.push({ key: "emails", label: t("Emails") });
@@ -618,6 +622,7 @@ export default function DashboardMenus() {
       {activeMenu === "manage_courses" ? <ManageMyCoursesMenu /> : null}
       {activeMenu === "manage_enrollments" ? <ManageEnrollmentsMenu /> : null}
       {activeMenu === "course_feedback" ? <CourseFeedbackMenu /> : null}
+      {activeMenu === "schedule_reports" ? <ScheduleReportsMenu /> : null}
       {activeMenu === "founder_tools" ? <AdminUserManager /> : null}
       {activeMenu === "tutor_recruitment" ? <TutorRecruitmentGuide /> : null}
       {activeMenu === "emails" && isHighRankingChiefExecutive(role) ? <EmailHistoryMenu /> : null}
