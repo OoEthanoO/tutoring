@@ -146,8 +146,7 @@ export const intermediatePython = [
   },
   {
     "title": "19.4: Inheritance Basics",
-    "prompt": "Using the Animal class from the example, create a child class Dog that overrides speak to print the dog's name followed by \"says woof\". Create a Dog and call speak.",
-    "starter": "class Animal:\n    def __init__(self, name):\n        self.name = name\n\n    def speak(self):\n        print(f\"{self.name} makes a sound\")\n\n"
+    "prompt": "Using the Animal class from the example, create a child class Dog that overrides speak to print the dog's name followed by \"says woof\". Create a Dog and call speak."
   },
   {
     "title": "20.1: Planning the Program",
