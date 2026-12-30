@@ -16,12 +16,15 @@ it("publishes a custom question when the optional catalog is unavailable", async
   const sent:Record<string,unknown>[]=[];
   vi.stubGlobal("fetch",vi.fn(async (_url:string, opts?:RequestInit) => {
     if (opts?.method==="POST") sent.push(JSON.parse(String(opts.body)));
+    // Everyone but the bank's owner is refused, which must stay invisible.
+    if (_url.includes("outline")) return Response.json({error:"refused"},{status:403});
     return Response.json(data);
   }));
   try {
     await act(async()=>root.render(<MeetingExercises classId="class" staff/>));
     await act(async()=>[...rootElement.querySelectorAll("button")].find(b=>b.textContent==="Start exercise")!.click());
     expect(rootElement.querySelector("form select")).toBeNull();
+    expect(rootElement.textContent).not.toContain("refused"); expect(rootElement.textContent).not.toContain("Could not load");
     expect(rootElement.querySelector("input[type=file]")).toBeNull();
     const prompt=rootElement.querySelector<HTMLTextAreaElement>('textarea[placeholder="Paste or type what students should solve."]')!;
     expect(prompt.value).toBe("");

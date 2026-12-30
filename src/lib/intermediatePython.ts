@@ -1,4 +1,4 @@
-// Tutor-only question catalog. Never include solutions or homework in this response.
+// Served only to the owner in questionBankAccess.ts. Never include solutions or homework in this response.
 export const intermediatePython = [
   {
     "title": "11.1: Introduction to Tuples",

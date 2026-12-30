@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { exerciseIdValid } from "@/lib/classExercises";
-import { getRequestUser } from "@/lib/authServer";
+import { getRequestActor, getRequestUser } from "@/lib/authServer";
+import { canOpenQuestionBank } from "@/lib/questionBankAccess";
 import { isAllowedRequestOrigin } from "@/lib/requestOrigin";
 import { getExerciseAccess, readExerciseState, mutateExercise, exerciseJson, exerciseFailure, exerciseBody, ExerciseError } from "@/lib/classExercisesServer";
 
@@ -12,6 +13,9 @@ export async function GET(request: NextRequest, context: Context) {
     const review = request.nextUrl.searchParams.get("review");
     const access = await getExerciseAccess(await getRequestUser(request), (await context.params).classId, staff);
     if (staff && request.nextUrl.searchParams.get("outline") === "1") {
+      if (!canOpenQuestionBank(await getRequestActor(request), access.user)) {
+        throw new ExerciseError("The question bank is not available to this account.", 403);
+      }
       const { intermediatePython } = await import("@/lib/intermediatePython");
       return exerciseJson(intermediatePython);
     }

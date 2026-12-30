@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { SessionUser } from "./authServer";
-const mocks = vi.hoisted(() => ({ getAdminClient: vi.fn(), getRequestUser: vi.fn(), getRecorderUser: vi.fn(), announce: vi.fn() }));
-vi.mock("@/lib/authServer", () => ({ getAdminClient: mocks.getAdminClient, getRequestUser: mocks.getRequestUser }));
+const mocks = vi.hoisted(() => ({ getAdminClient: vi.fn(), getRequestUser: vi.fn(), getRequestActor: vi.fn(), getRecorderUser: vi.fn(), announce: vi.fn() }));
+vi.mock("@/lib/authServer", () => ({ getAdminClient: mocks.getAdminClient, getRequestUser: mocks.getRequestUser, getRequestActor: mocks.getRequestActor }));
 vi.mock("@/lib/recorderAuth", () => ({ getRecorderUser: mocks.getRecorderUser }));
 vi.mock("@/lib/notificationsServer", () => ({ sendDiscordCourseRoleMessage: mocks.announce }));
 import { GET as studentGet, POST as studentPost } from "@/app/api/class-exercises/[classId]/route";
@@ -160,5 +160,48 @@ describe("private exercise endpoints", () => {
     const mark = await studentPost(request({action:"grade",submissionId:questionId,status:"correct",feedback:"Good"},true),context);
     expect(mark.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("class_exercise_action",expect.objectContaining({p_action:"grade"}));
+  });
+});
+
+describe("the Python question bank", () => {
+  const verified = { email_verified_at: "2026-01-01T00:00:00Z" };
+  const owner = { ...user, ...verified, id: "owner-id", email: "EthanXuCoder@gmail.com", role: "CEO" } as SessionUser;
+  const founder = { ...user, ...verified, id: "founder-id", email: "founder@example.test", role: "founder" } as SessionUser;
+  const tutor = { ...user, ...verified, id: "tutor-id", email: "tutor@example.test", role: "executive" } as SessionUser;
+  const coTutor = { ...tutor, id: "co-tutor-id" } as SessionUser;
+  const open = (account: SessionUser | null, actor = account) => {
+    mocks.getRequestUser.mockResolvedValue(account); mocks.getRequestActor.mockResolvedValue(actor);
+    return studentGet(new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}?view=tutor&outline=1`), context);
+  };
+  it("opens for its owner", async () => {
+    const response = await open(owner);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toHaveLength(40);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+  it.each([
+    ["another founder", founder, founder],
+    ["the course's own tutor", tutor, tutor],
+    ["a co-tutor", coTutor, coTutor],
+    ["a student", user, user],
+    ["a founder viewing the owner's account", owner, founder],
+    ["the owner viewing a tutor's account", tutor, owner],
+    ["an unverified account with the owner's address", { ...owner, email_verified_at: null }, { ...owner, email_verified_at: null }],
+  ])("is refused to %s", async (_name, account, actor) => {
+    const response = await open(account, actor);
+    expect(response.status).toBe(403);
+    expect(Object.keys(await response.json())).toEqual(["error"]);
+  });
+  it("needs a signed-in account", async () => expect((await open(null)).status).toBe(401));
+  it("never goes to a student who leaves out the tutor view", async () => {
+    mocks.getRequestUser.mockResolvedValue(user); mocks.getRequestActor.mockResolvedValue(user);
+    const response = await studentGet(new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}?outline=1`), context);
+    expect(JSON.stringify(await response.json())).not.toContain("remove_task");
+  });
+  it("leaves other management and tutors able to run exercises", async () => {
+    for (const account of [founder, tutor, coTutor]) {
+      mocks.getRequestUser.mockResolvedValue(account);
+      expect((await studentGet(request(undefined, true), context)).status).toBe(200);
+    }
   });
 });
