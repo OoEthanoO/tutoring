@@ -156,7 +156,7 @@ export const intermediatePython = [
   {
     "title": "20.2: Building the Core Features",
     "prompt": "Add a remove_task function to the project. It should show the tasks, ask for a task number, convert it to an index, check the index is valid, and use pop to delete that task.",
-    "starter": "tasks = [\"Study\", \"Read\", \"Play\"]\n\n"
+    "starter": "tasks = [\n    {\"name\": \"Study\", \"done\": False},\n    {\"name\": \"Read\", \"done\": True},\n    {\"name\": \"Play\", \"done\": False}\n]\n\ndef view_tasks():\n    if len(tasks) == 0:\n        print(\"No tasks yet\")\n    for i, task in enumerate(tasks):\n        if task[\"done\"]:\n            print(f\"{i + 1}. [x] {task['name']}\")\n        else:\n            print(f\"{i + 1}. [ ] {task['name']}\")\n\n"
   },
   {
     "title": "20.3: Saving and Loading with Files",
@@ -165,6 +165,6 @@ export const intermediatePython = [
   {
     "title": "20.4: Hardening the Program and Final Review",
     "prompt": "Take the remove_task function from Subunit 20.2 and harden it with try and except so that entering text instead of a number prints \"Please enter a number\" and returns without crashing.",
-    "starter": "tasks = [\"Study\", \"Read\", \"Play\"]\n\n# Paste your remove_task function from 20.2 below.\n"
+    "starter": "tasks = [\n    {\"name\": \"Study\", \"done\": False},\n    {\"name\": \"Read\", \"done\": True},\n    {\"name\": \"Play\", \"done\": False}\n]\n\ndef view_tasks():\n    if len(tasks) == 0:\n        print(\"No tasks yet\")\n    for i, task in enumerate(tasks):\n        if task[\"done\"]:\n            print(f\"{i + 1}. [x] {task['name']}\")\n        else:\n            print(f\"{i + 1}. [ ] {task['name']}\")\n\ndef save_tasks():\n    with open(\"tasks.txt\", \"w\") as file:\n        for task in tasks:\n            file.write(f\"{task['name']},{task['done']}\\n\")\n\n# Paste your remove_task function from 20.2 below.\n"
   }
 ];
