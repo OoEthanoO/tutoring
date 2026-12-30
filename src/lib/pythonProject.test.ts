@@ -1,16 +1,7 @@
 import { expect, it } from "vitest";
 import { mergeSaved, pack, pythonToCopy, unpack } from "./pythonProject";
-import { intermediatePython } from "./intermediatePython";
 import { hasPythonSyntaxErrors } from "./pythonSyntax";
 
-it("provides four editable prompts for each unit, with no solutions",()=>{
-  expect(intermediatePython).toHaveLength(40);
-  intermediatePython.forEach(({title,prompt,starter},i)=>{
-    expect(title.startsWith((11+Math.floor(i/4))+"."+(1+i%4)+":")).toBe(true);
-    expect(prompt).not.toMatch(/Solution:|Homework Question/);
-    expect(pack(unpack(starter??""))).toEqual(starter??"");
-  });
-});
 it("turns files a program saved into tabs and names the ones that cannot be",()=>{
   const code='main\n# %% file: notes.txt\nold\n';
   const saved=mergeSaved(code,[{name:"notes.txt",source:"new\n"},{name:"high-scores.txt",source:"9\n"},{name:"empty.txt",source:""}]);

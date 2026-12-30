@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { exerciseIdValid } from "@/lib/classExercises";
 import { getRequestActor, getRequestUser } from "@/lib/authServer";
 import { canOpenQuestionBank } from "@/lib/questionBankAccess";
+import { readQuestionBank } from "@/lib/questionBankServer";
 import { isAllowedRequestOrigin } from "@/lib/requestOrigin";
 import { getExerciseAccess, readExerciseState, mutateExercise, exerciseJson, exerciseFailure, exerciseBody, ExerciseError } from "@/lib/classExercisesServer";
 
@@ -16,8 +17,7 @@ export async function GET(request: NextRequest, context: Context) {
       if (!canOpenQuestionBank(await getRequestActor(request), access.user)) {
         throw new ExerciseError("The question bank is not available to this account.", 403);
       }
-      const { intermediatePython } = await import("@/lib/intermediatePython");
-      return exerciseJson(intermediatePython);
+      return exerciseJson(await readQuestionBank(access.db));
     }
     return exerciseJson(await readExerciseState(access, staff, exerciseIdValid(review) ? review : null));
   } catch (error) { return exerciseFailure(error); }
