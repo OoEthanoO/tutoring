@@ -23,6 +23,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 import { chatUnreadEvent } from "@/lib/courseChat";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import HelpMenu from "@/components/HelpMenu";
+import { YanStudioMenu } from "@/components/YanStudioPage";
 import TutorRecruitmentGuide from "@/components/TutorRecruitmentGuide";
 import ReadmeMenu from "@/components/ReadmeMenu";
 import SponsorsMenu from "@/components/SponsorsMenu";
@@ -55,6 +56,7 @@ export type MenuKey =
   | "emails"
   | "withdrawals"
   | "help"
+  | "yanstudio"
   | "readme"
   | "events"
   | "forms"
@@ -88,6 +90,7 @@ const ALL_MENU_KEYS: readonly MenuKey[] = [
   "emails",
   "withdrawals",
   "help",
+  "yanstudio",
   "readme",
   "events",
   "forms",
@@ -506,6 +509,8 @@ export default function DashboardMenus() {
       entries.push({ type: "group", key: "admin", label: t("Admin"), items: admin });
     }
     entries.push({ type: "item", item: { key: "help", label: t("Help") } });
+    // The founder's own paid business. The tab says that it is separate from YanLearn.
+    entries.push({ type: "item", item: { key: "yanstudio", label: "YanStudio" } });
     return entries;
   }, [role, hasForms, trashCount, active, t]);
 
@@ -628,6 +633,7 @@ export default function DashboardMenus() {
       {activeMenu === "emails" && isHighRankingChiefExecutive(role) ? <EmailHistoryMenu /> : null}
       {activeMenu === "withdrawals" ? <WithdrawHoursMenu /> : null}
       {activeMenu === "help" ? <HelpMenu /> : null}
+      {activeMenu === "yanstudio" ? <YanStudioMenu /> : null}
       {activeMenu === "readme" ? <ReadmeMenu /> : null}
       {activeMenu === "events" ? <EventsMenu /> : null}
       {activeMenu === "forms" ? <FormsMenu /> : null}

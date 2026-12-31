@@ -256,7 +256,7 @@ DNS is on Cloudflare, with a local updater for the home address. See
 
 - `/yanstudio` (`src/components/YanStudioPage.tsx`): one page about YanStudio,
   Ethan's own paid business, linked from the footer and a strip at the end of
-  Home. It must keep saying that YanStudio is separate from YanLearn and that
+  Home, and shown as the YanStudio tab beside Help. It must keep saying that YanStudio is separate from YanLearn and that
   paying it is not a donation, and stay away from donation content. Prices are
   in `src/lib/yanStudio.ts` and must match YanStudio's own site.
 

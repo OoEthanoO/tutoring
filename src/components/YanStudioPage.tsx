@@ -6,11 +6,12 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 import { yanStudioPrices, yanStudioUrl } from "@/lib/yanStudio";
 
 /**
- * One short page about YanStudio, the founder's own paid business: what it makes, how
- * ordering works, and about it. The words match YanStudio's own site. Keep the line saying
- * that it is separate from YanLearn and that paying it is not a donation.
+ * YanStudio, the founder's own paid business: what it makes, how ordering works, and about
+ * it. Shown on its own page (/yanstudio) and as a tab beside Help. The words match
+ * YanStudio's own site. Keep the line saying that it is separate from YanLearn and that
+ * paying it is not a donation.
  */
-export default function YanStudioPage() {
+function YanStudioSections() {
   const { t } = useI18n();
   const price = (amount: number) => `CA$${amount}`;
 
@@ -55,6 +56,86 @@ export default function YanStudioPage() {
   ];
 
   return (
+    <>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t("What we make")}</h2>
+        <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+          {services.map((service) => (
+            <li key={service.title} className="py-3">
+              <p className="flex items-baseline justify-between gap-4 text-sm font-semibold">
+                {service.title}
+                <span className="whitespace-nowrap tabular-nums">{service.price}</span>
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{service.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t("How ordering works")}</h2>
+        <ol className="space-y-3 text-sm leading-relaxed">
+          {steps.map((step, index) => (
+            <li key={step.title} className="flex gap-3">
+              <span className="w-4 shrink-0 font-semibold tabular-nums text-[var(--muted)]">{index + 1}</span>
+              <p>
+                <span className="font-semibold">{step.title}</span>
+                <span className="block text-[var(--muted)]">{step.text}</span>
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t("About YanStudio")}</h2>
+        <dl className="space-y-3 text-sm leading-relaxed">
+          {about.map((item) => (
+            <div key={item.title}>
+              <dt className="font-semibold">{item.title}</dt>
+              <dd className="text-[var(--muted)]">{item.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <a
+        href={yanStudioUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex rounded-full bg-[var(--foreground)] px-5 py-2.5 text-sm font-semibold text-[var(--background)] transition hover:opacity-90"
+      >
+        {t("Visit YanStudio")}
+      </a>
+    </>
+  );
+}
+
+function SeparateBusiness() {
+  const { t } = useI18n();
+  return (
+    <p className="text-sm leading-relaxed text-[var(--muted)]">
+      {t("YanStudio is a separate paid business run by YanLearn's founder. Payments to it are not donations to SickKids.")}
+    </p>
+  );
+}
+
+/** The dashboard tab. */
+export function YanStudioMenu() {
+  return (
+    <section className="space-y-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+      <header className="space-y-1">
+        <h2 className="text-2xl font-semibold tracking-tight text-[var(--foreground)]">YanStudio</h2>
+        <SeparateBusiness />
+      </header>
+      <YanStudioSections />
+    </section>
+  );
+}
+
+export default function YanStudioPage() {
+  const { t } = useI18n();
+  return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <main className="mx-auto w-full max-w-3xl space-y-10 px-6 py-12">
         <header className="space-y-2">
@@ -65,61 +146,9 @@ export default function YanStudioPage() {
             <LanguageToggle />
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">YanStudio</h1>
-          <p className="text-sm leading-relaxed text-[var(--muted)]">
-            {t("YanStudio is a separate paid business run by YanLearn's founder. Payments to it are not donations to SickKids.")}
-          </p>
+          <SeparateBusiness />
         </header>
-
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">{t("What we make")}</h2>
-          <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-            {services.map((service) => (
-              <li key={service.title} className="py-3">
-                <p className="flex items-baseline justify-between gap-4 text-sm font-semibold">
-                  {service.title}
-                  <span className="whitespace-nowrap tabular-nums">{service.price}</span>
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{service.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">{t("How ordering works")}</h2>
-          <ol className="space-y-3 text-sm leading-relaxed">
-            {steps.map((step, index) => (
-              <li key={step.title} className="flex gap-3">
-                <span className="w-4 shrink-0 font-semibold tabular-nums text-[var(--muted)]">{index + 1}</span>
-                <p>
-                  <span className="font-semibold">{step.title}</span>
-                  <span className="block text-[var(--muted)]">{step.text}</span>
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">{t("About YanStudio")}</h2>
-          <dl className="space-y-3 text-sm leading-relaxed">
-            {about.map((item) => (
-              <div key={item.title}>
-                <dt className="font-semibold">{item.title}</dt>
-                <dd className="text-[var(--muted)]">{item.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <a
-          href={yanStudioUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex rounded-full bg-[var(--foreground)] px-5 py-2.5 text-sm font-semibold text-[var(--background)] transition hover:opacity-90"
-        >
-          {t("Visit YanStudio")}
-        </a>
+        <YanStudioSections />
       </main>
     </div>
   );
