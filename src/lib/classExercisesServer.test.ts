@@ -18,19 +18,21 @@ let enrolled: boolean;
 let dbError: unknown;
 let preMigration: boolean;
 let correct: string[];
+let bank: { data: unknown; error: unknown };
 const rpc = vi.fn();
 const context = { params: Promise.resolve({ classId }) };
 const request = (body?: unknown, staff = false) => new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}${staff ? "?view=tutor" : ""}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
 
 beforeEach(() => {
   vi.clearAllMocks(); queries = []; enrolled = true; dbError = null; preMigration = false; correct = [];
+  bank = { data: [{ title: "1.1: Made up", prompt: "Print 1.", starter: "x = 1\n\n" }, { title: "1.2: Also made up", prompt: "Print 2.", starter: null }], error: null };
   mocks.getRequestUser.mockResolvedValue(user);
   mocks.getRecorderUser.mockResolvedValue({ ...user, id: "tutor-id", role: "executive" });
   mocks.announce.mockResolvedValue(true);
   rpc.mockResolvedValue({ data: null, error: null });
   mocks.getAdminClient.mockReturnValue({ rpc, from: (table: string) => {
     const q: Query = { table, filters: {}, select: "" }; queries.push(q);
-    const result = () => ({ error: dbError ?? (preMigration && /(?:language|code_comments)/.test(q.select)
+    const result = () => table === "python_question_bank" ? bank : ({ error: dbError ?? (preMigration && /(?:language|code_comments)/.test(q.select)
       ? {code:"42703",message:"column class_exercise_questions.language does not exist"} : null), data: table === "course_classes" ? lesson
       : table === "course_enrollments" ? (enrolled ? { id: "enrolled" } : null)
       : table === "class_exercise_rooms" ? { current_question_id: questionId, announced_at: "2026-09-13" }
@@ -176,7 +178,9 @@ describe("the Python question bank", () => {
   it("opens for its owner", async () => {
     const response = await open(owner);
     expect(response.status).toBe(200);
-    expect(await response.json()).toHaveLength(40);
+    expect(await response.json()).toEqual([
+      { title: "1.1: Made up", prompt: "Print 1.", starter: "x = 1\n\n" }, { title: "1.2: Also made up", prompt: "Print 2." },
+    ]);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
   it.each([
@@ -191,12 +195,23 @@ describe("the Python question bank", () => {
     const response = await open(account, actor);
     expect(response.status).toBe(403);
     expect(Object.keys(await response.json())).toEqual(["error"]);
+    expect(queries.some(q => q.table === "python_question_bank")).toBe(false);
+  });
+  it.each([
+    ["is empty", { data: [], error: null }],
+    ["has no table yet", { data: null, error: { code: "PGRST205", message: "Could not find the table" } }],
+  ])("sends an empty list, not an error, when the bank %s", async (_name, state) => {
+    bank = state;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await open(owner);
+    expect(response.status).toBe(200); expect(await response.json()).toEqual([]);
+    log.mockRestore();
   });
   it("needs a signed-in account", async () => expect((await open(null)).status).toBe(401));
   it("never goes to a student who leaves out the tutor view", async () => {
     mocks.getRequestUser.mockResolvedValue(user); mocks.getRequestActor.mockResolvedValue(user);
     const response = await studentGet(new NextRequest(`https://learn.ethanyanxu.com/api/class-exercises/${classId}?outline=1`), context);
-    expect(JSON.stringify(await response.json())).not.toContain("remove_task");
+    expect(JSON.stringify(await response.json())).not.toContain("Made up");
   });
   it("leaves other management and tutors able to run exercises", async () => {
     for (const account of [founder, tutor, coTutor]) {

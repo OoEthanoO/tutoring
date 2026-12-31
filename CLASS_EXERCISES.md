@@ -10,9 +10,7 @@ editor, question bank and run checks. A class starts with the type it used last;
 coding courses start on Python and other courses on Written answer (`isCodingCourse`). Both share
 the timer, inline comments, retries and history. Written answers have no file or drawing upload.
 
-The Python question bank is only for Ethan's own account (`src/lib/questionBankAccess.ts`). The
-server refuses everyone else, other management and tutors included, and they see no picker: they type
-or paste their questions. Viewing Ethan's account as another member of management does not open it.
+The Python question bank is private to one account; see "Question bank" below.
 
 1. Open **Class exercises**, click **Start exercise**, type or paste a question, and click **Share in meeting**. Review the editable question and starter files before sharing. Only the chosen question goes to students. Students are notified in the call; this does not send a Discord announcement.
 2. Set the time limit (15 minutes by default). Starter code and submissions with Python errors are under **Exercise options**. While the exercise is open, the timer can add or remove time, be set to a new time, or stop. **Resume timer** continues with the time that was left.
@@ -37,6 +35,27 @@ Python in a browser cannot start threads (`threading`, `ThreadPoolExecutor`, `as
 These standard modules are missing too: `sqlite3`, `ssl`, `lzma`, `tkinter`, `turtle`, `curses`, `readline`.
 
 The execution time limit pauses while students type. The class deadline continues to run. Browsers with WebAssembly JavaScript Promise Integration resume the same program after `input()`. Older browsers replay prior answers in an isolated worker, so time-dependent code may produce different results. Input lines stay in the browser.
+
+## Question bank
+
+The bank opens only for Ethan's own account (`src/lib/questionBankAccess.ts`). The server refuses
+everyone else, other management and tutors included, and they see no picker: they type or paste
+their questions. Viewing Ethan's account as another member of management does not open it.
+
+The questions live only in the table `python_question_bank`, because this repository is public.
+Never commit their text, in tests and migrations included. Without the table or its rows the picker
+is simply hidden. The database backups cover them.
+
+To change them, edit the private JSON file (an array of `title`, `prompt` and an optional
+`starter`, in the order shown), then replace the whole bank:
+
+```powershell
+node scripts/question-bank-sql.mjs <questions.json> > 20270101120000_question_bank_rows.sql
+```
+
+Copy that SQL to `C:\ProgramData\YanLearn\migrations` on the server and run `apply-migration.ps1`
+on it, as in `SELF_HOSTING.md`. Use a new file name each time. It runs in one transaction and undoes
+itself unless every stored row matches the file. No website update is needed.
 
 ## Test classroom
 
