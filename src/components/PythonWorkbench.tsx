@@ -66,7 +66,10 @@ export default function PythonWorkbench({
   const [phase, setPhase] = useState<"loading" | "running" | null>(null);
   const [last, setLast] = useState<(PythonValidation & { stdin: string }) | null>(null);
   const [interactive, setInteractive] = useState(true);
-  const [prompt, setPrompt] = useState<PythonPrompt | null>(null);
+  // The console stays on screen after an answer, until the program asks again or ends. Taking it
+  // away for that moment made the page flash white, and jump when the output sits below the code.
+  const [prompt, setPrompt] = useState<(PythonPrompt & { answered?: boolean }) | null>(null);
+  const [slow, setSlow] = useState(false);
   const consoleInput = useRef<HTMLInputElement>(null);
   const transcript = useRef<HTMLPreElement>(null);
   const section = useRef<HTMLElement>(null);
@@ -82,16 +85,26 @@ export default function PythonWorkbench({
       output.current?.scrollIntoView?.({ block: "nearest" });
       if (document.activeElement === document.body) focusEditor();
     }
-    if (prompt) {
+    if (prompt && !prompt.answered) {
       consoleInput.current?.focus({ preventScroll: true });
       consoleInput.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [prompt, last]);
 
+  // Most answers are handled within a frame or two, so only a longer wait is worth announcing.
+  const answered = !!prompt?.answered;
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setTimeout(() => setSlow(true), 250);
+    return () => { clearTimeout(timer); setSlow(false); };
+  }, [answered]);
+
   function sendLine(line: string | null) {
+    // Anything typed before the program asks again waits in the box.
+    if (!prompt || prompt.answered) return;
     if (consoleInput.current) consoleInput.current.value = "";
-    prompt?.reply(line);
-    setPrompt(null);
+    setPrompt({ ...prompt, answered: true, stdout: line === null ? prompt.stdout : `${prompt.stdout}${line}\n` });
+    prompt.reply(line);
   }
 
   const id = useId();
@@ -238,7 +251,7 @@ export default function PythonWorkbench({
       <p className="text-sm font-semibold">{t("Python output")}</p>
       {prompt && <div className="space-y-2 rounded-lg bg-[#101723] p-3 text-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span role="status" className="font-semibold text-emerald-300">{t("Waiting for input")}</span>
+          <span role="status" className="font-semibold text-emerald-300">{slow ? t("Running Python…") : t("Waiting for input")}</span>
           <button type="button" className="rounded px-2 py-1 text-slate-300 hover:bg-slate-700"
             onClick={() => sendLine(null)}>{t("Send EOF")}</button>
         </div>

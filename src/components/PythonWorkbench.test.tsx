@@ -128,6 +128,57 @@ describe("Python workbench", () => {
     expect(container.textContent).toContain("you inputted 57");
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({mode:"run",result:expect.objectContaining({status:"ok"})}));
   });
+  it("keeps the console on screen between an answer and the next question", async () => {
+    const reply = vi.fn(), next = vi.fn();
+    let finish!: (value: PythonRunResult) => void;
+    runner.execute.mockImplementationOnce(({onReady, onInput}) => {
+      onReady();
+      onInput({stdout:"1. Add\nChoose: ",stderr:"",remaining:11999,reply});
+      return new Promise(resolve => { finish = resolve; });
+    });
+    await click("Run Python");
+    const {onInput} = runner.execute.mock.calls[0][0];
+    const input = container.querySelector("input")!, transcript = container.querySelector("pre")!;
+    const press = () => act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true, cancelable:true})); });
+    input.value = "1";
+    await press();
+    // Removing the console here is what made the page flash white and jump on every answer.
+    expect(container.querySelector("input")).toBe(input);
+    expect(container.querySelector("pre")).toBe(transcript);
+    expect(document.activeElement).toBe(input);
+    expect(transcript.textContent).toBe("1. Add\nChoose: 1\n");
+    expect(input.value).toBe("");
+    // The program is not asking yet: a second Enter sends nothing, and what was typed waits.
+    input.value = "Study";
+    await press();
+    expect(reply).toHaveBeenCalledExactlyOnceWith("1");
+    await act(async () => onInput({stdout:"1. Add\nChoose: 1\nTask: ",stderr:"",remaining:11990,reply:next}));
+    expect(container.querySelector("input")).toBe(input);
+    expect(input.value).toBe("Study");
+    await press();
+    expect(next).toHaveBeenCalledExactlyOnceWith("Study");
+    await act(async () => finish({...ok, stdout:"done\n"}));
+    expect(container.querySelector("input")).toBeNull();
+    expect(container.textContent).toContain("done");
+  });
+  it("says the program is running only when the next question takes a while", async () => {
+    vi.useFakeTimers();
+    try {
+      runner.execute.mockImplementationOnce(({onReady, onInput}) => {
+        onReady();
+        onInput({stdout:"? ",stderr:"",remaining:11999,reply:vi.fn()});
+        return new Promise(() => {});
+      });
+      await click("Run Python");
+      await click("Send");
+      expect(container.textContent).toContain("Waiting for input");
+      await act(async () => { vi.advanceTimersByTime(300); });
+      expect(container.textContent).toContain("Running Python…");
+      expect(container.textContent).not.toContain("Waiting for input");
+      await act(async () => runner.execute.mock.calls[0][0].onInput({stdout:"? \n? ",stderr:"",remaining:11998,reply:vi.fn()}));
+      expect(container.textContent).toContain("Waiting for input");
+    } finally { vi.useRealTimers(); }
+  });
   it("keeps blank answers distinct from EOF and discards prompts when code changes", async () => {
     const reply = vi.fn();
     const prompt = {stdout:"",stderr:"",remaining:11999,reply};
