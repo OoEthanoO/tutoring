@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { createPythonRunner, type PythonPrompt, type PythonRunMode, type PythonValidation } from "@/lib/pythonRunner";
+import { createPythonRunner, type PythonNotice, type PythonPrompt, type PythonRunMode, type PythonValidation } from "@/lib/pythonRunner";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
 import { canAutoFocus } from "@/lib/autoFocus";
 import { mergeSaved, pack, pythonToCopy, unpack, validFilename, type SourceFile } from "@/lib/pythonProject";
+import { testTargets } from "@/lib/pythonTests";
 
 const field = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2";
 const button = "rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -31,6 +32,7 @@ export default function PythonWorkbench({
   const [filename,setFilename] = useState("");
   const [warning,setWarning] = useState("");
   const files = (() => { try { return unpack(code); } catch { return [{name:"main.py",source:code}]; } })();
+  const hasTests = testTargets(code).length > 0;
   const pythonFiles = files.filter(f => f.name.endsWith(".py"));
   const file = files.find(f=>f.name===tab) ?? files[0];
   function addFile() {
@@ -116,7 +118,7 @@ export default function PythonWorkbench({
 
   async function execute(mode: PythonRunMode) {
     // Running again restarts the program; only ignore repeats while Python is still loading.
-    if (disabled || phase === "loading" || !files[0].source.trim()) return;
+    if (disabled || phase === "loading" || !(mode === "test" ? hasTests : files[0].source.trim())) return;
     const version = ++generation.current;
     if (section.current?.contains(document.activeElement)) focusEditor();
     setPrompt(null);
@@ -143,12 +145,19 @@ export default function PythonWorkbench({
       onReady: () => { if (version === generation.current) setPhase("running"); },
     });
     if (version !== generation.current) return;
-    if (mode === "run" && result.files) keepFiles(result.files, result.unreadableFiles);
+    if (mode !== "check" && result.files) keepFiles(result.files, result.unreadableFiles);
     setLast({ code: current, stdin, mode, result });
     setPrompt(null);
     setPhase(null);
     onValidationChange?.({ code: current, mode, result });
   }
+
+  const notices: Record<PythonNotice, string> = {
+    threads: t("Python in a browser has only one thread, so this editor can’t start another. Your code may be correct: run it with Python on a computer."),
+    processes: t("Python in a browser can’t start other processes. Your code may be correct: run it with Python on a computer."),
+    network: t("This editor can’t reach the internet. Your code may be correct: run it with Python on a computer."),
+    package: t("Check the name of the module you import. This editor has pytest and most of Python’s standard library, but no other packages."),
+  };
 
   return <section ref={section} className="@container min-w-0 outline-none" aria-label={t("Python editor")} tabIndex={-1}
     onKeyDownCapture={e => {
@@ -170,6 +179,8 @@ export default function PythonWorkbench({
       <div className="flex flex-wrap gap-2">
         <button type="button" className={`${button} !bg-emerald-700 !text-white hover:!bg-emerald-600`}
           disabled={disabled || !!phase || !files[0].source.trim()} onClick={() => void execute("run")}>{t("Run Python")}</button>
+        {hasTests && <button type="button" className={button}
+          disabled={disabled || !!phase} onClick={() => void execute("test")}>{t("Run tests")}</button>}
         <button type="button" className={button} disabled={disabled || !!phase || !files[0].source.trim()}
           onClick={() => void execute("check")}>{t("Check syntax")}</button>
         <button type="button" className={button} disabled={!pythonFiles.some(f => f.source.trim())} title="Alt+C (Mac: Option+C)" aria-keyshortcuts="Alt+C"
@@ -251,14 +262,17 @@ export default function PythonWorkbench({
       {!phase && !visible && <p className="text-sm text-[var(--muted)]">{t("Run your code to see the result here.")}</p>}
       {visible && <>
         <p role="status" className="text-sm">
-          {visible.result.status === "ok"
-            ? visible.mode === "check" ? t("Syntax check passed.") : t("Finished with no Python errors.")
+          {visible.result.status === "tests-failed" ? t("Not every test passed. See pytest’s report below.")
+            : visible.result.status === "ok"
+            ? visible.mode === "test" ? t("All tests passed.") : visible.mode === "check" ? t("Syntax check passed.") : t("Finished with no Python errors.")
             : visible.result.status === "cancelled" ? t("Execution stopped.")
             : visible.result.status === "python-error" ? t("Python found an error.")
             : visible.result.status === "timeout" ? t("Execution took too long.") : t("Could not run Python.")}
         </p>
         {!!visible.result.stdout && <pre ref={transcript} className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#101723] p-3 font-mono text-base text-slate-100">{visible.result.stdout}</pre>}
         {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
+        {visible.result.notice && <p className="text-sm">{notices[visible.result.notice]}</p>}
+        {visible.mode === "run" && visible.result.status === "ok" && hasTests && <p className="text-sm">{t("Running the program does not run its test functions. Press Run tests to run them with pytest.")}</p>}
         {visible.result.truncated && <p className="text-xs text-[var(--muted)]">{t("Output was shortened.")}</p>}
       </>}
     </div>

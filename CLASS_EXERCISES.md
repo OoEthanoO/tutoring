@@ -20,7 +20,23 @@ or paste their questions. Viewing Ethan's account as another member of managemen
 4. The longest-waiting submission opens first, and grading it moves to the next. Select code or click a line number to comment. **Run this code** runs a private copy in the isolated browser runner. Mark it perfect or return it for revision. Anchors stay on the exact submitted attempt. Reopen the current exercise if needed.
 5. Outside the lesson, **[/python-practice](https://learn.ethanyanxu.com/python-practice)** opens a tab-local practice workspace. Use **+ File** to add a module or a text file, and download individual files to keep them. A text file the program saves appears as a tab, during the run whenever it waits for `input()` and again when it ends, and the next run starts with it (`mergeSaved`). Such files are part of the submitted answer. Additional files follow a reserved line marker such as `# %% file: notes.txt` in the submitted source. Comments preserve offsets within this snapshot. Code runs in the browser and is never submitted. The runner supports console input/output and text files in the program's own folder, not access to YanLearn data.
 
-The execution time limit pauses while students type. The class deadline continues to run. Browsers with WebAssembly JavaScript Promise Integration resume the same program. Older browsers replay prior answers in an isolated worker, so time-dependent code may produce different results. Input lines stay in the browser.
+### Tests, async code and what a browser cannot do
+
+**Run tests** appears beside **Run Python** when `main.py`, or a file named `test_*.py` or `*_test.py`, defines tests
+(`testTargets` in `src/lib/pythonTests.ts`). It runs the real pytest with `-v` and shows its report. All tests passing counts as a
+successful run for submission. pytest and the three packages it needs are unmodified PyPI wheels in `public/python`, pinned by hash
+in `src/lib/pythonRunner.ts` and downloaded only by programs that use pytest. To update one, replace the wheel, its name and its hash together.
+
+`src/lib/pythonPrelude.ts` runs before each program. It makes `asyncio` use Python's own blocking event loop, so async code works
+in browsers with and without Promise Integration, and `time.sleep()` blocks other tasks as it does on a computer. It also makes the program
+the real `__main__` module, which `@patch("__main__.name")` and `unittest.main()` need.
+
+Python in a browser cannot start threads (`threading`, `ThreadPoolExecutor`, `asyncio.to_thread`) or processes (`multiprocessing`,
+`ProcessPoolExecutor`, `subprocess`), reach the internet, or install packages. The editor shows Python's own error and says why
+(`PythonNotice`). It never imitates threads: the order of the output would mislead. Teach those lessons with Python on a computer.
+These standard modules are missing too: `sqlite3`, `ssl`, `lzma`, `tkinter`, `turtle`, `curses`, `readline`.
+
+The execution time limit pauses while students type. The class deadline continues to run. Browsers with WebAssembly JavaScript Promise Integration resume the same program after `input()`. Older browsers replay prior answers in an isolated worker, so time-dependent code may produce different results. Input lines stay in the browser.
 
 ## Test classroom
 

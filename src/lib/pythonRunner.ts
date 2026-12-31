@@ -3,7 +3,9 @@
  * The frame/worker CSP forbids network access. The authenticated parent fetches
  * only these fixed integrity-checked runtime assets, without cookies/referrer.
  */
+import { PRELUDE, PYTEST_SETUP } from "./pythonPrelude";
 import { unpack, type SourceFile } from "./pythonProject";
+import { testTargets } from "./pythonTests";
 
 const BASE = "https://cdn.jsdelivr.net/pyodide/v0.29.2/full/";
 const ASSETS = [
@@ -13,13 +15,25 @@ const ASSETS = [
   ["python_stdlib.zip", "sha256-GJULTuXp51sW5Y1zwsBpxYj/W2E3lAV6mFTZGowzJig="],
   ["pyodide-lock.json", "sha256-Mlb/x2OI3g439LNNQqtIQmjRr8Z1F5/5eypbsU+EzKw="],
 ] as const;
+/** pytest and what it needs, exactly as published on PyPI. Loaded only for programs that use it. */
+const PYTEST = [
+  ["/python/pytest-8.3.5-py3-none-any.whl", "sha256-xpIUqkferCn61sKk9ZC5xKn9sWpAMXb+FUt5wLTU2CA="],
+  ["/python/pluggy-1.5.0-py3-none-any.whl", "sha256-ROGtksjKAC3mN34WXz4PG+YyZqtNVUdAUyM1uddepmk="],
+  ["/python/iniconfig-2.1.0-py3-none-any.whl", "sha256-neulcjMSOA53Q1WBxr9JNclMv6ubHtM++NI46haOt2A="],
+  ["/python/packaging-24.2-py3-none-any.whl", "sha256-CauxvM0mXAH0o6o/en2wZLNlFNLLoZovaU/mFQRRp1k="],
+] as const;
 const setupTimeout = 45000, runTimeout = 8000, maxOutput = 24000;
-export type PythonRunMode = "run" | "check";
-export type PythonRunStatus = "ok" | "python-error" | "timeout" | "cancelled" | "unavailable";
-export type PythonRunResult = { status: PythonRunStatus; stdout: string; stderr: string; error?: string; truncated: boolean;
+/** "test" hands the project to pytest, as typing pytest in a terminal would. */
+export type PythonRunMode = "run" | "check" | "test";
+export type PythonRunStatus = "ok" | "python-error" | "tests-failed" | "timeout" | "cancelled" | "unavailable";
+/** What the program needed that Python in a browser does not have. */
+export type PythonNotice = "threads" | "processes" | "network" | "package";
+export type PythonRunResult = { status: PythonRunStatus; stdout: string; stderr: string; error?: string; truncated: boolean; notice?: PythonNotice;
   /** Text files in the program's folder when it ended, and the names of any that are not text or are too long. */
   files?: SourceFile[]; unreadableFiles?: string[] };
 export type PythonValidation = { code: string; mode: PythonRunMode; result: PythonRunResult };
+/** Whether the program ran to its end, or its tests all passed. A syntax check alone does not count. */
+export const ranCleanly = (value: PythonValidation | null | undefined) => !!value && value.mode !== "check" && value.result.status === "ok";
 type Assets = {loader: string; asm: string; wasm: ArrayBuffer; stdlib: ArrayBuffer; lock: string};
 export type PythonPrompt = {
   stdout: string;
@@ -38,23 +52,32 @@ type Request = {
   onInput?: (prompt: PythonPrompt) => void;
 };
 let assetCache: Promise<Assets> | undefined;
+let pytestCache: Promise<ArrayBuffer[]> | undefined;
 
+async function download(url: string, integrity: string) {
+  const response = await fetch(url, { integrity, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(setupTimeout) });
+  if (!response.ok) throw new Error("Python runtime download failed.");
+  return response.arrayBuffer();
+}
 function runtimeAssets() {
-  assetCache ??= Promise.all(ASSETS.map(async ([name, integrity]) => {
-    const response = await fetch(BASE + name, { integrity, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(setupTimeout) });
-    if (!response.ok) throw new Error("Python runtime download failed.");
-    return response.arrayBuffer();
-  })).then(([loader, asm, wasm, stdlib, lock]) => {
+  assetCache ??= Promise.all(ASSETS.map(([name, integrity]) => download(BASE + name, integrity))).then(([loader, asm, wasm, stdlib, lock]) => {
     const decoder = new TextDecoder();
     return { loader: decoder.decode(loader), asm: decoder.decode(asm), wasm, stdlib, lock: decoder.decode(lock) };
   }).catch(error => { assetCache = undefined; throw error; });
   return assetCache;
 }
+function pytestPackages() {
+  pytestCache ??= Promise.all(PYTEST.map(([path, integrity]) => download(path, integrity)))
+    .catch(error => { pytestCache = undefined; throw error; });
+  return pytestCache;
+}
+const usesPytest = (code: string) => /^[ \t]*(?:import|from)[ \t][^#\n]*\bpytest\b/m.test(code);
 
 // Let CPython handle input(), readline(), iterating over stdin and EOF normally.
 // With JSPI, run_sync suspends the worker's Python stack until the next line.
 const INTERACTIVE_STDIN = `
 import io, sys
+from asyncio import events
 from pyodide.ffi import can_run_sync, run_sync
 
 if not can_run_sync():
@@ -73,9 +96,15 @@ class Console(io.RawIOBase):
             sys.stdout.flush()
             sys.stderr.flush()
             suspend = can_run_sync()
-            line = _get_line(suspend)
-            if suspend:
-                line = run_sync(line)
+            # Waiting uses the browser's event loop, even when the program is inside its own.
+            program_loop = events._get_running_loop()
+            events._set_running_loop(_browser_loop)
+            try:
+                line = _get_line(suspend)
+                if suspend:
+                    line = run_sync(line)
+            finally:
+                events._set_running_loop(program_loop)
             self.ended = not line
             self.pending = line.encode("utf-8")
         size = min(len(buf), len(self.pending))
@@ -108,7 +137,7 @@ const DRIVER = String.raw`
       };
     };
     const out = stream(), err = stream();
-    let status = "ok", error, saved = {};
+    let status = "ok", error, notice, saved = {};
     try {
       const files = new Map([
         ["https://python-runtime.invalid/pyodide.asm.wasm", [data.wasm, "application/wasm"]],
@@ -142,9 +171,17 @@ const DRIVER = String.raw`
       if (!data.interactive) python.setStdin({stdin:() => lines[line++]});
       python.setStdout({write:out.write});
       python.setStderr({write:err.write});
-      report({type:"ready"});
       const home = python.FS.cwd();
       for (const file of data.files) python.FS.writeFile(file.name, file.source);
+      const scope = python.toPy({__yanlearn_source:data.code, __tests:data.tests, __modules:data.files.filter(f=>data.mode === "check" && f.name.endsWith(".py")).map(f=>f.name)});
+      python.runPython(data.prelude, {globals:scope});
+      if (data.packages.length) {
+        for (const wheel of data.packages) python.unpackArchive(wheel, "whl", {extractDir:"/lib/python3.13/site-packages"});
+        // pytest reads test files from the folder, so the main program has to be in it too.
+        python.FS.writeFile("main.py", data.code);
+        python.runPython(data.pytestSetup, {globals:scope});
+      }
+      report({type:"ready"});
       // The worker is thrown away after the run, so hand back what the program saved.
       const savedFiles = () => {
         const files = [], unreadableFiles = [];
@@ -161,7 +198,6 @@ const DRIVER = String.raw`
         }
         return {files, unreadableFiles};
       };
-      const scope = python.toPy({__yanlearn_source:data.code, __modules:data.files.filter(f=>data.mode === "check" && f.name.endsWith(".py")).map(f=>f.name)});
       try {
         python.runPython('import sys, os\nsys.path.insert(0, os.getcwd())\nsys.dont_write_bytecode = True\nfor filename in __modules:\n    with open(filename, encoding="utf-8") as source:\n        compile(source.read(), filename, "exec")', {globals:scope});
         if (data.interactive) {
@@ -183,11 +219,12 @@ const DRIVER = String.raw`
           scope.set("_seed", data.seed);
           await python.runPythonAsync(data.consoleSource, {globals:scope});
         }
-        const value = await python.runPythonAsync(data.mode === "check"
-          ? 'compile(__yanlearn_source, "<your code>", "exec")'
-          // exit() and sys.exit() end a program normally; they are not mistakes in it.
-          : 'try:\n    exec(compile(__yanlearn_source, "<your code>", "exec"), {"__name__": "__main__", "__file__":"main.py"})\nexcept SystemExit as stopped:\n    if stopped.code is not None and not isinstance(stopped.code, int):\n        print(stopped.code, file=sys.stderr)',
-          {globals:scope});
+        const value = await python.runPythonAsync({
+          check: 'compile(__yanlearn_source, "<your code>", "exec")',
+          run: "_run_program(__yanlearn_source)",
+          test: "_run_tests(__tests)"
+        }[data.mode], {globals:scope});
+        if (data.mode === "test" && value !== 0) status = "tests-failed";
         value?.destroy?.();
       } catch (cause) {
         status = "python-error";
@@ -196,17 +233,24 @@ const DRIVER = String.raw`
         const first = full.search(/ {2}File "(?!\/lib\/|<exec>)/);
         error = (first >= 0 ? full.slice(first) : full).slice(0,2500);
       }
+      if (status !== "ok") {
+        const text = (error ?? "") + (data.mode === "test" ? out.snapshot() : "");
+        notice = /can't start new thread/.test(text) ? "threads"
+          : /multiprocessing\.synchronize|_multiprocessing|_posixshmem|\bfork\b|does not support processes/.test(text) ? "processes"
+          : /urllib\.error\.URLError|socket\.gaierror/.test(text) ? "network"
+          : /ModuleNotFoundError: No module named/.test(text) ? "package" : undefined;
+      }
       try {
         // Python writes out files left open when it exits; do the same before reading them.
         python.runPython('import gc, io, sys\nfor item in gc.get_objects():\n    if isinstance(item, (io.TextIOWrapper, io.BufferedWriter)):\n        try:\n            item.flush()\n        except Exception:\n            pass', {globals:scope});
       } catch {}
       scope.destroy();
-      if (data.mode === "run") try { saved = savedFiles(); } catch {}
+      if (data.mode !== "check") try { saved = savedFiles(); } catch {}
     } catch {
       status = "unavailable";
       error = "The Python engine could not start in this browser. Try reloading the page.";
     }
-    report({type:"result", result:{status,stdout:out.finish(),stderr:err.finish(),error,truncated,...saved}});
+    report({type:"result", result:{status,stdout:out.finish(),stderr:err.finish(),error,notice,truncated,...saved}});
   };
 })();
 `;
@@ -270,11 +314,12 @@ function isFileList(value: unknown): value is SourceFile[] {
 function isRunResult(value: unknown): value is PythonRunResult {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
-  return ["ok", "python-error", "unavailable"].includes(String(v.status))
+  return ["ok", "python-error", "tests-failed", "unavailable"].includes(String(v.status))
     && typeof v.stdout === "string" && v.stdout.length <= maxOutput
     && typeof v.stderr === "string" && v.stderr.length <= maxOutput
     && (v.error === undefined || (typeof v.error === "string" && v.error.length <= maxOutput))
     && typeof v.truncated === "boolean"
+    && (v.notice === undefined || ["threads", "processes", "network", "package"].includes(String(v.notice)))
     && (v.files === undefined || isFileList(v.files))
     && (v.unreadableFiles === undefined || (Array.isArray(v.unreadableFiles) && v.unreadableFiles.length <= 60 && v.unreadableFiles.every(name => typeof name === "string")));
 }
@@ -312,7 +357,9 @@ export function createPythonRunner() {
       stop = () => finish(result("cancelled"));
       const unavailable = () => finish(result("unavailable","The Python engine could not start. Check your connection or try reloading."));
       timer = setTimeout(unavailable, setupTimeout);
-      void runtimeAssets().then(assets => {
+      const tests = mode === "test" ? testTargets(code) : [];
+      const packages = mode === "test" || (mode === "run" && usesPytest(code)) ? pytestPackages() : Promise.resolve([]);
+      void Promise.all([runtimeAssets(), packages]).then(([assets, wheels]) => {
         if (finished) return;
         const [main,...files] = unpack(code);
         const nonce = crypto.randomUUID();
@@ -365,7 +412,7 @@ export function createPythonRunner() {
         frame.addEventListener("load", () => {
           if (finished || !frame?.contentWindow || !channel) return;
           const wasm = assets.wasm.slice(0), stdlib = assets.stdlib.slice(0);
-          frame.contentWindow.postMessage({type:"yanlearn-python",...assets,wasm,stdlib,driver:DRIVER,interactive,consoleSource:INTERACTIVE_STDIN,code:main.source,files,stdin,mode},"*",[channel.port2,wasm,stdlib]);
+          frame.contentWindow.postMessage({type:"yanlearn-python",...assets,wasm,stdlib,driver:DRIVER,prelude:PRELUDE,pytestSetup:PYTEST_SETUP,packages:wheels,tests,interactive,consoleSource:INTERACTIVE_STDIN,code:main.source,files,stdin,mode},"*",[channel.port2,wasm,stdlib]);
           transferredPort = true;
         }, {once:true});
         document.body.append(frame);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clockText, exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, isProse, type ExerciseState } from "@/lib/classExercises";
 import PythonWorkbench from "@/components/PythonWorkbench";
+import { ranCleanly } from "@/lib/pythonRunner";
 import { ExerciseCodeReview } from "@/components/ExerciseCodeReview";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
@@ -165,7 +166,7 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
       </div>}
       {data?.canSubmit && isPython && (!latest || latest.status==="incorrect") && <form className="min-w-0 space-y-3" onSubmit={submit}>
         <PythonWorkbench key={question.id} code={answer} onCodeChange={setAnswer} maxLength={30000} disabled={busy}
-          onValidationChange={validation => setVerified(validation?.mode === "run" && validation.result.status === "ok" ? {question:question.id,answer:validation.code} : null)}/>
+          onValidationChange={validation => setVerified(validation && ranCleanly(validation) ? {question:question.id,answer:validation.code} : null)}/>
         <p className="text-xs text-[var(--muted)]" aria-live="polite">{needsRun ? canSendCode ? t("Latest code ran without errors.") : t("Run your current draft without Python errors to submit.") : t("Your tutor allows submission even if Python reports an error.")}</p>
         <button type="submit" className={button + " bg-emerald-700 text-white"} disabled={!canSubmit||busy||!answer.trim()||!canSendCode}>{busy ? t("Submitting…") : latest ? t("Resubmit code") : t("Submit code")}</button>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t(error)}</p>}

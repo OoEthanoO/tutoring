@@ -68,6 +68,29 @@ describe("Python workbench", () => {
     expect(container.textContent).toContain("Finished with no Python errors.");
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({code:"print(57) \n# %% file: tasks.txt\nStudy\n\n# %% file: notes.txt\nHi"}));
   });
+  it("offers Run tests only when there are tests, and reports what pytest found", async () => {
+    const button = () => [...container.querySelectorAll("button")].find(b => b.textContent === "Run tests");
+    expect(button()).toBeUndefined();
+    const code = "def test_add():\n    assert 1 + 2 == 4";
+    await mount(code);
+    runner.execute.mockResolvedValueOnce({...ok,stdout:""}).mockResolvedValueOnce({...ok,status:"tests-failed",stdout:"1 failed"}).mockResolvedValueOnce(ok);
+    await click("Run Python");
+    expect(container.textContent).toContain("Press Run tests to run them with pytest.");
+    await click("Run tests");
+    expect(runner.execute).toHaveBeenLastCalledWith(expect.objectContaining({ code, mode:"test", onInput:undefined }));
+    expect(container.textContent).toContain("Not every test passed.");
+    expect(container.textContent).toContain("1 failed");
+    expect(container.textContent).not.toContain("Press Run tests to run them");
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ mode:"test", result:expect.objectContaining({ status:"tests-failed" }) }));
+    await click("Run tests");
+    expect(container.textContent).toContain("All tests passed.");
+  });
+  it("explains what Python in a browser cannot do", async () => {
+    runner.execute.mockResolvedValueOnce({...ok,status:"python-error",stdout:"",error:"RuntimeError: can't start new thread",notice:"threads"});
+    await click("Run Python");
+    expect(container.textContent).toContain("can't start new thread");
+    expect(container.textContent).toContain("this editor can’t start another");
+  });
   it("copies all the Python code with Alt+C and leaves other files out", async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });

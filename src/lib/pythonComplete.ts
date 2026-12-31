@@ -16,10 +16,11 @@ const literals: Record<string, string> = { String: "str", FormatString: "str", C
 /** The type a call gives back, by the name of the function or method. */
 const returns: Record<string, string> = {};
 for (const [type, names] of Object.entries({
-  str: "input str repr chr hex bin upper lower strip lstrip rstrip title capitalize replace join format center ljust rjust zfill swapcase casefold removeprefix removesuffix read readline dumps getcwd strftime isoformat",
+  str: "input str repr chr hex bin upper lower strip lstrip rstrip title capitalize replace join format center ljust rjust zfill swapcase casefold removeprefix removesuffix read readline dumps getcwd strftime isoformat group",
   int: "int len ord find index count randint randrange factorial floor ceil", float: "float sqrt uniform perf_counter",
-  list: "list sorted split splitlines readlines listdir", dict: "dict loads load", set: "set union intersection difference", tuple: "tuple", file: "open",
+  list: "list sorted split splitlines readlines listdir findall", dict: "dict loads load", set: "set union intersection difference", tuple: "tuple", file: "open",
   datetime: "now strptime", Counter: "Counter", deque: "deque", timedelta: "timedelta",
+  Match: "search match fullmatch", Pattern: "compile", Task: "create_task", Future: "submit", Logger: "getLogger",
 })) for (const name of names.split(" ")) returns[name] = type;
 
 const has = (table: Record<string, string>, key: string) => Object.prototype.hasOwnProperty.call(table, key);
@@ -39,7 +40,8 @@ function moduleOwner(p: Program, name: string): Owner | null {
 }
 
 function memberOwner(owner: Owner | null, name: string): Owner | null {
-  if (owner?.kind === "module") return owner.name === "os" && name === "path" ? type("path") : has(typeMembers, name) ? type(name) : null;
+  if (owner?.kind === "module") return owner.name === "os" && name === "path" ? type("path")
+    : has(moduleMembers, owner.name + "." + name) ? { kind: "module", name: owner.name + "." + name } : has(typeMembers, name) ? type(name) : null;
   if (owner?.kind === "file") return lookup(owner.program, name, owner.program.doc.length, 1);
   return null;
 }
@@ -113,7 +115,8 @@ function element(p: Program, node: SyntaxNode, depth: number, values: boolean): 
   if (node.name === "CallExpression") {
     const called = text(p, node.firstChild!).split(".").pop()!;
     if (called === "range") return type("int");
-    if (/^(split|splitlines|readlines|listdir)$/.test(called)) return type("str");
+    if (/^(split|splitlines|readlines|listdir|findall)$/.test(called)) return type("str");
+    if (called === "finditer") return type("Match");
   }
   const owner = infer(p, node, depth + 1);
   return owner?.kind === "type" && (owner.name === "str" || owner.name === "file") ? type("str") : null;
@@ -126,7 +129,7 @@ function infer(p: Program, node: SyntaxNode, depth = 0): Owner | null {
   if (node.name === "ParenthesizedExpression") return node.childAfter(node.from + 1) ? infer(p, node.childAfter(node.from + 1)!, depth + 1) : null;
   if (node.name === "VariableName") {
     const name = text(p, node);
-    if (name === "self") {
+    if (name === "self" || name === "cls") {
       for (let up = node.parent; up; up = up.parent) if (up.name === "ClassDefinition") return { kind: "class", program: p, node: up };
     }
     return lookup(p, name, node.from, depth + 1) ?? (!binding(p, name, node.from) && has(typeMembers, name) && /^(str|list|dict|set|tuple|int|float)$/.test(name) ? type(name) : null);
@@ -168,8 +171,13 @@ function options(owner: Owner): Completion[] {
   const add = (node: SyntaxNode | null | undefined, kind: string) => { if (node && !text(p, node).startsWith("_")) found.set(text(p, node), kind); };
   const body = owner.kind === "file" ? p.tree.topNode : owner.node.getChild("Body");
   for (let node of body ? childrenOf(body) : []) {
-    if (node.name === "DecoratedStatement") node = node.lastChild!;
-    if (node.name === "FunctionDefinition") add(node.getChild("VariableName"), "function");
+    let kind = "function";
+    if (node.name === "DecoratedStatement") {
+      // A property is read like an attribute, without brackets.
+      if (/^@[\w.]*property\b/.test(text(p, node))) kind = "variable";
+      node = node.lastChild!;
+    }
+    if (node.name === "FunctionDefinition") { const name = node.getChild("VariableName"); if (!name || !found.has(text(p, name))) add(name, kind); }
     else if (node.name === "ClassDefinition") add(node.getChild("VariableName"), "class");
     else if (node.name === "AssignStatement" && node.firstChild?.name === "VariableName") add(node.firstChild, "variable");
   }
