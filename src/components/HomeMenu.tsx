@@ -243,6 +243,19 @@ export default function HomeMenu({ onOpenTeamTab, onOpenCourses }: HomeMenuProps
           </object>
         </div>
       </div>
+
+      {/* The founder's own business. Kept last, away from anything about donations. */}
+      <a
+        href="/yanstudio"
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-4 transition hover:border-[var(--foreground)]"
+      >
+        <span className="text-sm text-[var(--muted)]">
+          <span className="font-semibold text-[var(--foreground)]">YanStudio</span>
+          {" · "}
+          {t("YanLearn's founder also builds websites, iOS apps and AI agents for businesses. It's a separate paid business.")}
+        </span>
+        <span className="text-sm font-semibold text-[var(--foreground)]">{t("See services")} →</span>
+      </a>
     </section>
   );
 }

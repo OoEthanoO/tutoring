@@ -185,6 +185,10 @@ export default function Footer({ siteCommit }: { siteCommit: string | null }) {
           </span>
         </a>
 
+        <a href="/yanstudio" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
+          YanStudio
+        </a>
+
         <a href="/app" className="text-[var(--muted)] transition-colors hover:text-[#3b82f6]">
           {t("Get the app")}
         </a>

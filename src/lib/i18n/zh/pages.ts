@@ -27,8 +27,8 @@ const zh: Record<string, string> = {
   "the optional feedback form at the end of a course.": "课程结束时可选填写的反馈表。",
   "Emails we send:": "我们发送的邮件：",
   "a log of each email (who it went to, its subject, and whether it was delivered).": "每封邮件的记录（发给了谁、邮件主题，以及是否成功送达）。",
-  "We do not use advertising, analytics or tracking tools, on the website or in the app, and we never sell or rent anyone's information.":
-    "无论是网站还是应用，我们都不使用任何广告、数据分析或追踪工具，也绝不出售或出租任何人的信息。",
+  "We show no ads from other companies, though the website does link to YanStudio, our founder's own paid business. We do not use analytics or tracking tools, on the website or in the app, and we never sell or rent anyone's information.":
+    "我们不展示其他公司的广告，但网站上有 YanStudio 的链接，它是我们创始人自己的收费业务。无论是网站还是应用，我们都不使用任何数据分析或追踪工具，也绝不出售或出租任何人的信息。",
   "Why we use it": "我们为什么使用这些信息",
   "Only to run YanLearn: to let you into your courses and classes, send class reminders and updates, keep course chats safe, record tutors' volunteer hours, and improve our courses from your feedback.":
     "仅用于运营 YanLearn：让您进入自己的课程和课堂、发送上课提醒和通知、维护课程聊天的安全、记录导师的志愿服务时长，并根据您的反馈改进课程。",
@@ -87,6 +87,51 @@ const zh: Record<string, string> = {
     "用手机相机扫描此二维码，即可在手机上打开本页面；也可以在手机浏览器中输入 learn.ethanyanxu.com/app。",
   "You need a YanLearn account first. Accounts, enrollment and courses are managed on this website.":
     "您需要先拥有 YanLearn 账户。账户、报名和课程均在本网站上管理。",
-};
 
+  // /yanstudio (the founder's own paid business) and its strip on the Home page
+  "YanStudio: websites, iOS apps and AI agents": "YanStudio：网站、iOS 应用与 AI 智能体开发",
+  "Websites, iOS apps and AI agents for businesses, from the founder of YanLearn. A separate paid business, not part of YanLearn.":
+    "YanLearn 创始人为企业开发网站、iOS 应用和 AI 智能体。这是另外的收费业务，不属于 YanLearn。",
+  "YanLearn's founder also builds websites, iOS apps and AI agents for businesses. It's a separate paid business.":
+    "YanLearn 创始人也为企业开发网站、iOS 应用和 AI 智能体。这是另外的收费业务，与 YanLearn 分开。",
+  "See services": "查看服务",
+  "YanStudio is a separate paid business run by YanLearn's founder. Payments to it are not donations to SickKids.":
+    "YanStudio 是 YanLearn 创始人另外经营的收费业务，付给它的钱不是给多伦多病童医院（SickKids）的捐款。",
+  "What we make": "服务项目",
+  "Standard website": "标准版网站",
+  "For businesses that need a professional site to show who they are and what they sell.":
+    "适合需要一个专业网站来介绍企业和产品的商家。",
+  "Business website": "商务版网站",
+  "For businesses that also want to manage customers and data, and take payments, on their website.":
+    "适合还想在网站上管理客户、数据和收款的商家。",
+  "iOS app development": "iOS 应用开发",
+  "Native apps for iPhone and iPad. We also help you get them onto the App Store.":
+    "开发 iPhone 和 iPad 原生应用，并协助上架 App Store。",
+  "AI agents": "AI 智能体",
+  "From {price}": "{price} 起",
+  "An assistant that handles one task for your business, using the tools you already have.":
+    "把一项日常工作交给智能助手，它直接用您现有的工具来做。",
+  "How ordering works": "下单流程",
+  "Tell us what you need": "填写需求",
+  "Tell us about your business and what the website should do.": "填写企业信息，说说网站要解决什么问题。",
+  "Read the agreement": "阅读协议",
+  "We fill in your details automatically, in English and Chinese.": "协议按您填的信息自动生成，中英文都有。",
+  "We send the scope": "我们发回清单",
+  "We go through your request and send back a list of exactly what we'll build.":
+    "我们看过需求后，发回一份具体的开发内容清单。",
+  "You confirm": "您点击确认",
+  "You have 5 business days to confirm that list. The agreement takes effect only then.": "您有 5 个工作日确认这份清单，确认后协议才生效。",
+  "Pay the deposit, work starts": "支付定金，开始开发",
+  "The deposit is due within 3 business days. 50% to start, 30% at the test version, 20% before launch.": "请在 3 个工作日内支付定金。定金 50%，测试版演示后 30%，上线前 20%。",
+  "About YanStudio": "关于 YanStudio",
+  "Ethan Yan Xu started YanStudio in August 2026 and is the contact named in every agreement.":
+    "YanStudio 由 Ethan Yan Xu 于 2026 年 8 月创办，每份协议的联系人也是 Ethan。",
+  "What we can build": "项目能力",
+  "We've built online ordering for a restaurant, a tutoring platform, interactive maps, simulators, and native apps on the App Store.":
+    "我们做过餐厅网上订餐、在线辅导平台、互动地图和模拟器，也有原生应用在 App Store 上架。",
+  "What we offer": "业务范围",
+  "Business websites, iOS apps, AI agents and technical consulting. Our site and agreements are in English and Chinese.":
+    "企业网站、iOS 应用、AI 智能体开发和技术咨询。网站和协议都有中英文版。",
+  "Visit YanStudio": "访问 YanStudio 网站",
+};
 export default zh;

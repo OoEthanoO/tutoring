@@ -254,6 +254,12 @@ DNS is on Cloudflare, with a local updater for the home address. See
   (`push_devices`, `chat_blocks`, `src/lib/chatPush*.ts`, `src/lib/apns.ts`);
   see `PUSH_NOTIFICATIONS.md` and apply `20261201130000_push_notifications.sql`.
 
+- `/yanstudio` (`src/components/YanStudioPage.tsx`): one page about YanStudio,
+  Ethan's own paid business, linked from the footer and a strip at the end of
+  Home. It must keep saying that YanStudio is separate from YanLearn and that
+  paying it is not a donation, and stay away from donation content. Prices are
+  in `src/lib/yanStudio.ts` and must match YanStudio's own site.
+
 ## Conventions
 
 - The website deploys commits from `master`, with no semantic release bump or

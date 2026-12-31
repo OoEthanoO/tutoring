@@ -12,8 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-// Last updated: December 1, 2026 (shown in the visitor's language).
-const updatedAt = Date.UTC(2026, 11, 1);
+// Last updated: December 31, 2026 (shown in the visitor's language).
+const updatedAt = Date.UTC(2026, 11, 31);
 const contact = "yanlearnorg@gmail.com";
 
 /** Renders translated text with {name} placeholders replaced by elements, in the translation's word order. */
@@ -102,7 +102,7 @@ export default async function PrivacyPage() {
           </ul>
           <p>
             {t(
-              "We do not use advertising, analytics or tracking tools, on the website or in the app, and we never sell or rent anyone's information.",
+              "We show no ads from other companies, though the website does link to YanStudio, our founder's own paid business. We do not use analytics or tracking tools, on the website or in the app, and we never sell or rent anyone's information.",
             )}
           </p>
         </Section>
