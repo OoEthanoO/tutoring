@@ -6,7 +6,8 @@ import PythonWorkbench from "@/components/PythonWorkbench";
 import ExerciseTimer from "@/components/ExerciseTimer";
 import { clockText, exerciseCommentsValid, withPendingComment, type ExerciseCodeComment } from "@/lib/classExercises";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import type { PythonValidation } from "@/lib/pythonRunner";
+import { codeFont } from "@/lib/codeFont";
+import { ranCleanly, type PythonValidation } from "@/lib/pythonRunner";
 
 const card = "min-w-0 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4";
 const field = "w-full rounded-lg border border-[var(--border)] bg-[var(--background)] p-2 text-sm";
@@ -43,7 +44,7 @@ export default function PracticeExercises() {
   const open = !!question && remaining > 0;
   const latest = attempts.at(-1);
   const eligible = open && (!latest || latest.status === "returned");
-  const ran = validation?.mode === "run" && validation.code === code && validation.result.status === "ok";
+  const ran = ranCleanly(validation) && validation?.code === code;
   const canSubmit = eligible && !!code.trim() && (allowErrors || ran || !question?.python);
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export default function PracticeExercises() {
     setPending(null);
   }
 
-  return <section className="min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" aria-label={t("Practice Python exercises")}>
+  return <section className={`min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)] ${codeFont}`} aria-label={t("Practice Python exercises")}>
     <div ref={switcher} className="flex flex-wrap gap-1" role="group" aria-label={t("Practice Python exercises")}>
       {[false, true].map(student => <button type="button" key={String(student)} aria-pressed={studentView === student}
         className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-[var(--surface-muted)] aria-pressed:bg-emerald-700 aria-pressed:text-white"

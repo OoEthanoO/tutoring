@@ -33,6 +33,20 @@ it.each([
   ["with open('notes.txt') as f:\n    for line in f:\n        line.|", "strip"],
   ["for w in 'a b'.split():\n    w.|", "upper"],
   ["def f():\n    a = []\n    a.|", "append"],
+  ["import re\nre.|", "findall"],
+  ["import re\nm = re.search(r'\\d', 'a1')\nm.|", "group"],
+  ["import re\nfor m in re.finditer('a', 'aa'):\n    m.|", "span"],
+  ["import asyncio\nasync def main():\n    await asyncio.|", "gather"],
+  ["import asyncio\nasync def main():\n    async with asyncio.TaskGroup() as group:\n        group.|", "create_task"],
+  ["import threading\nt = threading.Thread(target=print)\nt.|", "join"],
+  ["from concurrent.futures import ThreadPoolExecutor\nwith ThreadPoolExecutor() as pool:\n    pool.|", "map"],
+  ["import concurrent.futures\nconcurrent.futures.|", "ThreadPoolExecutor"],
+  ["import pytest\npytest.|", "raises"],
+  ["import pytest\n@pytest.mark.|", "parametrize"],
+  ["from unittest.mock import Mock\napi = Mock()\napi.|", "assert_called_once"],
+  ["from unittest import mock\nmock.|", "MagicMock"],
+  ["from unittest.mock import patch\npatch.|", "object"],
+  ["import functools\n@functools.|", "wraps"],
 ])("lists what fits in %j", (source, name) => expect(offered(source)).toContain(name));
 
 it("lists what the project's own files and classes have", () => {
@@ -46,3 +60,9 @@ it("lists what the project's own files and classes have", () => {
 
 it.each(["math.|", "x.|", "3.|", "# math.|", "import math\n'math.|'", "def f(a):\n    a.|", "import math\nmath|", "def input(): return 1\nx = input()\nx.|", "constructor.|", "import constructor\nconstructor.|"])(
   "says nothing when it cannot tell: %j", source => expect(offered(source)).toEqual([]));
+
+it("lists a data class's fields, a property as a value, and what cls has", () => {
+  const point = "@dataclass\nclass Point:\n    x: int\n    y: int = 0\n    @property\n    def size(self): return 1\n    @size.setter\n    def size(self, v): pass\n    @classmethod\n    def origin(cls):\n        ";
+  expect(offered(point + "cls.|")).toEqual(["x", "y", "size", "origin"]);
+  expect(offered(point + "pass\np = Point(1)\np.|")).toEqual(["x", "y", "size", "origin"]);
+});
