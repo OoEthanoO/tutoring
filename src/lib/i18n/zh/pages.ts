@@ -88,13 +88,10 @@ const zh: Record<string, string> = {
   "You need a YanLearn account first. Accounts, enrollment and courses are managed on this website.":
     "您需要先拥有 YanLearn 账户。账户、报名和课程均在本网站上管理。",
 
-  // /yanstudio (the founder's own paid business) and its strip on the Home page
+  // /yanstudio (the founder's own paid business) and its tab
   "YanStudio: websites, iOS apps and AI agents": "YanStudio：网站、iOS 应用与 AI 智能体开发",
   "Websites, iOS apps and AI agents for businesses, from the founder of YanLearn. A separate paid business, not part of YanLearn.":
     "YanLearn 创始人为企业开发网站、iOS 应用和 AI 智能体。这是另外的收费业务，不属于 YanLearn。",
-  "YanLearn's founder also builds websites, iOS apps and AI agents for businesses. It's a separate paid business.":
-    "YanLearn 创始人也为企业开发网站、iOS 应用和 AI 智能体。这是另外的收费业务，与 YanLearn 分开。",
-  "See services": "查看服务",
   "YanStudio is a separate paid business run by YanLearn's founder. Payments to it are not donations to SickKids.":
     "YanStudio 是 YanLearn 创始人另外经营的收费业务，付给它的钱不是给多伦多病童医院（SickKids）的捐款。",
   "What we make": "服务项目",
