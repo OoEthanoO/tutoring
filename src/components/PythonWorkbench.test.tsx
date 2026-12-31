@@ -85,6 +85,13 @@ describe("Python workbench", () => {
     await click("Run tests");
     expect(container.textContent).toContain("All tests passed.");
   });
+  it("does not send people to Run tests when the program ran pytest itself", async () => {
+    await mount("import pytest\ndef test_a(): pass\npytest.main([__file__])");
+    runner.execute.mockResolvedValueOnce({...ok,stdout:"===== test session starts =====\n1 passed"});
+    await click("Run Python");
+    expect(container.textContent).toContain("1 passed");
+    expect(container.textContent).not.toContain("Press Run tests to run them");
+  });
   it("explains what Python in a browser cannot do", async () => {
     runner.execute.mockResolvedValueOnce({...ok,status:"python-error",stdout:"",error:"RuntimeError: can't start new thread",notice:"threads"});
     await click("Run Python");

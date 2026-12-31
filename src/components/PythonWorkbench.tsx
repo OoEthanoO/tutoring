@@ -96,6 +96,8 @@ export default function PythonWorkbench({
 
   const id = useId();
   const visible = last?.code === code && last.stdin === stdin ? last : null;
+  // A program can also start pytest itself, with pytest.main().
+  const testReport = /^=+ test session starts =+$/m.test(visible?.result.stdout ?? "");
 
 
   useEffect(() => () => {
@@ -270,10 +272,10 @@ export default function PythonWorkbench({
             : visible.result.status === "python-error" ? t("Python found an error.")
             : visible.result.status === "timeout" ? t("Execution took too long.") : t("Could not run Python.")}
         </p>
-        {!!visible.result.stdout && <pre ref={transcript} className={`overflow-auto rounded-lg bg-[#101723] p-3 font-mono text-slate-100 ${visible.mode === "test" ? "max-h-[28rem] whitespace-pre text-xs" : "max-h-56 whitespace-pre-wrap break-words text-base"}`}>{visible.result.stdout}</pre>}
+        {!!visible.result.stdout && <pre ref={transcript} className={`overflow-auto rounded-lg bg-[#101723] p-3 font-mono text-slate-100 ${testReport ? "max-h-[28rem] whitespace-pre text-xs" : "max-h-56 whitespace-pre-wrap break-words text-base"}`}>{visible.result.stdout}</pre>}
         {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
         {visible.result.notice && <p className="text-sm">{notices[visible.result.notice]}</p>}
-        {visible.mode === "run" && visible.result.status === "ok" && hasTests && <p className="text-sm">{t("Running the program does not run its test functions. Press Run tests to run them with pytest.")}</p>}
+        {visible.mode === "run" && visible.result.status === "ok" && hasTests && !testReport && <p className="text-sm">{t("Running the program does not run its test functions. Press Run tests to run them with pytest.")}</p>}
         {visible.result.truncated && <p className="text-xs text-[var(--muted)]">{t("Output was shortened.")}</p>}
       </>}
     </div>
