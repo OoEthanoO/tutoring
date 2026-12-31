@@ -76,6 +76,6 @@ def _run_tests(names):
 export const PYTEST_SETUP = `
 import os
 os.environ["PYTEST_ADDOPTS"] = "-p no:cacheprovider"
-os.environ["COLUMNS"] = "76"
+os.environ["COLUMNS"] = "50"
 import pytest
 `;

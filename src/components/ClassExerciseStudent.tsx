@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clockText, exerciseCanSubmit, exerciseOpen, exerciseSecondsLeft, isProse, type ExerciseState } from "@/lib/classExercises";
 import PythonWorkbench from "@/components/PythonWorkbench";
+import { codeFont } from "@/lib/codeFont";
 import { ranCleanly } from "@/lib/pythonRunner";
 import { ExerciseCodeReview } from "@/components/ExerciseCodeReview";
 import { useI18n } from "@/lib/i18n/I18nProvider";
@@ -116,7 +117,7 @@ export default function ClassExerciseStudent({ classId, embedded = false }: { cl
 
   const Wrapper = embedded ? "section" : "main";
   const panel = embedded ? "min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5" : card;
-  return <Wrapper className={embedded ? "min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" : "mx-auto min-h-screen max-w-4xl space-y-6 px-5 py-8 pb-24 text-[var(--foreground)]"}>
+  return <Wrapper className={`${codeFont} ${embedded ? "min-w-0 space-y-2.5 p-2.5 text-[var(--foreground)]" : "mx-auto min-h-screen max-w-4xl space-y-6 px-5 py-8 pb-24 text-[var(--foreground)]"}`}>
     {!embedded && <nav className="flex items-center justify-between"><Link href="/" className="text-lg font-semibold">YanLearn</Link><span className="text-sm text-[var(--muted)]">{t("Class exercises")}</span></nav>}
     {!embedded && <header className="space-y-2">
       <h1 className="text-2xl font-semibold">{data?.courseTitle || t("In-class exercises")}</h1>

@@ -201,7 +201,12 @@ export function completeMember(context: CompletionContext, files: readonly Sourc
   // The whole expression before the dot, not only its last word or bracket.
   while (node.parent && node.parent.to === typed.from && !["Script", "Body"].includes(node.parent.name) && !node.parent.name.endsWith("Statement")) node = node.parent;
   if (node.to !== typed.from || node.name === "Number") return null;
-  const owner = infer(program, node);
+  let owner = infer(program, node);
+  if (node.parent?.name === "Decorator") {
+    // The parser keeps @pytest.mark.parametrize as separate names, so follow them one by one.
+    const [first, ...rest] = childrenOf(node.parent).filter(k => k.name === "VariableName" && k.to <= typed.from);
+    owner = rest.reduce((found, name) => memberOwner(found, text(program, name)), infer(program, first));
+  }
   const list = owner ? options(owner) : [];
   return list.length ? { from: typed.from + 1, options: list, validFor: /^\w*$/ } : null;
 }

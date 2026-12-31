@@ -5,6 +5,7 @@ import { createPythonRunner, type PythonNotice, type PythonPrompt, type PythonRu
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 import PythonSource from "./PythonSource";
+import { codeFont } from "@/lib/codeFont";
 import { canAutoFocus } from "@/lib/autoFocus";
 import { mergeSaved, pack, pythonToCopy, unpack, validFilename, type SourceFile } from "@/lib/pythonProject";
 import { testTargets } from "@/lib/pythonTests";
@@ -159,7 +160,7 @@ export default function PythonWorkbench({
     package: t("Check the name of the module you import. This editor has pytest and most of Python’s standard library, but no other packages."),
   };
 
-  return <section ref={section} className="@container min-w-0 outline-none" aria-label={t("Python editor")} tabIndex={-1}
+  return <section ref={section} className={`@container min-w-0 outline-none ${codeFont}`} aria-label={t("Python editor")} tabIndex={-1}
     onKeyDownCapture={e => {
       // By position on the keyboard: Option+C types another character on a Mac.
       if (e.code !== "KeyC" || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -269,7 +270,7 @@ export default function PythonWorkbench({
             : visible.result.status === "python-error" ? t("Python found an error.")
             : visible.result.status === "timeout" ? t("Execution took too long.") : t("Could not run Python.")}
         </p>
-        {!!visible.result.stdout && <pre ref={transcript} className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#101723] p-3 font-mono text-base text-slate-100">{visible.result.stdout}</pre>}
+        {!!visible.result.stdout && <pre ref={transcript} className={`overflow-auto rounded-lg bg-[#101723] p-3 font-mono text-slate-100 ${visible.mode === "test" ? "max-h-[28rem] whitespace-pre text-xs" : "max-h-56 whitespace-pre-wrap break-words text-base"}`}>{visible.result.stdout}</pre>}
         {!!(visible.result.stderr || visible.result.error) && <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-sm text-[var(--foreground)]">{[visible.result.stderr, visible.result.error].filter(Boolean).join("\n")}</pre>}
         {visible.result.notice && <p className="text-sm">{notices[visible.result.notice]}</p>}
         {visible.mode === "run" && visible.result.status === "ok" && hasTests && <p className="text-sm">{t("Running the program does not run its test functions. Press Run tests to run them with pytest.")}</p>}

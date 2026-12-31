@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import ExerciseTimer from "@/components/ExerciseTimer";
+import { codeFont } from "@/lib/codeFont";
 import PythonWorkbench from "@/components/PythonWorkbench";
 import ClassExerciseStudent from "@/components/ClassExerciseStudent";
 import { ExerciseCommentEditor, ExerciseCodeReview } from "@/components/ExerciseCodeReview";
@@ -134,7 +135,7 @@ function TutorExercises({ classId }: {classId:string}) {
   }
   const questionOpen=exerciseOpen(current, data?.currentQuestionId ?? null, data?.serverNow ?? 0);
 
-  return <section className="min-w-0 space-y-2 p-2.5 text-[var(--foreground)]" aria-label="Tutor exercises">
+  return <section className={`min-w-0 space-y-2 p-2.5 text-[var(--foreground)] ${codeFont}`} aria-label="Tutor exercises">
     <div className="flex flex-wrap items-center justify-between gap-2">
       {composer ? <h3 className="font-semibold">New exercise</h3> :
         <button type="button" className={action} disabled={!data || data.pythonReady === false} onClick={() => setComposer(true)}>Start exercise</button>}
